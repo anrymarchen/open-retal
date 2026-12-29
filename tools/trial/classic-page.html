@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenRetal: classic picture</title>
+<style>
+  html, body { margin: 0; background: #111; color: #eee; font: 14px/1.4 system-ui, sans-serif; }
+  header, footer { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px; }
+  canvas { display: block; margin: 0 auto; image-rendering: pixelated; touch-action: none; cursor: grab; }
+  select, button { font: inherit; }
+  a { color: #9cf; }
+  #stage { position: relative; margin: 0 auto; }
+  #view { position: relative; }
+  #world { position: absolute; top: 0; left: 0; image-rendering: auto; }
+  #world.low { image-rendering: pixelated; }
+  #world[hidden] { display: none; }
+  /* A replacement cockpit picture, under the drawn panel. */
+  #panelArt { position: absolute; left: 0; image-rendering: pixelated; }
+  #panelArt[hidden] { display: none; }
+  #view { z-index: 1; }
+  #menu { position: absolute; top: 0; left: 0; z-index: 2; image-rendering: pixelated; cursor: default; }
+  #menu[hidden] { display: none; }
+  #menu:focus-visible { outline: none; } /* the whole screen: keys always go to it */
+  /* The game, without the test tools. */
+  body.game header, body.game #readout { display: none; }
+  body.game.in-menu #help, body.game.in-menu #message { visibility: hidden; }
+  :focus-visible { outline: 2px solid #fd0; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <label>Start <select id="start"><option value="air">in the air</option><option value="runway">on the runway</option></select></label>
+  <button type="button" id="reset">Restart</button>
+  <label>Theatre <select id="theatre"></select></label>
+  <label>Mission <select id="mission" autocomplete="off"></select></label>
+  <label>Picture <select id="picture" autocomplete="off"><option value="original">Original</option></select></label>
+  <details id="advanced"><summary>Advanced settings</summary>
+    <label>Resolution <select id="resolution" autocomplete="off"><option value="original">original (320x200)</option><option value="full">full</option></select></label>
+    <label>Draw distance <select id="distance"><option value="original">original</option><option value="unlimited">unlimited</option></select></label>
+    <label>Turn speed <select id="turn"><option value="12">Slow PC (12 frames a second)</option><option value="20">Mid (20)</option><option value="40" selected>Fast PC / DOSBox (40)</option><option value="0">Original (once a frame)</option></select></label>
+    <label><input type="checkbox" id="soft"> Soft shadows</label>
+    <label><input type="checkbox" id="softShallows"> Soft shallows</label>
+    <label><input type="checkbox" id="softGround"> Soft ground</label>
+    <label><input type="checkbox" id="softClouds"> Soft clouds</label>
+  </details>
+  <label><input type="checkbox" id="free"> Free camera</label>
+  <a href="index.html">File viewer</a>
+  <a href="world.html">Theatre viewer (3D world)</a>
+</header>
+<main><div id="stage"><canvas id="world" aria-hidden="true" hidden></canvas><canvas id="panelArt" aria-hidden="true" hidden></canvas><canvas id="view" width="320" height="200" tabindex="0" aria-label="Cockpit view" aria-describedby="help readout"></canvas><canvas id="menu" width="320" height="200" tabindex="0" aria-label="Game menu" hidden></canvas></div></main>
+<footer>
+  <div id="message" aria-live="polite"></div>
+  <div id="files"></div>
+  <div id="help"></div>
+  <div id="readout"></div>
+</footer>
+<script>
+/*CODE*/
+const data = /*DATA*/null;
+// The start menu's art and words; null on the test page, which starts in the air with its toolbar.
+const menuData = /*MENU*/null;
+// Pixel arrays arrive as base64 strings.
+function unpack(o) {
+  for (const k in o) {
+    if (k === 'px' && typeof o[k] === 'string') o[k] = Uint8Array.from(atob(o[k]), (c) => c.charCodeAt(0));
+    else if (o[k] && typeof o[k] === 'object') unpack(o[k]);
+  }
+}
+unpack(data);
+if (menuData) unpack(menuData);
+
+// The player's replacement pictures (tools/trial/files.js). The cockpit is loaded here; while it
+// is missing or cannot be read, the original is drawn.
+const override = /*OVERRIDE*/null;
+const panelArt = document.getElementById('panelArt'), fileNotes = [...override.notes];
+let replacedPanel = false;
+const noteFiles = () => { document.getElementById('files').textContent = fileNotes.join(' '); };
+noteFiles();
+if (override.gfx.cockpit) {
+  const { png, file, width, scale } = override.gfx.cockpit, art = new Image();
+  art.onload = () => {
+    panelArt.width = width;
+    panelArt.height = 88 * scale[1];
+    panelArt.getContext('2d').drawImage(art, 0, 0); // the panel is the top of the sheet
+    replacedPanel = true;
+    fit();
+  };
+  art.onerror = () => { fileNotes.push(`${file} could not be read as a picture, the original is shown.`); noteFiles(); fit(); };
+  art.src = `data:image/png;base64,${png}`;
+}
+
+const canvas = document.getElementById('view'), context = canvas.getContext('2d');
+const image = context.createImageData(320, 200), words = new Uint32Array(image.data.buffer);
+// High resolution: the world on its own canvas underneath, HUD and panel over it.
+const worldCanvas = document.getElementById('world'), picture = document.getElementById('picture');
+const resolution = document.getElementById('resolution');
+// Per row of the original picture: the height on screen, and the pixels the high resolution world
+// is drawn with (1 at the original resolution).
+let rowCss = 1, rowPixels = 1;
+const stage = document.getElementById('stage'), overlay = new Uint8Array(320 * 200);
+let gl = null, renderer = null, notice = '';
+const theatre = document.getElementById('theatre'), distance = document.getElementById('distance');
+const soft = document.getElementById('soft');
+const softGround = document.getElementById('softGround');
+const softShallows = document.getElementById('softShallows'), softClouds = document.getElementById('softClouds');
+const startAt = document.getElementById('start'), turn = document.getElementById('turn'), freeBox = document.getElementById('free');
+const message = document.getElementById('message'), help = document.getElementById('help'), readout = document.getElementById('readout');
+data.theatres.forEach((t, i) => theatre.add(new Option(t.name, i)));
+theatre.value = 2;
+const mission = document.getElementById('mission');
+// The quick mission, or the ground units of one of the theatre's mission groups.
+const listMissions = () => {
+  const groups = data.theatres[+theatre.value].missions;
+  mission.replaceChildren(new Option('Quick (enemy aircraft)', 0), ...groups.map((g, i) => new Option(`Ground units, group ${i + 1} (${g.length})`, i + 1)).filter((o, i) => groups[i].length));
+};
+listMissions();
+let world = data; // the data of the chosen mission
+// Enhanced is the clear day; the three of Enhanced+ are also what "random" draws from.
+const OFFERED = ['evening', 'rich', 'rich2'];
+for (const id of ['clear', ...OFFERED]) picture.add(new Option(LOOKS[id].name, id));
+picture.add(new Option('Enhanced+ (random)', 'random'));
+// The look drawn when the choice is random: a new one for each flight.
+let drawn = 'clear';
+const draw1 = () => { drawn = OFFERED[Math.floor(Math.random() * OFFERED.length)]; };
+
+// The simulation runs in fixed steps of 2 ticks (1/50 s); pictures are drawn
+// between the last two states.
+const TICKS = 2, STEP = 10 * TICKS, CATCH_UP = 250;
+const makeCore = () => Flight.createCore(data.flight, { turnRate: +turn.value || undefined });
+// The original flight of the menu's options: steps at about the frame rate of the original in
+// DOSBox (40 a second), turning once a step, and no pictures in between.
+let originalFlight = false, odd = false, loadout = null;
+let core = makeCore(), combat = Combat.createCombat(data), arms = null, before, now_, camera = null, paused = false;
+let last = 0, waiting = 0, clock = 0;
+const held = new Set(), events = [];
+// Weapon keys: presses wait here for the next step; a held Space fires again.
+const WEAPON_KEYS = { Space: 'fire', Enter: 'next', NumpadEnter: 'next', KeyC: 'chaff', KeyV: 'flare', KeyT: 'search', KeyR: 'radar' };
+const presses = [];
+const REPEAT = 10, FIRST_REPEAT = 25; // ticks between shots while Space is held, and before the first
+let trigger = 0;
+const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The original's wind: clouds drift by this many units a second.
+const WIND = { west: 130, south: 177 };
+
+const HELP = {
+  fly: 'Arrows: roll and pitch (Down pulls up). = / -: throttle (Shift: bigger). Z: full throttle. G: gear. F: flaps. B: speed brake. A: autopilot. L: level out. Esc, Esc: eject. Space: fire. Enter: next weapon. T: find target. R: radar range. C: chaff. V: flare. P: pause. M: next picture (Shift: back). Backspace: restart.',
+  free: 'Free camera, the flight is stopped. Drag or arrow keys: look. Z / C: bank left / right, X: level. W A S D: move. Q / E: down / up. Shift: faster.',
+};
+// What combat damage does to the flight: a dead engine or a fuel leak. No damage ends it in the
+// air: the flight goes on until the plane hits the ground or an object.
+function hurt(flight, { damage, crashed }, ticks = TICKS) {
+  if (crashed) return { ...flight, ending: 1, reason: 'object' };
+  const fire = Threat.DAMAGE.fuelLeak | Threat.DAMAGE.fatal;
+  if (!(damage & (Threat.DAMAGE.engine | fire))) return flight;
+  const n = { ...flight };
+  if (damage & Threat.DAMAGE.engine) n.engine |= 8;
+  if (damage & fire) n.fuel = Math.max(0, n.fuel - 8 * ticks); // 42ED: from the fuel's high word
+  return n;
+}
+// Ejecting, as in the original: Esc arms (Space stands down), Esc again leaves the plane. The
+// flight then waits while the pilot comes down; Esc again, or the ground, ends it.
+const FALL = 55; // units a second, about 220 ft
+let arming = false, chute = null;
+const DROP = 30, TERMINAL = 500, DIVE = 100; // of the plane left behind, units a second (a second)
+const BURNING = 250; // ticks the wreck goes on exploding
+
+// The plane flies on without its pilot, at the speed and heading it had, nose dropping and
+// rolling, until it meets the ground.
+function fall(plane, dt) {
+  const vy = Math.max(-TERMINAL, plane.vy - DROP * dt);
+  return {
+    ...plane, vy, x: plane.x + plane.vx * dt, z: plane.z + plane.vz * dt, altitude: Math.max(0, plane.altitude + vy * dt),
+    pitch: Math.atan2(vy, Math.hypot(plane.vx, plane.vz)) * 180 / Math.PI, bank: plane.bank + 40 * dt,
+  };
+}
+
+function eject() {
+  const from = Flight.pose(before), at = Flight.pose(now_), per = 1000 / STEP;
+  before = now_; // the flight stops here: nothing to draw between
+  const vx = (at.x - from.x) * per, vz = (at.z - from.z) * per;
+  const vy = Math.hypot(vx, vz) * Math.tan(at.pitch * Math.PI / 180) - DIVE;
+  chute = { altitude: at.altitude, wreck: null, plane: { x: at.x, z: at.z, altitude: at.altitude - 15, heading: at.heading, pitch: at.pitch, bank: at.bank, vx, vz, vy } };
+}
+
+// The explosion where the plane came down, as one more of the fight's own.
+function wrecked(view) {
+  const wreck = chute && chute.wreck, age = wreck ? view.clock - wreck.clock : BURNING;
+  if (age >= BURNING) return view;
+  const blast = { x: wreck.x * 65536, y: 0, z: wreck.z * 65536, kind: 0, expiry: view.clock + 63 - (age % 64) };
+  return { ...view, explosions: view.explosions.concat(blast) };
+}
+const CRASHES = ['runway', 'bank', 'pitch', 'slow', 'gear'];
+let endedAt = null;
+const ENDINGS = {
+  ejected: 'You ejected; the plane is lost.',
+  object: 'Crashed: you flew into an object.',
+  runway: 'Crashed: you touched the ground away from a runway.',
+  bank: 'Crashed: the wings were not level on the ground.',
+  pitch: 'Crashed: the nose was too high or too low on the ground.',
+  slow: 'Crashed: you touched down with almost no speed.',
+  gear: 'Crashed: the landing gear was not down, or it was broken.',
+  brake: 'Plane damaged: speed brake on with a high throttle on the ground.',
+  overspeed: 'Plane damaged: too fast on the ground.',
+};
+function say() {
+  const status = camera ? '' : now_.ending ? `${ENDINGS[now_.reason]} Press Backspace to restart.` : paused ? 'Paused. Press P to go on.' : '';
+  const text = [notice, status].filter(Boolean).join(' ');
+  // A crash message takes the place of the key help, so the footer keeps its height and the picture its size.
+  help.textContent = !camera && now_.ending ? '' : HELP[camera ? 'free' : 'fly'];
+  if (message.textContent !== text) message.textContent = text;
+  fit();
+}
+function restart() {
+  arming = false; chute = null;
+  draw1();
+  before = now_ = core.start(startAt.value, +theatre.value);
+  world = missionData(data, +theatre.value, +mission.value);
+  combat = Combat.createCombat(world, { counting: !!loadout });
+  arms = combat.start(+theatre.value);
+  if (loadout) arms = { ...arms, stores: loadout.slice(0, 9) };
+  presses.length = 0;
+  trigger = 0;
+  waiting = 0;
+  events.length = 0;
+  paused = false;
+  if (camera) camera = Flight.pose(now_);
+  say();
+}
+
+// Lets the replacement cockpit show wherever the panel is still the original art.
+function seeThrough(pixels, state) {
+  const shown = replacedPanel && !state.ejected;
+  panelArt.hidden = !shown;
+  if (!shown) return;
+  for (let i = PANEL_PIXEL; i < 64000; i++) if (showsArt(pixels, data.cockpit, i)) words[i] = 0;
+}
+
+// Whole-number scaling: 4 by 5 gives the original's 4:3 shape; if that does not
+// fit, the largest equal whole number that does.
+function fit() {
+  const dpr = window.devicePixelRatio, bars = document.querySelector('header').offsetHeight + document.querySelector('footer').offsetHeight;
+  const w = window.innerWidth * dpr, h = (window.innerHeight - bars) * dpr;
+  let sy = Math.floor(h / 200), sx = Math.round(sy / 1.2);
+  while (sy >= 5 && 320 * sx > w) sx = Math.round(--sy / 1.2);
+  if (sy < 5) sx = sy = Math.max(1, Math.floor(Math.min(w / 320, h / 200)));
+  canvas.style.width = `${320 * sx / window.devicePixelRatio}px`;
+  canvas.style.height = `${200 * sy / window.devicePixelRatio}px`;
+  stage.style.width = canvas.style.width;
+  const menuBox = document.getElementById('menu').style;
+  menuBox.width = canvas.style.width;
+  menuBox.height = canvas.style.height;
+  panelArt.style.width = canvas.style.width;
+  panelArt.style.height = `${88 * sy / window.devicePixelRatio}px`;
+  panelArt.style.top = `${PANEL_TOP * sy / window.devicePixelRatio}px`;
+  // The world is drawn at the real pixel size of the view area: rows 0-111 of the picture.
+  worldCanvas.style.width = canvas.style.width;
+  worldCanvas.style.height = `${112 * sy / window.devicePixelRatio}px`;
+  const low = resolution.value === 'original', wide = low ? 320 : 320 * sx;
+  rowCss = sy / window.devicePixelRatio;
+  rowPixels = low ? 1 : sy;
+  worldCanvas.classList.toggle('low', low);
+  if (worldCanvas.width !== wide || worldCanvas.height !== 112 * rowPixels) {
+    worldCanvas.width = wide;
+    worldCanvas.height = 112 * rowPixels;
+  }
+}
+
+// The advanced settings the player changed, per picture, and putting a picture's own into the
+// controls.
+let tuned = {};
+function applySettings() {
+  const s = Menu.settings({ advanced: tuned }, picture.value);
+  resolution.value = s.resolution;
+  distance.value = s.distance;
+  [soft.checked, softShallows.checked, softGround.checked, softClouds.checked] = [s.shadows, s.shallows, s.ground, s.clouds];
+  for (const box of [soft, softShallows, softGround, softClouds]) box.disabled = picture.value === 'original';
+  const speed = originalFlight ? '0' : s.turn;
+  if (turn.value !== speed) { turn.value = speed; core = makeCore(); }
+  fit();
+}
+const remember = (key, value) => { tuned = { ...tuned, [picture.value]: { ...tuned[picture.value], [key]: value } }; };
+
+// Whether the world is drawn by the graphics card: every picture but the original at 320x200,
+// which is the game's own drawing, pixel for pixel.
+const shaded = () => picture.value !== 'original' || resolution.value === 'full';
+
+// Back to the 320x200 picture, saying why.
+function fallBack(why) {
+  picture.value = 'original';
+  tuned = { ...tuned, original: { ...tuned.original, resolution: 'original' } };
+  applySettings();
+  worldCanvas.hidden = true;
+  notice = why;
+  say();
+}
+function choosePicture() {
+  applySettings();
+  if (picture.value === 'random') draw1();
+  notice = '';
+  if (shaded()) {
+    try {
+      gl = gl || createContext(worldCanvas);
+      if (!gl || gl.isContextLost()) return fallBack('High resolution needs WebGL 2, which is not available.');
+      renderer = renderer || createRenderer(gl);
+    } catch (error) {
+      console.warn(error);
+      return fallBack('High resolution could not start.');
+    }
+  }
+  worldCanvas.hidden = !shaded();
+  say();
+}
+worldCanvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  renderer = null;
+  if (shaded()) fallBack('The graphics context was lost: back to 320x200.');
+});
+
+const turnBy = (v) => ((((v + 180) % 360) + 360) % 360) - 180;
+// Between two states, the shortest way round.
+function between(a, b, t) {
+  // Passing the vertical flips heading and bank at once; do not sweep through it.
+  if (Math.abs(turnBy(b.heading - a.heading)) > 90) return b;
+  const line = (from, d) => from + d * t;
+  return {
+    ...b,
+    x: line(a.x, b.x - a.x), z: line(a.z, b.z - a.z), altitude: line(a.altitude, b.altitude - a.altitude),
+    heading: (line(a.heading, turnBy(b.heading - a.heading)) + 360) % 360,
+    pitch: line(a.pitch, turnBy(b.pitch - a.pitch)), bank: turnBy(line(a.bank, turnBy(b.bank - a.bank))),
+  };
+}
+
+function simulate(ms) {
+  waiting += ms;
+  while (waiting >= STEP && !now_.ending) {
+    const ticks = originalFlight ? ((odd = !odd) ? 3 : 2) : TICKS, step = 10 * ticks;
+    if (chute) {
+      presses.length = events.length = 0;
+      chute.altitude = Math.max(0, chute.altitude - FALL * step / 1000);
+      arms = combat.advance(arms, now_, {}, ticks); // the others fly on
+      if (chute.plane) chute.plane = fall(chute.plane, step / 1000);
+      if (chute.plane && !chute.plane.altitude) {
+        chute.wreck = { x: chute.plane.x, z: chute.plane.z, clock: combat.view(arms).clock };
+        chute.plane = null;
+      }
+      if (!chute.altitude) { now_ = { ...now_, ending: 1, reason: 'ejected' }; say(); }
+      waiting -= step;
+      continue;
+    }
+    const controls = {
+      left: held.has('ArrowLeft'), right: held.has('ArrowRight'), up: held.has('ArrowUp'), down: held.has('ArrowDown'),
+      shift: held.has('Shift'), events: events.splice(0),
+    };
+    before = now_;
+    now_ = core.advance(now_, controls, ticks);
+    const act = {};
+    for (const name of presses.splice(0)) if (act[name]) presses.push(name); else act[name] = true; // one of each a step
+    const pressed = act.fire;
+    if (held.has('Space') && (trigger -= ticks) <= 0) act.fire = true;
+    if (act.fire) trigger = pressed ? FIRST_REPEAT : REPEAT;
+    if (!now_.ending) {
+      arms = combat.advance(arms, now_, act, ticks);
+      now_ = hurt(now_, combat.view(arms), ticks);
+    }
+    waiting -= step;
+    if (now_.ending) say();
+  }
+}
+
+// Free camera: looking and moving about while the flight waits.
+const look = (heading, pitch) => {
+  camera.heading = (camera.heading + heading + 360) % 360;
+  camera.pitch = Math.max(-89, Math.min(89, camera.pitch + pitch));
+};
+const roam = (v) => Math.max(-60000, Math.min(60000, v)); // a little beyond the map
+function move(dt) {
+  const axis = (plus, minus) => (held.has(plus) ? 1 : 0) - (held.has(minus) ? 1 : 0);
+  const fast = held.has('Shift') ? 5 : 1;
+  look(axis('ArrowRight', 'ArrowLeft') * 60 * dt, axis('ArrowUp', 'ArrowDown') * 40 * dt);
+  camera.bank = turnBy(camera.bank + axis('KeyC', 'KeyZ') * 60 * dt);
+  if (held.has('KeyX')) camera.bank = camera.pitch = 0;
+  const speed = Math.max(600, camera.altitude) * fast * dt, a = camera.heading * Math.PI / 180;
+  const ahead = axis('KeyW', 'KeyS') * speed, side = axis('KeyD', 'KeyA') * speed;
+  camera.x = roam(camera.x + Math.sin(a) * ahead + Math.cos(a) * side);
+  camera.z = roam(camera.z + Math.cos(a) * ahead - Math.sin(a) * side);
+  camera.altitude = Math.max(30, Math.min(16000, camera.altitude + axis('KeyE', 'KeyQ') * speed));
+}
+
+// How much of the enemy an enhanced picture shows: it fades out on leaving the war zone, and in
+// on coming back, over FADE milliseconds.
+const FADE = 750;
+let enemyShade = 1, shadedAt = 0;
+
+function draw() {
+  const view = camera || (now_.ending ? Flight.pose(now_) : between(Flight.pose(before), Flight.pose(now_), originalFlight ? 1 : Math.min(1, waiting / STEP)));
+  const wind = still ? undefined : { west: WIND.west * clock, south: WIND.south * clock };
+  const options = { unlimited: distance.value === 'unlimited' };
+  const armed = wrecked(combat.view(arms));
+  // Two seconds after the flight ends the original's outcome screen takes over, in the
+  // original picture only so far.
+  if (!now_.ending) endedAt = null;
+  else if (endedAt === null) endedAt = performance.now();
+  const down = chute && !camera ? { altitude: chute.altitude, pitch: 0, bank: 0, ejected: true, abandoned: chute.plane } : { ejectArmed: arming, own: !camera };
+  // The high resolution picture grows to the whole screen for the descent.
+  const rows = down.ejected ? 200 : 112;
+  viewRows(rows);
+  if (worldCanvas.height !== rows * rowPixels) {
+    worldCanvas.height = rows * rowPixels;
+    worldCanvas.style.height = `${rows * rowCss}px`;
+  }
+  const over = !camera && endedAt !== null && performance.now() - endedAt > 2000 && !shaded();
+  if (over) {
+    const { pixels, palette } = renderOutcome(data, { theatre: view.theatre, outcome: now_.reason === 'object' || now_.reason === 'ejected' ? now_.reason : CRASHES.includes(now_.reason) ? 'crashed' : 'damaged', score: armed.score, kills: armed.kills });
+    const colours = new Uint32Array(Uint8Array.from(palette.flatMap((c) => [c[0], c[1], c[2], 255])).buffer);
+    for (let i = 0; i < 64000; i++) words[i] = colours[pixels[i]];
+    panelArt.hidden = true;
+  } else if (shaded() && renderer) {
+    const now = performance.now(), step = Math.min(100, now - shadedAt) / FADE;
+    shadedAt = now;
+    enemyShade = Math.max(0, Math.min(1, enemyShade + (outsideZone(view.x, view.z) ? -step : step)));
+    const seen = { ...view, ...down, wind, combat: armed, enemyShade };
+    renderer.render(world, seen, { ...options, look: LOOKS[picture.value === 'random' ? drawn : picture.value], softShadows: soft.checked, softShallows: softShallows.checked, softGround: softGround.checked, softClouds: softClouds.checked, time: still ? 0 : clock });
+    overlayRgba(drawOverlay(world, seen, overlay), data.palettes[seen.theatre], image.data);
+    seeThrough(overlay, seen);
+  } else {
+    const { pixels, palette } = renderFrame(world, { ...view, ...down, wind, combat: armed }, options);
+    // A whole pixel at a time: one value per palette entry (bytes R, G, B, A).
+    const colours = new Uint32Array(Uint8Array.from(palette.flatMap((c) => [c[0], c[1], c[2], 255])).buffer);
+    for (let i = 0; i < 64000; i++) words[i] = colours[pixels[i]];
+    seeThrough(pixels, down);
+  }
+  context.putImageData(image, 0, 0);
+  const text = `Score ${armed.score}  Kills ${armed.kills}  East ${Math.round(view.x)}  North ${Math.round(view.z)}  Altitude ${altitudeFeet(view.altitude)} ft  `
+    + `Speed ${view.speed}  Heading ${Math.round(view.heading) % 360}°  Pitch ${Math.round(view.pitch)}°  Bank ${Math.round(view.bank)}°`;
+  if (readout.textContent !== text) readout.textContent = text;
+}
+function frame(time) {
+  const ms = last ? Math.min(CATCH_UP, Math.max(0, time - last)) : 0;
+  last = time;
+  if (!document.hidden && !game) {
+    if (!paused) clock += ms / 1000;
+    if (camera) move(ms / 1000);
+    else if (!paused) simulate(ms);
+    draw();
+  }
+  requestAnimationFrame(frame);
+}
+
+canvas.addEventListener('pointerdown', (e) => { canvas.focus(); canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', (e) => {
+  if (camera && canvas.hasPointerCapture(e.pointerId)) look(-e.movementX / 5, e.movementY / 5);
+});
+const FREE_KEYS = /^(Key[WASDQEZXC]|Arrow(Up|Down|Left|Right))$/;
+const ARROWS = /^Arrow(Up|Down|Left|Right)$/;
+const SWITCHES = { KeyG: 'gear', KeyF: 'flaps', KeyB: 'brake', KeyZ: 'full', KeyA: 'autopilot', KeyL: 'level' };
+const THROTTLE = { Equal: [5, 20], Minus: [-5, -20], NumpadAdd: [20, 20], NumpadSubtract: [-5, -5] };
+window.addEventListener('keydown', (e) => {
+  if (game) return menuKey(e);
+  if (leaving(e.code)) return e.preventDefault();
+  if (e.target.tagName === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const code = e.code;
+  if (code.startsWith('Shift')) { held.add('Shift'); return; }
+  // Space and Enter keep their usual use on a focused button, box or link.
+  const onPage = e.target === canvas || e.target === document.body;
+  if (code === 'KeyM') {
+    if (!e.repeat) {
+      const n = picture.options.length;
+      picture.selectedIndex = (picture.selectedIndex + (e.shiftKey ? n - 1 : 1)) % n;
+      choosePicture();
+    }
+  }
+  else if (code === 'Backspace') { if (!e.repeat) restart(); }
+  else if (camera) { if (!FREE_KEYS.test(code)) return; held.add(code); }
+  else if (code === 'Escape') {
+    if (!e.repeat && !paused && !now_.ending) {
+      if (chute) { now_ = { ...now_, ending: 1, reason: 'ejected' }; say(); }
+      else if (arming) { arming = false; eject(); }
+      else arming = true;
+    }
+  }
+  else if (code === 'KeyP') { if (!e.repeat && !now_.ending) { paused = !paused; say(); } }
+  else if (WEAPON_KEYS[code]) {
+    if (!onPage) return;
+    if (!e.repeat && !paused && !now_.ending) {
+      if (code === 'Space') { held.add(code); arming = false; }
+      presses.push(WEAPON_KEYS[code]);
+    }
+  }
+  else if (ARROWS.test(code)) held.add(code);
+  else if (SWITCHES[code]) { if (!e.repeat && !paused && !now_.ending) events.push(SWITCHES[code]); }
+  else if (THROTTLE[code]) { if (!paused && !now_.ending) events.push(THROTTLE[code][e.shiftKey ? 1 : 0]); }
+  else return;
+  e.preventDefault();
+});
+window.addEventListener('keyup', (e) => held.delete(e.code.startsWith('Shift') ? 'Shift' : e.code));
+window.addEventListener('blur', () => held.clear());
+document.addEventListener('visibilitychange', () => { last = 0; held.clear(); });
+window.addEventListener('resize', fit);
+// After a choice the flight keys go back to the plane.
+const chosen = (element, type, then) => element.addEventListener(type, () => { then(); canvas.focus(); });
+chosen(startAt, 'change', restart);
+chosen(mission, 'change', restart);
+chosen(theatre, 'change', () => {
+  const view = camera;
+  listMissions();
+  restart();
+  if (view) camera = { ...view, theatre: +theatre.value };
+});
+chosen(distance, 'change', () => remember('distance', distance.value));
+for (const [key, box] of [['shadows', soft], ['shallows', softShallows], ['ground', softGround], ['clouds', softClouds]]) chosen(box, 'change', () => remember(key, box.checked));
+chosen(picture, 'change', choosePicture);
+document.getElementById('advanced').addEventListener('toggle', fit);
+chosen(resolution, 'change', () => { remember('resolution', resolution.value); const look = drawn; choosePicture(); drawn = look; });
+chosen(turn, 'change', () => { remember('turn', turn.value); core = makeCore(); });
+chosen(freeBox, 'change', () => {
+  held.clear();
+  camera = freeBox.checked ? { ...Flight.pose(now_) } : null;
+  say();
+});
+chosen(document.getElementById('reset'), 'click', restart);
+
+// ---- the start menu ----------------------------------------------------------
+const menuCanvas = document.getElementById('menu'), menuContext = menuCanvas.getContext('2d');
+const inMenuPage = !!menuData;
+let game = null, spots = [], shownMenu = '', flying = 0; // the mission being flown, 0 the quick one
+const menuRules = inMenuPage && {
+  arming: menuData.arming,
+  firstStations: menuData.firstStations,
+  campaign: menuData.campaign,
+  defaultPilot: menuData.defaultPilot,
+  theatreNames: data.theatres.map((t) => t.name),
+  pictures: [...picture.options].map((o) => ({ id: o.value, name: o.text })),
+};
+const STORE = 'openretal.menu';
+const keep = () => { try { localStorage.setItem(STORE, Menu.save(game)); } catch { /* private window */ } };
+const kept = () => { try { return localStorage.getItem(STORE); } catch { return null; } };
+let menuState = inMenuPage ? Menu.restore(kept(), menuRules) : null;
+
+// Replacement pictures of the menu (override/gfx), by resource name.
+const menuArt = {};
+for (const [name, o] of Object.entries(override.gfx)) {
+  if (name === 'cockpit') continue;
+  const art = new Image();
+  art.onload = () => { menuArt[name] = art; shownMenu = ''; showMenu(); };
+  art.onerror = () => { fileNotes.push(`${o.file} could not be read as a picture, the original is shown.`); noteFiles(); };
+  art.src = `data:image/png;base64,${o.png}`;
+}
+const ink = document.createElement('canvas');
+ink.width = 320; ink.height = 200;
+
+function showMenu() {
+  if (!game) return;
+  const out = Menu.draw(game, menuData, menuRules);
+  spots = out.spots;
+  const art = out.file && menuArt[out.file], frameData = ink.getContext('2d').createImageData(320, 200);
+  for (let i = 0; i < 64000; i++) {
+    if (art && out.pixels[i] === out.back[i]) continue;
+    frameData.data.set([...out.palette[out.pixels[i]], 255], 4 * i);
+  }
+  ink.getContext('2d').putImageData(frameData, 0, 0);
+  menuCanvas.width = art ? art.width : 320;
+  menuCanvas.height = art ? art.height : 200;
+  menuContext.imageSmoothingEnabled = false;
+  if (art) menuContext.drawImage(art, 0, 0);
+  menuContext.drawImage(ink, 0, 0, menuCanvas.width, menuCanvas.height);
+  menuCanvas.setAttribute('aria-label', `Game menu: ${game.screen}`);
+}
+function openMenu() {
+  game = menuState;
+  held.clear();
+  document.body.classList.add('in-menu');
+  menuCanvas.hidden = false;
+  fit();
+  showMenu();
+  menuCanvas.focus();
+}
+function launch(fly) {
+  menuState = game;
+  game = null;
+  menuCanvas.hidden = true;
+  document.body.classList.remove('in-menu');
+  const o = menuState.options;
+  theatre.value = fly.theatre;
+  listMissions();
+  // The menu counts a mission's group from 0; the page's list counts from 1, with 0 the quick mission.
+  flying = fly.mission || 0;
+  mission.value = flying ? String(fly.group + 1) : '0';
+  if (flying && mission.value === '') { mission.add(new Option(`Ground units, group ${fly.group + 1}`, fly.group + 1)); mission.value = String(fly.group + 1); }
+  startAt.value = fly.start;
+  originalFlight = o.flight === 'original';
+  tuned = { ...o.advanced };
+  core = makeCore();
+  // As the original (3B08, EFA1): at the lowest rank the arming screen is ignored, the plane
+  // carries 99 of everything and nothing is counted, on every mission.
+  loadout = menuState.rank > 0 ? fly.stores : null;
+  picture.value = o.picture;
+  choosePicture();
+  restart();
+  canvas.focus();
+}
+function menuInput(input) {
+  const { state, fly } = Menu.press(game, input, menuRules);
+  game = state;
+  keep();
+  if (fly) launch(fly);
+  else showMenu();
+}
+function menuKey(e) {
+  if (e.metaKey || e.altKey || e.repeat || e.key === 'Shift' || e.key === 'Control' || e.key === 'Tab' || e.code === 'F12') return;
+  e.preventDefault();
+  menuInput({ code: e.code, char: e.key.length === 1 ? e.key : null, ctrl: e.ctrlKey || e.shiftKey });
+}
+function menuClick(e) {
+  e.preventDefault();
+  if (!game) return;
+  const box = menuCanvas.getBoundingClientRect();
+  const x = (e.clientX - box.left) * 320 / box.width, y = (e.clientY - box.top) * 200 / box.height;
+  const spot = [...spots].reverse().find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+  if (spot) menuInput({ ...spot.key, remove: e.button === 2 || e.shiftKey });
+}
+menuCanvas.addEventListener('pointerdown', menuClick);
+menuCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+// What the flight of a mission came to. Success is its goals alone, as far as known.
+function result() {
+  const view = combat.view(arms);
+  const ending = !now_.ending ? 'landed' : now_.reason === 'ejected' ? 'ejected' : 'crashed';
+  return { success: Campaign.goalsMet(menuData.campaign.missions[flying].goals, tally(world, +theatre.value, arms)), ending, score: view.score, kills: view.kills };
+}
+// Out of a flight: when it has ended, or with Esc while standing on the ground.
+function leaving(code) {
+  if (!inMenuPage) return false;
+  const pose = Flight.pose(now_);
+  const done = now_.ending && ['Enter', 'NumpadEnter', 'Space', 'Escape'].includes(code);
+  const standing = code === 'Escape' && !arming && !chute && pose.speed === 0 && pose.altitude <= 30; // a runway is at 20
+  if (!done && !standing) return false;
+  if (flying) menuState = Menu.debrief(menuState, result(), menuRules);
+  flying = 0;
+  openMenu();
+  keep();
+  return true;
+}
+canvas.addEventListener('pointerdown', () => { if (now_.ending) leaving('Enter'); });
+
+freeBox.checked = false;
+picture.value = 'original';
+applySettings(); // the soft boxes start greyed out
+restart();
+canvas.focus();
+if (inMenuPage) {
+  document.body.classList.add('game');
+  openMenu();
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

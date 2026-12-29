@@ -1,0 +1,26 @@
+#include "assist.h"
+
+enum { SAFE_ALTITUDE = 200 }; // high enough to pull away from the ground
+
+void assist_flight(FlightState *now, const FlightState *before) {
+  if (!now->ending) return;
+  *now = *before;
+  now->ending = 0;
+  now->reason = REASON_NONE;
+  if (now->alt < SAFE_ALTITUDE) { now->alt = SAFE_ALTITUDE; now->altFrac = 0; }
+  now->pitch = now->bank = 0;
+}
+
+void assist_fight(CombatState *s, bool god, bool ammo) {
+  if (god) {
+    s->damage = s->broken = s->fire_lamps = 0;
+    s->gutted = s->crashed = false;
+    if (s->warning == WARN_EJECT || s->warning == WARN_STRUCTURE) s->warning = WARN_NONE;
+  }
+  if (ammo) {
+    for (int i = 0; i < 9; i++) s->stores[i] = LOAD_STORES;
+    s->cannon = LOAD_CANNON;
+    s->chaff = LOAD_CHAFF;
+    s->flare = LOAD_FLARE;
+  }
+}

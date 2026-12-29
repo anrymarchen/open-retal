@@ -1,0 +1,244 @@
+# How the original flies
+
+Our copy of X.EXE (v2). Code offset = file offset - 512; the addresses below are offsets in the
+program's one 64 KB segment. Rules were read from the code and, where listed as confirmed, checked
+bit for bit against recordings of the running game.
+
+```
+cd emulator                       # start the game, enter the quick mission (emulator.md)
+node record.js all                # or run names; writes capture/flights/NAME.json
+node check-flight.js              # one frame at a time, per rule
+node check-flight.js --free       # whole runs from the first frame, fed only time and input
+```
+
+`src/flight/core.js` is the reference implementation of the arithmetic, including every rounding and
+clamp; `check-flight.js` runs it against the recordings. Where this file and the code differ, the
+code is what was tested. The core also has flight states, key events, the ground test and
+`turnRate`: unset = the original (bank turns once per frame); a number = that many reference frames
+a second, so the turn rate is the same at any step size (hundredths of a unit are carried over).
+Tests: `src/flight/core.test.js`.
+
+## The ground-speed question
+
+The plane moves `speed * dt / 512` map units per frame, with `speed` in eighths of the displayed
+knot and `dt` in ticks of 1/100 s: **100/64 = 1.5625 map units a second for each displayed knot**,
+at any frame rate. If a map unit is 4 feet (the altitude unit), that is 6.25 ft/s per "knot"
+against a real 1.69, so **3.7 times too fast**. It is the game's own scale, not an error in our
+reading. Reproduce the rule, not the units.
+
+## Time
+
+A timer counts 100 ticks a second. `dt` = ticks since the last frame, at most 25 (so below 4
+frames a second the game slows down). We saw 1-5. `dt88` = `dt * 256`. Nearly everything scales
+with `dt`; **the turn caused by bank does not** (it is per frame).
+
+## Variables
+
+Many live inside instructions (self-modified operands). `record.js` finds each by byte pattern.
+
+| Variable | At | Units and sign |
+|---|---|---|
+| X, Z | 3A1E/3A19, 3A32/3A2D + overflow byte 5340/5341 | 16.16 map units, +X east, +Z north |
+| altitude | 5210/520A | 16.16; 4 ft a unit; ground 20, ceiling 3FFF; HUD = (alt-20)*4 |
+| altitude negated | 3A28/3A23 | copy, down positive |
+| speed | AF7A, fraction 4F7F | 8 per displayed knot; 0..1FFF |
+| pitch | 517F | 16-bit angle, + nose up, kept within about +-90 degrees |
+| bank | 50C7 | 16-bit angle, **+ left** |
+| heading | 5214 | 16-bit angle, anticlockwise; compass = -heading; 8000 = 180 |
+| load factor | AC76 | signed byte, 10 = 1 g, -30..90 |
+| throttle | B563 | 0..500; no thrust at 135 and below |
+| fuel | B56D/FC9B | 32 bit; high word zero = empty |
+| flaps, gear | FF7E, FF7F | 0 up, 2 down, 6 strained (past first speed), 7 broken |
+| speed brake | FF7D bit 1 | |
+| roll, pitch command | 52AE, 50D6 | see Input |
+| state flags | B093 bit 3 = stall; FC96 bit 1 = throttle running to full, bit 4 = landed, bit 5 = self-levelling; FF7C bit 1 = autopilot; FC97 bit 3 = engine out | |
+| mission end | F3B0 | 0 flying, 7 crashed, 15 plane damaged |
+| frame time | 3520 (`dt`), 63F7 (tick at frame start), FA00 (tick counter) | |
+
+Vertical speed and turn rate are not stored. **Angles for lookup:** `off = ((angle >> 6) & 3FF) * 2`, a byte offset into a 1024-word sine table
+(Q15); cosine is the same table 512 bytes on.
+
+## Tables (load from the player's X.EXE, never copy in)
+
+| Table | Size | Operand found by (`??` = the address) | v2 |
+|---|---|---|---|
+| sine + cosine | 1280 words | `8b 85 ?? ?? f7 e9` | 14CE |
+| max g envelope | 8 rows x 10 bytes | `bb ?? ?? d7 8a c8` | 5580 |
+| stall reference speed | 9 x 8 bytes, x32 | `8a 87 ?? ?? 8a e7 75` | 55D0 |
+| speed ceiling | 9 x 8 bytes, x32 | `8a 87 ?? ?? 8a e7 d1 e0` | 5618 |
+| runways | 4 theatres x 5 x (x, z) words | `be ?? ?? 03 f0 ad` | FF2C |
+
+Theatre number (row of the runway table): operand of `f6 26 ?? ?? be`.
+
+## Keys
+
+Down pull up, Up push down, Right/Left roll, `=`/`-` throttle +5/-5 (Ctrl or Shift 20; keypad +/- is +20/-5),
+`Z` throttle runs to full (4 a tick), `G` gear (only off the ground, not if broken), `F` flaps (not if
+broken), `B` speed brake, `A` autopilot, `L` self-level, Ctrl+arrows about 1.5x pitch and 2x roll (5731: [2EF1] bit 4, scan code 1Dh),
+Esc arms ejection (the three screens go blank), a second Esc ejects, Space stands down, and so do 256 ticks (A12A, 9E5F). Watched in
+DOSBox (2026-12-29): the view goes full screen, level, the pilot under a parachute with "ALTITUDE"
+and "EJECTING" above, coming down about 220 ft a second; Esc again ends at once, with the ejected
+outcome. A burning plane goes on burning as it falls: the port's fire follows it, until it hits the ground (2026-12-30). In the port (`src/classic/eject.js`) the others fly on and the abandoned plane (object 0 of
+the player library) flies on at its own speed and heading,
+noses down and explodes where it meets the ground; the shape of its fall is our own. There is no afterburner and no wheel brake.
+
+## One frame, in order
+
+1. `dt`. 2. Keys to roll and pitch commands. 3. Damage, autopilot, self-levelling, fuel.
+4. Pitch rate. 5. Load factor. 6. Pitch. 7. Heading. 8. Stall reference, ceiling, sink,
+departure. 9. Position. 10. Bank. 11. Speed, then ceiling. 12. Ground test.
+
+Key events (G F B A Z and the throttle keys) land just before or just after steps 2-11.
+"Old" below means the value from the previous frame.
+
+### Input (per axis)
+
+- Raw target: 0; full (roll 1300h, pitch 1000h; with Ctrl 2600h, 1800h); or half of full, in the
+  current command's direction, when both keys are down.
+- Average it with the previous raw target.
+- Move the stored value toward that average by `dt88/2`, or `dt88` when the average is 0.
+- Roll command = `value * dt88 >> 16`. Pitch command = that for pitch, then `* 32768 / dt88`
+  (about half the value, independent of `dt`).
+- Both commands are 0 while stalled.
+
+### Damage, autopilot, fuel
+
+- Flaps down: strained from 260 kt (speed 820h), broken from 365 (B68h). Gear: 242 and 325.
+- Self-levelling: pitch moves toward 0 by `32*dt`; once level, bank by `128*dt`, then it switches
+  itself off. Without it **pitch and bank stay where you left them**.
+- Autopilot: self-levels once, and opens the speed brake while speed >= the speed it was engaged
+  at, re-deciding every 64 ticks. It does not touch heading or throttle.
+- Fuel: `-= throttle * 16 * dt`. When empty, throttle falls by `dt/2` a frame.
+
+### Pitch and load factor
+
+- If bank is 45..135 degrees either side and pitch within 45 of level, use a quarter of the pitch
+  command here (only here).
+- `rate = (cmd * cos(bank), clamped to +-1000h:0000) / 2 / (4 * max(speed, 2000))`
+- `pitch += rate * dt88 * 8 >> 16`. Passing the vertical: heading and bank turn by 180 degrees and
+  pitch mirrors.
+- Target g (tenths) = `cmd/180 + 10/cos(bank) - 10 + 10*cos(bank)`. The bank part is replaced by
+  99 near 90 degrees of bank; if it exceeds the envelope value, average the two. Clamp -30..90;
+  on the ground below 70 kt it is 10. G moves to the target by at most `dt` tenths a frame.
+  Envelope: row = altitude bits 11-13, column = speed >> 9; above column 9 it is 15.
+- G does not drive the pitch rate; it costs thrust and raises the stall speed.
+
+### Heading
+
+- `lean` = bank, mirrored if beyond 90 degrees. `heading += lean * cos(pitch) >> 21` (per frame).
+- Unless pitch is steeper than 45 degrees:
+  `heading += hi(pitchCmd * sin(bank) * 8) * dt88 >> 16` (inner product clamped).
+
+### Stall, climb and sink
+
+- Column = `min((|g| - 5, at least 0) / 10, 7)`; row = altitude high byte, 4096 units a step, top
+  row from 9000h. `ref = (table - 23 if flaps down) * 32`; `ceiling = table2 * 32`.
+- `K` = coarse `cos(pitch) * cos(bank)` (high bytes).
+- Speed >= ref: `lift = hi((speed - ref) * 4) * K - 0C00h`.
+- Short by at most ref/4: `q = (speed - ref + ref/4) << 16 / ref`, `lift = q*3/16 - 0C00h`.
+  Not a stall yet.
+- Short by more: **stall**: flag set, `lift = -0C00h`, pitch drops by `dt88/4` a frame (stops at
+  -90). If already there, bank is folded into heading and zeroed.
+- `lift * (dt88 >> 4)` is added to the 32-bit altitude. Lift is also positive on the runway.
+
+### Position and bank
+
+- `d = dt88 * speed >> 16`. Altitude `+= sin(pitch) * d` (32 bit, on top of the lift term). Below
+  20 it is held at 20; 4000h and above at 3FFF.
+- `flat = cos(pitch) * d * 2 >> 16`. `X += flat * -sin(heading)`, `Z += flat * cos(heading)`.
+- Roll: `r = rollCmd` clamped to +-`dt88`; `bank += r * 8`. Full roll is about 83 degrees/s.
+  On the ground `r` is not rolled: above 32 kt it is added to heading (steering).
+
+### Speed
+
+```
+drag  = (63 - altHigh) + ((speed, +80 from 580 kt) / 2 * 6) >> 8
+force = max(throttle - 135, 0) * 8 / max(|g|, 10)
+        - 2 * hi(sin(pitch)) - drag - drag/4
+        - 50 on the ground - 153 speed brake - 15 flaps
+speed += force * dt / 32            (16.16, 0..1FFFh)
+if speed > ceiling: speed = max(speed - 6*dt, ceiling)
+```
+
+Gear has no drag and no effect on lift.
+
+## Ground, take-off, landing
+
+- Altitude 20 is flat ground everywhere the flight code is concerned.
+- Pitch on the ground decays toward 0 (`dt88/16` a frame nose up, `dt88/4` nose down) and is
+  limited to `min(speed*2, 7FFh)` up and `min(speed*2, 100h)` down, so there is no rotation until
+  there is speed. Below 70 kt, g is pinned at 1.
+- **Take-off** has no special rule: full throttle, pull up once fast. Lift-off in the recording
+  was at about 280 kt with Down pressed there; the lowest rotation speed was not searched for.
+- **Every frame on the ground** the game tests the following; failing it ends the mission.
+  - On a runway: `x` within 150 of the listed x, `z` from 2550 below to 50 above the listed z
+    (runways run north-south). Else crash.
+  - (Angle steps here are 1/2048 of a circle.) Bank within 28 table steps (4.9 degrees), then **forced to 0**. Else crash.
+  - Pitch within `+-min(speed, 880)/16` table steps (9.7 degrees at 110 kt and more, shrinking
+    with speed). Else crash, but only at touchdown: on the ground already, too much pitch just ends
+    the test (957F). Held back from a standstill the plane stays at about 70 kt, nose 6 degrees up.
+  - At touchdown only: speed at least 5 kt.
+  - Gear down and not broken. Else crash. Flaps do not matter.
+  - Speed brake on with throttle 350 or more, or speed above 2608: "plane damaged". (Gear breaks
+    at 325 kt first, so the speed part cannot be reached.)
+- **No sink-rate test and no heading test** exist. Passing the pitch test is what limits the
+  descent angle.
+- Braking is rolling drag (-50) plus the speed brake (-153) with throttle at or below 135: about
+  20 and 79 kt a second.
+
+## Confirmed
+
+14 recordings, 5,508 frame steps, **every checked value exact (error 0)** for:
+roll and pitch commands, load factor, pitch, bank, heading, speed, ceiling, altitude, X, Z,
+throttle, fuel, stall flag, flap and gear damage. Run free from the first frame with only time,
+keys and key events, all 14 whole runs (5-16 s each) end with zero error in speed, altitude,
+position and attitude.
+
+Recordings: `level accelerate decelerate throttle_keys roll pitch turn stall devices
+fast_devices autopilot fuel_out takeoff touchdown`. (`takeoff` and `touchdown` place the plane on
+the first Middle East runway by writing memory; the quick mission starts in the air.)
+
+Exercised: stall and near-stall, inverted flight, speed above 580 kt, the ceiling, overspeed
+damage, empty tank, ground steering, self-levelling, speed hold.
+
+How the check treats what it cannot know from a recording: key events and throttle key steps are
+taken from the recording, on whichever side of the step fits (15 frames); if a key changed during
+a frame, the stored raw target tells which state the game read.
+
+Also confirmed by running, outside the recordings (one trial each, mission-end code read):
+good landing; crash for gear up (with or without flaps), off the runway, bank 8 degrees,
+pitch -12, pitch +7 while slow; no crash at bank 3 or pitch -8; "damaged" for brake with throttle
+400; the ground crash and damaged plane reports.
+
+## Read from the code only
+
+- Ctrl + arrows, both keys of an axis at once, keypad throttle keys, `L`.
+- Folding bank into heading in a vertical stalled dive.
+- Engine-out flag (FC97 bit 3: no fuel burn, throttle runs down). Another bit (20h) makes any
+  ground contact a crash.
+- Joystick and mouse input paths (not decoded).
+
+## Unknown
+
+- What a map unit is in real distance (only the ratio to the altitude unit is assumed).
+- What happens after stopping on the runway (a ground-crew or mission-end branch at speed 0).
+- How damage from enemy fire changes the flight values beyond the flags above.
+- The self-levelling also starts when the byte at 581B is 100; what that is.
+- The speed-hold period: the file tests tick bit 80h, the running game has that byte patched to
+  40h; what patches it.
+- Take-off and landing on the other runways and theatres (same code).
+
+## Differences from the other release's notes
+
+- Pitch and bank decay only when self-levelling; otherwise they stay.
+- The large stall shortfall is the departure branch (nose drops), not a divide overflow; the small
+  shortfall divides safely and sets no flag. A divide-overflow handler exists (it saturates).
+- Flaps lower the stall speed and add drag; gear only matters on landing; the 153 drag is the
+  speed brake. Turn from bank is per frame, not per tick.
+
+## Views (keys 9ECD, views A81D and A894-A9E8, zoom A098)
+
+F1 front, F2 rear, F3 left, F4 right, F5 front without the cockpit, F6 behind, F7 from the south facing
+north, F8 from the north facing south, F9 straight down. F6-F8 stand 180 units off and 16 above (PgUp/PgDn:
+steps of 20, 140 to under 1000), F9 is 1792 above (steps of 160, 600 to under 6000). The angles are in
+2048ths of a circle. Side views swap the plane's pitch and roll. Cockpit window heights: A803.

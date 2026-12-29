@@ -1,0 +1,56 @@
+// Our own settings, chosen in the launcher and kept between starts. No SDL, no window.
+#ifndef ORT_SETTINGS_H
+#define ORT_SETTINGS_H
+#include <stdbool.h>
+#include <stddef.h>
+
+typedef enum { LOOK_ORIGINAL, LOOK_ENHANCED, LOOK_PLUS, LOOK_GROUPS } LookGroup;
+// The advanced settings of one of the two enhanced looks, in this order.
+enum { ADV_FULL, ADV_FAR, ADV_SHADOWS, ADV_SHALLOWS, ADV_GROUND, ADV_CLOUDS, ADV_CLOUD_SHADOWS, ADV_EDGES, ADV_CLUTTER, ADV_COUNT };
+
+enum { SOUNDS = 18 }; // effects with a volume of their own
+
+typedef enum {
+  SET_LOOK, SET_SCENERY, SET_FULLSCREEN, SET_ORIGINAL_FULL, SET_PLANE_SHADOWS, SET_ORIGINAL_CLUTTER,
+  SET_ENHANCED,                    // ADV_COUNT of them
+  SET_PLUS = SET_ENHANCED + ADV_COUNT,
+  SET_ORIGINAL_FLIGHT = SET_PLUS + ADV_COUNT, SET_TURN, SET_MUSIC, SET_ENGINE, SET_REPLACE_EFFECTS, SET_GOD, SET_AMMO, SET_MODEL, SET_DEVICE,
+  SET_EFFECTS_DEVICE, SET_ADVANCED_SOUNDS, SET_VOLUME_ALL, SET_VOLUME_EFFECTS, SET_VOLUME_MUSIC, SET_VOLUME_REPLACED,
+  SET_VOLUME_SOUND, // SOUNDS of them
+  SET_LAST_SOUND = SET_VOLUME_SOUND + SOUNDS - 1,
+  SET_UNLOCK,
+  SET_SCATTER, // Zulu Alert's enemies at random places; with these:
+  SET_ENEMIES, // how many, less 1
+  SET_ZULU_AMMO, // unlimited
+  SET_HINTS,
+  SET_PHASE,  // of the war, less 1, with every mission unlocked
+  SET_FINALE, // how the war went, for the last phase: Finale
+  SET_COUNT
+} SettingKey;
+enum { DEVICE_ADLIB, DEVICE_MT32 };
+
+// The original's effects that can be turned up and down one by one: the driver's number and a name.
+extern const struct SoundName { int effect; const char *label; } SOUND_NAMES[SOUNDS];
+// Volumes are percentages of the original's.
+enum { VOLUME_MAX = 200 };
+
+typedef struct { int value[SET_COUNT]; } Settings;
+
+// Turning this on makes flights that earn no score. Asked before it is done.
+bool settings_is_extra(int key);
+#define EXTRAS_WARNING "Missions flown with this on earn no score, and the pilot is kept off the best pilots' board for good.\n\nTurn it on?"
+
+void settings_defaults(Settings *s);
+// Back to the defaults of one look, the others and everything else untouched.
+void settings_reset_look(Settings *s, LookGroup look);
+size_t settings_save(const Settings *s, char *text, size_t room);
+// From the defaults, taking only what checks out.
+// The extras are not taken from it: they are off at every start.
+void settings_restore(Settings *s, const char *text);
+
+// What a picture (an index of PICTURE_IDS) is drawn with. cloud_shadows: -1 as the look has it, or 0.
+typedef struct { int full, unlimited, shadows, shallows, ground, clouds, cloud_shadows, edges, plane_shadows, clutter, turn; } LookSettings;
+int settings_picture(const Settings *s);
+LookSettings settings_look(const Settings *s, int picture);
+
+#endif

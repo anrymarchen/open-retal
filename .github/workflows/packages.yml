@@ -1,0 +1,47 @@
+# Packages for macOS and Linux, started by hand. They hold no game files. The Windows one: native/package.cmd.
+name: packages
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: linux-x64 }
+          - { os: macos-14, name: macos }
+    runs-on: ${{ matrix.os }}
+    env:
+      CMAKE_OSX_ARCHITECTURES: arm64;x86_64
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: What SDL needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libpulse-dev libpipewire-0.3-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libdrm-dev libgbm-dev libgl1-mesa-dev libgles2-mesa-dev libegl1-mesa-dev libdbus-1-dev libudev-dev libwayland-dev libdecor-0-dev
+      - name: SDL, built into the program
+        run: |
+          git clone --depth 1 --branch release-3.4.22 https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/sdl"
+          cmake -S "$RUNNER_TEMP/sdl" -B "$RUNNER_TEMP/sdl-build" -DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sdl3"
+          cmake --build "$RUNNER_TEMP/sdl-build" --parallel
+          cmake --install "$RUNNER_TEMP/sdl-build"
+      - name: Build and test
+        run: |
+          cmake -S native -B build/release -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sdl3"
+          cmake --build build/release --parallel
+          ctest --test-dir build/release --output-on-failure
+      - name: Pack
+        run: |
+          to="openretal-0.7-${{ matrix.name }}"
+          mkdir "$to"
+          cp build/release/openretal README.md LICENSE "$to/"
+          cp "$RUNNER_TEMP/sdl/LICENSE.txt" "$to/LICENSE-SDL.txt"
+          cp -R game override "$to/"
+          tar czf "$to.tar.gz" "$to"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openretal-0.7-${{ matrix.name }}
+          path: openretal-0.7-${{ matrix.name }}.tar.gz

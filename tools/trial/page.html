@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenRetal file viewer</title>
+<style>
+  body { margin: 0; padding: 16px; background: #111; color: #eee; font: 16px/1.5 system-ui, sans-serif; }
+  h1 { font-size: 22px; } h2 { font-size: 18px; margin-top: 32px; }
+  .pixels { display: block; image-rendering: pixelated; }
+  canvas { display: block; max-width: 100%; height: auto; touch-action: none; cursor: grab; }
+  select, button { font: inherit; }
+  label { margin-right: 16px; }
+</style>
+</head>
+<body>
+<h1>OpenRetal file viewer</h1>
+<p><a href="world.html" style="color:#9cf">Theatre viewer (3D world)</a></p>
+<p><a href="classic.html" style="color:#9cf">Classic picture (cockpit, 320x200)</a></p>
+<label>Picture size
+  <select id="size">
+    <option value="fit">Fit the window</option>
+    <option value="full">Full (each pixel 4 × 5)</option>
+    <option value="one">Original (1 × 1)</option>
+  </select>
+</label>
+<!--PICTURES-->
+<h2>Aircraft model</h2>
+<p><label>Aircraft <select id="plane"></select></label><button id="reset" type="button">Reset view</button></p>
+<p id="help">Drag to rotate, or focus the picture and use the arrow keys.</p>
+<canvas id="view" width="800" height="600" tabindex="0" aria-label="Aircraft 3D model" aria-describedby="help"></canvas>
+<script>
+/*RENDERER*/
+const data = /*DATA*/null;
+const size = document.getElementById('size');
+function resize() {
+  for (const img of document.querySelectorAll('.pixels')) {
+    const w = +img.dataset.w, h = +img.dataset.h, dpr = window.devicePixelRatio || 1;
+    let width = w * 4 / dpr, height = h * 5 / dpr;    // device pixels, so 4 x 5 stays exact
+    if (size.value === 'one') { width = w / dpr; height = h / dpr; }
+    if (size.value === 'fit') {
+      const k = Math.min(1, (document.body.clientWidth - 32) / width);
+      width *= k; height *= k;
+    }
+    img.style.width = width + 'px';
+    img.style.height = height + 'px';
+  }
+}
+size.addEventListener('change', resize);
+window.addEventListener('resize', resize);
+resize();
+
+const canvas = document.getElementById('view');
+const context = canvas.getContext('2d');
+const image = context.createImageData(canvas.width, canvas.height);
+const plane = document.getElementById('plane');
+data.aircraft.forEach((a, i) => plane.add(new Option(a.name, i)));
+let yaw = 2.4, pitch = -0.45;
+function draw() {
+  renderModel(data.aircraft[plane.value], data.colours, yaw, pitch, canvas.width, canvas.height, image.data);
+  context.putImageData(image, 0, 0);
+}
+function turn(dy, dp) {
+  yaw += dy;
+  pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, pitch + dp));
+  draw();
+}
+canvas.addEventListener('pointerdown', (e) => canvas.setPointerCapture(e.pointerId));
+canvas.addEventListener('pointermove', (e) => {
+  if (canvas.hasPointerCapture(e.pointerId)) turn(-e.movementX / 120, -e.movementY / 120);
+});
+canvas.addEventListener('keydown', (e) => {
+  const step = { ArrowLeft: [0.1, 0], ArrowRight: [-0.1, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  turn(...step);
+});
+plane.addEventListener('change', draw);
+document.getElementById('reset').addEventListener('click', () => { yaw = 2.4; pitch = -0.45; draw(); });
+draw();
+</script>
+</body>
+</html>

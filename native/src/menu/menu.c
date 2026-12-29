@@ -1,0 +1,669 @@
+// The original's start menu, headless (port of src/menu/menu.js, without the options screens:
+// our settings belong to the launcher).
+#include <stdlib.h>
+#include <string.h>
+
+#include "menu.h"
+
+enum { BLACK = 0, BOLD = 15, OUTLINE = 0, ENROL_GREEN = 9, ENROL_RED = 6, CONTROL_GREEN = 14, CONTROL_RED = 13 };
+
+// ---- the arming screen's loads ---------------------------------------------------------------
+static Load empty_load(void) {
+  Load l = { { 0 }, { { 0, 0 } } };
+  for (int s = 0; s < STATIONS; s++) l.stations[s].weapon = -1;
+  return l;
+}
+
+// Adds one store to the first station, in the weapon's own order, that can take it.
+void menu_add_store(const Arming *a, Load *load, int w) {
+  for (int i = 0; i < a->order_len[w]; i++) {
+    const int at = a->order[w][i];
+    Station *s = &load->stations[at];
+    if ((s->count == 0 || s->weapon == w) && s->count < a->max[w][at]) {
+      s->weapon = w;
+      s->count++;
+      load->counts[w]++;
+      return;
+    }
+  }
+}
+
+// Takes one back, from the last station in that order that holds the weapon.
+void menu_remove_store(const Arming *a, Load *load, int w) {
+  for (int i = a->order_len[w] - 1; i >= 0; i--) {
+    Station *s = &load->stations[a->order[w][i]];
+    if (s->weapon == w && s->count > 0) {
+      if (!--s->count) s->weapon = -1;
+      load->counts[w]--;
+      return;
+    }
+  }
+}
+
+static int weight(const Arming *a, const Load *load) {
+  int sum = 0;
+  for (int w = 0; w < MENU_STORES; w++) sum += load->counts[w] * a->weights[w];
+  return sum;
+}
+
+// A load given station by station; false, and *out untouched, when it cannot be.
+static bool placed(const Arming *a, const Station list[STATIONS], Load *out) {
+  Load load = empty_load();
+  for (int at = 0; at < STATIONS; at++) {
+    const int w = list[at].weapon, n = list[at].count;
+    if (w == -1) continue;
+    if (w < 0 || w >= MENU_STORES || n < 1 || n > a->max[w][at]) return false;
+    load.stations[at] = list[at];
+    load.counts[w] += n;
+  }
+  *out = load;
+  return true;
+}
+
+// ---- keys --------------------------------------------------------------------------------------
+void menu_initial(const MenuData *menu, MenuState *s) {
+  memset(s, 0, sizeof *s);
+  s->load = empty_load();
+  s->progress.service = SERVICE_START;
+  s->progress.luck = LUCK_START;
+  if (menu->has_first_stations) placed(&menu->arming, menu->first_stations, &s->load); // as the original's own log has it
+}
+
+// The pilot is killed, court-martialled or gone over: nothing is left of the file, as in the original.
+static void strike_off(MenuState *s) {
+  s->progress = (Progress){ .service = SERVICE_START, .luck = LUCK_START };
+  s->name[0] = s->filed[0] = 0;
+  s->rank = s->mission = 0;
+  s->offered = false;
+  s->verdict.closed = false;
+}
+
+static void set_name(MenuState *s, const char *name) {
+  char copy[sizeof s->name];
+  while (*name == ' ') name++;
+  snprintf(copy, sizeof copy, "%s", name);
+  for (size_t n = strlen(copy); n && copy[n - 1] == ' '; n--) copy[n - 1] = 0;
+  memcpy(s->name, copy, sizeof copy);
+}
+
+// The missions of the list: the stage's that the rank allows, or with everything unlocked all of the chosen phase's.
+static int listed(const MenuData *menu, const MenuState *s, int ids[OFFERED_MAX]) {
+  if (!s->unlocked) return campaign_offered(&menu->campaign, s->theatre, &s->progress, s->rank, ids);
+  const Theatre_ *t = &menu->campaign.theatres[s->theatre];
+  if (!t->stage_count) return 0;
+  const bool last = s->phase >= t->stage_count - 1;
+  const Stage *at = &t->stages[last ? t->stage_count - 1 : s->phase];
+  // Two wars have three last missions, one for each way they went.
+  if (last && t->stage_count > 1 && at->to - at->from == FINALES) { ids[0] = at->from + (int)s->finale; return 1; }
+  int n = 0;
+  for (int id = at->from; id < at->to && n < OFFERED_MAX; id++) if (menu->campaign.missions[id].exists) ids[n++] = id;
+  return n;
+}
+
+Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
+  Fly fly = { 0 };
+  const int n = key.kind == MK_DIGIT ? key.number : -1;
+  const bool back = key.kind == MK_ESCAPE;
+  s->note = NULL;
+#define TO(to) do { s->screen = (to); return fly; } while (0)
+  switch (s->screen) {
+    case SCREEN_LOGO: TO(SCREEN_TITLE);
+    case SCREEN_TITLE: case SCREEN_CREDITS: case SCREEN_PILOT: TO(SCREEN_MOUNTAIN);
+    case SCREEN_MOUNTAIN: TO(SCREEN_COMMAND);
+    case SCREEN_COMMAND: // as the original, the pilot is asked for at every start
+      if (!s->name[0]) set_name(s, menu->default_pilot); // the original's own pilot is there to take
+      snprintf(s->filed, sizeof s->filed, "%s", s->name);
+      s->offered = true;
+      TO(SCREEN_ENROL);
+    case SCREEN_ENROL: {
+      if (key.kind == MK_FUNCTION && key.number >= 1 && key.number <= 5) s->rank = key.number - 1;
+      else if (back) {
+        set_name(s, s->name);
+        if (!s->name[0]) set_name(s, menu->default_pilot);
+        TO(SCREEN_MAIN);
+      } else if (key.kind == MK_ENTER) {
+        if (!s->name[strspn(s->name, " ")]) return fly;
+        set_name(s, s->name);
+        // A pilot on file needs no asking; a new one does.
+        TO(strcmp(s->name, s->filed) ? SCREEN_CONFIRM : SCREEN_FILE_OK);
+      } else if (key.kind == MK_BACKSPACE) {
+        s->offered = false;
+        if (s->name[0]) s->name[strlen(s->name) - 1] = 0;
+      } else {
+        char c = key.ch;
+        const bool fits = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == ' ' || c == '.' || c == '\'';
+        if (fits && (s->offered || strlen(s->name) < NAME_LENGTH)) {
+          if (s->offered || !strcmp(s->name, menu->default_pilot)) s->name[0] = 0;
+          s->offered = false;
+          if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+          const size_t len = strlen(s->name);
+          s->name[len] = c;
+          s->name[len + 1] = 0;
+        }
+      }
+      return fly;
+    }
+    case SCREEN_CONFIRM:
+      if (key.kind == MK_Y) { set_name(s, s->name); s->progress.barred = false; TO(SCREEN_MAIN); } // another pilot
+      if (key.kind == MK_N || back) { set_name(s, s->filed); s->offered = true; TO(SCREEN_ENROL); }
+      return fly;
+    case SCREEN_FILE_OK: TO(SCREEN_MAIN);
+    case SCREEN_MAIN:
+      if (back) TO(SCREEN_QUIT);
+      if (n == 1) { snprintf(s->filed, sizeof s->filed, "%s", s->name); s->offered = true; TO(SCREEN_ENROL); }
+      if (n == 2) TO(SCREEN_THEATRE);
+      if (n == 3) TO(SCREEN_PLANE);
+      if (n == 4) TO(SCREEN_ARM);
+      if (n == 5) TO(SCREEN_TOP);
+      if (n == 6) return (Fly){ .fly = true, .theatre = s->theatre };
+      if (n == 7) TO(SCREEN_CONTROL);
+      return fly;
+    case SCREEN_THEATRE:
+      if (n >= 1 && n <= 4) { s->theatre = n - 1; s->mission = 0; TO(SCREEN_MAIN); }
+      if (back) TO(SCREEN_MAIN);
+      return fly;
+    case SCREEN_PLANE:
+      if (n == 1 || n == 2) { s->plane = n - 1; TO(SCREEN_MAIN); }
+      if (back) TO(SCREEN_MAIN);
+      return fly;
+    case SCREEN_ARM:
+      if (back || key.kind == MK_ENTER) TO(SCREEN_MAIN);
+      if (n >= 0) (key.remove ? menu_remove_store : menu_add_store)(&menu->arming, &s->load, (n + 9) % 10); // 1..9, then 0
+      return fly;
+    case SCREEN_TOP: TO(SCREEN_MAIN);
+    case SCREEN_CONTROL:
+      if (n == 1) TO(SCREEN_MISSIONS);
+      if (n == 4) TO(SCREEN_LOG);
+      if (n == 2 || n == 3) { s->note = "NOT IN THIS PORT YET"; return fly; }
+      if (n == 5 || back) TO(SCREEN_MAIN);
+      if (n == 6 && s->mission) TO(SCREEN_BRIEFING);
+      return fly;
+    case SCREEN_MISSIONS: {
+      const int chosen = n == 0 ? 10 : n;
+      int ids[OFFERED_MAX];
+      const int count = listed(menu, s, ids);
+      if (chosen > 0 && chosen <= count) { s->mission = ids[chosen - 1]; TO(SCREEN_CONTROL); }
+      if (back) TO(SCREEN_CONTROL);
+      return fly;
+    }
+    case SCREEN_BRIEFING:
+      if (back) TO(SCREEN_CONTROL);
+      // A mission's units are the group of its place among the theatre's numbers; groups count from 1,
+      // as mission_open has them, and 0 is the quick mission.
+      fly = (Fly){ .fly = true, .runway = true, .theatre = s->theatre,
+        .group = s->mission - menu->campaign.theatres[s->theatre].stages[0].from + 1, .mission = s->mission };
+      for (int w = 0; w < 9; w++) fly.stores[w] = s->load.counts[w];
+      s->screen = SCREEN_CONTROL;
+      return fly;
+    case SCREEN_QUIT: // DADE: nothing but these is taken
+      if (key.kind == MK_Y) fly.quit = true;
+      if (key.kind == MK_N || back) TO(SCREEN_MAIN);
+      return fly;
+    case SCREEN_LOG: TO(SCREEN_CONTROL);
+    case SCREEN_DEBRIEF:
+      if (s->verdict.closed) { strike_off(s); TO(SCREEN_ENROL); }
+      TO(s->last.id ? SCREEN_CONTROL : SCREEN_MAIN);
+  }
+#undef TO
+  return fly;
+}
+
+// D2 to 1D8, in hundredths of a second there.
+int menu_lasts(MenuScreen screen) {
+  switch (screen) {
+    case SCREEN_LOGO: return 2500;
+    case SCREEN_TITLE: return 7500;
+    case SCREEN_PILOT: return 5000;
+    case SCREEN_CREDITS: case SCREEN_MOUNTAIN: case SCREEN_COMMAND: return 10000;
+    default: return 0;
+  }
+}
+
+void menu_timeout(const MenuData *menu, MenuState *s) {
+  switch (s->screen) {
+    case SCREEN_TITLE: s->screen = SCREEN_CREDITS; break; // round and round until a key comes
+    case SCREEN_CREDITS: s->screen = SCREEN_PILOT; break;
+    case SCREEN_PILOT: s->screen = SCREEN_TITLE; break;
+    default: if (menu_lasts(s->screen)) menu_press(menu, s, (MenuKey){ 0 });
+  }
+}
+
+// C5 to 200, D79A, F6C2, F6CF: a song goes on until another starts. A flight ends in silence.
+int menu_song(MenuScreen screen, int playing) {
+  switch (screen) {
+    case SCREEN_LOGO: return 0;
+    case SCREEN_TITLE: case SCREEN_CREDITS: case SCREEN_PILOT: case SCREEN_MOUNTAIN: case SCREEN_COMMAND: return 1;
+    case SCREEN_ENROL: case SCREEN_CONFIRM: case SCREEN_FILE_OK: return playing < 0 ? 1 : playing;
+    case SCREEN_MAIN: return playing < 2 ? 2 : playing;
+    case SCREEN_DEBRIEF: return -1;
+    default: return playing < 0 ? 3 : playing;
+  }
+}
+
+int menu_loudness(MenuScreen screen) {
+  switch (screen) {
+    case SCREEN_LOGO: return 240; // the driver's own
+    case SCREEN_TITLE: case SCREEN_CREDITS: case SCREEN_PILOT: return 160;
+    case SCREEN_MOUNTAIN: return 180;
+    case SCREEN_COMMAND: return 200;
+    case SCREEN_ENROL: case SCREEN_CONFIRM: case SCREEN_FILE_OK: return 220;
+    default: return 240;
+  }
+}
+
+void menu_debrief(const MenuData *menu, MenuState *s, const FlightResult *r) {
+  s->last = *r;
+  s->last.theatre = s->theatre;
+  s->last.id = r->id ? s->mission : 0;
+  if (s->last.id) {
+    s->verdict = campaign_record(&menu->campaign, &s->progress, &s->last, s->rank);
+    if (r->success && !s->verdict.closed) s->mission = 0;
+  } else { // the quick mission leaves the pilot's file alone
+    s->verdict = (Verdict){ .line = campaign_outcome_line(r) };
+    if (r->extras) s->progress.barred = true;
+  }
+  s->screen = SCREEN_DEBRIEF;
+  s->note = NULL;
+}
+
+// ---- drawing -----------------------------------------------------------------------------------
+typedef struct { const MenuData *menu; uint8_t *px; MenuFrame *out; int ink; } Ink;
+
+static void sprite(Ink *k, Sprite s, int x, int y, int clear) { draw_blit(k->px, s, x, y, clear, 0, s.h); }
+
+// The bold font: fixed 8 pixels; of each pair the first byte is the black edge, the second the letter.
+static void bold(Ink *k, const char *text, int x, int y) {
+  for (int n = 0; text[n]; n++) {
+    const unsigned char c = (unsigned char)text[n];
+    if (c == ' ' || c >= 128 || !k->menu->has_bold[c]) continue;
+    const uint8_t *g = k->menu->bold[c];
+    for (int r = 0; r < 10; r++) for (int i = 0; i < 8; i++) {
+      const int bit = 128 >> i;
+      if (g[2 * r + 1] & bit) set_pixel(k->px, x + 8 * n + i, y + r, BOLD);
+      else if (g[2 * r] & bit) set_pixel(k->px, x + 8 * n + i, y + r, OUTLINE);
+    }
+  }
+}
+
+// The darker tone that goes with a colour of the thin font, as seen in the original.
+static int darker(int colour) {
+  switch (colour) {
+    case CONTROL_RED: return 5;
+    case CONTROL_GREEN: return 6;
+    case ENROL_RED: return 1;
+    case ENROL_GREEN: return 2;
+    default: return 8; // of the white under a base's picture
+  }
+}
+
+// The thin font is as wide as each letter; a pixel with only its second bit is in the darker tone.
+static const uint8_t *thin_glyph(const MenuData *m, char c) {
+  const unsigned char u = (unsigned char)c;
+  return u < 128 && m->has_thin[u] ? m->thin[u] : NULL;
+}
+static int width_of(const uint8_t *g) {
+  if (!g) return 3;
+  int used = 0, w = 8;
+  for (int i = 0; i < 10; i++) used |= g[i];
+  while (w > 1 && !(used & (1 << (8 - w)))) w--;
+  return w;
+}
+static int thin_width(const Ink *k, const char *text) {
+  int sum = -1;
+  for (; *text; text++) sum += width_of(thin_glyph(k->menu, *text)) + 1;
+  return sum;
+}
+static void thin(Ink *k, const char *text, int x, int y, int colour) {
+  for (; *text; text++) {
+    const uint8_t *g = thin_glyph(k->menu, *text);
+    if (g) for (int r = 0; r < 5; r++) for (int i = 0; i < 8; i++) if (g[2 * r + 1] & (128 >> i)) set_pixel(k->px, x + i, y + r, g[2 * r] & (128 >> i) ? colour : darker(colour));
+    x += width_of(g) + 1;
+  }
+}
+static void centred(Ink *k, const char *text, int y, int colour) { thin(k, text, 160 - (thin_width(k, text) >> 1), y, colour); }
+static void number(Ink *k, int value, int x, int y, int colour) {
+  char t[16];
+  snprintf(t, sizeof t, "%d", value);
+  thin(k, t, x, y, colour);
+}
+static void block(Ink *k, int x, int y, int c) { for (int j = 0; j < 5; j++) for (int i = 0; i < 4; i++) set_pixel(k->px, x + i, y + j, j % 4 ? c : darker(c)); }
+
+static void spot(Ink *k, int x, int y, int w, int h, MenuKeyKind kind, int n) {
+  if (k->out->spot_count < SPOTS_MAX) k->out->spots[k->out->spot_count++] = (Spot){ x, y, w, h, { .kind = kind, .number = n } };
+}
+static void anywhere(Ink *k) { spot(k, 0, 0, SCREEN_W, SCREEN_H, MK_OTHER, 0); }
+static void item(Ink *k, const char *text, int x, int y, MenuKeyKind kind, int n) {
+  bold(k, text, x, y);
+  spot(k, x, y, 8 * (int)strlen(text), 11, kind, n);
+}
+static void thin_item(Ink *k, const char *text, int x, int y, int n) {
+  thin(k, text, x, y, k->ink);
+  spot(k, x, y - 2, thin_width(k, text), 9, MK_DIGIT, n);
+}
+static void pilot(Ink *k, const MenuState *s) {
+  char line[96];
+  block(k, 82, 172, k->ink);
+  block(k, 82, 179, k->ink);
+  snprintf(line, sizeof line, "%s   %s", k->menu->words.ranks[s->rank], s->name);
+  thin(k, line, 92, 172, k->ink);
+  thin(k, k->menu->words.group, 92, 179, k->ink);
+}
+static void screen_frame(Ink *k) { for (int i = 0; i < 4; i++) sprite(k, k->menu->frame[i].sprite, k->menu->frame[i].x, k->menu->frame[i].y, -1); }
+
+static const MenuPicture *picture_of(const MenuData *m, const MenuState *s) {
+  switch (s->screen) {
+    case SCREEN_LOGO: return &m->pictures[PICT_LOGO];
+    case SCREEN_CREDITS: return &m->pictures[PICT_CREDITS];
+    case SCREEN_PILOT: return &m->pictures[PICT_PILOT];
+    case SCREEN_TITLE: return &m->pictures[PICT_TITLE];
+    case SCREEN_MOUNTAIN: return &m->pictures[PICT_MOUNTAIN];
+    case SCREEN_COMMAND: return &m->pictures[PICT_COMMAND];
+    case SCREEN_ENROL: case SCREEN_CONFIRM: case SCREEN_FILE_OK: return &m->pictures[PICT_ENROL];
+    case SCREEN_BRIEFING: return &m->pictures[PICT_BASE + s->theatre];
+    case SCREEN_CONTROL: case SCREEN_MISSIONS: case SCREEN_LOG: case SCREEN_DEBRIEF: case SCREEN_QUIT: return NULL;
+    default: return &m->pictures[PICT_SKY];
+  }
+}
+
+static void armament(Ink *k, const MenuState *s) {
+  const MenuData *m = k->menu;
+  char t[24];
+  for (int i = 0; i < 2; i++) sprite(k, m->planes[s->plane][i].sprite, m->planes[s->plane][i].x, m->planes[s->plane][i].y, -1);
+  const int left = s->plane ? 8 : 144;
+  for (int i = 0; i < MENU_STORES; i++) {
+    const int x = left + (i < 5 ? 0 : 88), y = 15 + 30 * (i % 5);
+    snprintf(t, sizeof t, "%d:", (i + 1) % 10);
+    bold(k, t, x, y);
+    sprite(k, m->icons[i], x + 16, y - 9, 3);
+    bold(k, m->words.weapons[i], x + 32, y - 6);
+    snprintf(t, sizeof t, "%02d", s->load.counts[i]);
+    bold(k, t, x + 32, y + 5);
+    spot(k, x, y - 9, 80, 28, MK_DIGIT, (i + 1) % 10);
+  }
+  const int x = s->plane ? 8 : 80;
+  for (int i = 0; i < 3; i++) bold(k, m->words.arm_help[i], x, 160 + 12 * i);
+  spot(k, x, 184, 130, 11, MK_ENTER, 0);
+  const int gauge = s->plane ? 160 : 256;
+  snprintf(t, sizeof t, "%05dLB", weight(&m->arming, &s->load));
+  bold(k, t, gauge, 160);
+  sprite(k, m->load_bar, gauge, 172, 3);
+  for (int i = 0; i < STATIONS; i++) t[i] = (char)('0' + s->load.stations[i].count);
+  t[STATIONS] = 0;
+  bold(k, t, gauge, 184);
+}
+
+static void best_pilots(Ink *k, const MenuState *s) {
+  const MenuData *m = k->menu;
+  Pilot table[TOP_PILOTS + 1];
+  int count = 0;
+  for (int i = 0; i <= TOP_PILOTS; i++) {
+    Pilot p;
+    if (i < TOP_PILOTS) p = m->pilots[i];
+    else if (s->progress.score && !s->progress.barred) {
+      p = (Pilot){ .score = s->progress.score, .rank = s->rank };
+      snprintf(p.name, sizeof p.name, "%s", s->name);
+    } else break;
+    int at = count++; // after every pilot with as many points
+    while (at && table[at - 1].score < p.score) { table[at] = table[at - 1]; at--; }
+    table[at] = p;
+  }
+  bold(k, m->words.top_title, 80, 18);
+  for (int i = 0; i < count; i++) {
+    const Pilot *p = &table[i];
+    const int y = 44 + 15 * i;
+    const char *rank = p->rank >= 0 && p->rank < 5 ? m->words.ranks[p->rank] : "";
+    char name[NAME_LENGTH + 1], score[16];
+    snprintf(name, sizeof name, "%.14s", p->name);
+    snprintf(score, sizeof score, "%06d", p->score);
+    bold(k, rank, 64 - 8 * (int)strlen(rank), y);
+    bold(k, name, 72, y);
+    bold(k, score, 192, y);
+    bold(k, p->fate >= 0 && p->fate < 5 ? m->words.fates[p->fate] : "", 248, y);
+  }
+}
+
+static void pilot_log(Ink *k, const MenuState *s) {
+  const Words *w = &k->menu->words;
+  const Progress *p = &s->progress;
+  screen_frame(k);
+  thin(k, w->log[0], 126, 24, CONTROL_RED);
+  const char *const labels[5] = { w->log[5], w->log[6], w->log[2], w->log[3], w->log[4] };
+  char values[5][32];
+  snprintf(values[0], 32, "%s", s->name);
+  snprintf(values[1], 32, "%.31s", w->ranks[s->rank]);
+  snprintf(values[2], 32, "%d", p->completed);
+  snprintf(values[3], 32, "%d", p->kills);
+  snprintf(values[4], 32, "%d", p->score);
+  for (int i = 0; i < 5; i++) {
+    thin(k, labels[i], 151 - thin_width(k, labels[i]), 42 + 9 * i, k->ink);
+    thin(k, values[i], 164, 42 + 9 * i, k->ink);
+  }
+  thin(k, w->log[1], 136, 96, CONTROL_RED);
+  for (int i = 0; i < p->award_count; i++) thin(k, w->medals[p->awards[i]], 108, 114 + 9 * i, k->ink); // 708D
+  pilot(k, s);
+}
+
+// Words with line breaks from row y down; returns the row after them.
+static int lines(Ink *k, const char *text, int y) {
+  char line[80];
+  while (*text) {
+    const int n = (int)strcspn(text, "\n");
+    snprintf(line, sizeof line, "%.*s", n, text);
+    thin(k, line, 16, y, k->ink);
+    y += 9;
+    text += n + (text[n] == '\n');
+  }
+  return y;
+}
+
+static void debrief(Ink *k, const MenuState *s) {
+  const Words *w = &k->menu->words;
+  const FlightResult *r = &s->last;
+  const Verdict *v = &s->verdict;
+  screen_frame(k);
+  thin(k, w->outcome_title, 16, 24, CONTROL_RED);
+  int y = lines(k, w->outcomes[v->line], 33);
+  if (v->killed) y = lines(k, w->killed, y);
+  if (v->spared) y = lines(k, w->spared, y);
+  if (v->warned) y = lines(k, w->warned, y);
+  if (v->court) y = lines(k, w->court, y);
+  if (v->closed) {
+    lines(k, w->closed, y);
+    sprite(k, k->menu->flag.sprite, k->menu->flag.x, k->menu->flag.y, -1);
+  }
+  thin(k, w->score, 16, 86, CONTROL_RED);
+  if (r->extras) thin(k, "EXTRAS USED: NO SCORE", 16, 77, CONTROL_RED);
+  if (r->id) { // the pilot's score and awards so far
+    number(k, s->progress.score, 72, 86, k->ink);
+    thin(k, w->awards, 16, 104, CONTROL_RED);
+    thin(k, ":", 17 + thin_width(k, w->awards), 104, CONTROL_RED);
+    for (int i = 0; i < s->progress.award_count; i++) thin(k, w->medals[s->progress.awards[i]], 16, 113 + 9 * i, k->ink);
+  } else {
+    number(k, r->extras ? 0 : campaign_flight_points(r->score) + 85 * r->kills, 72, 86, k->ink); // F4B4
+    thin(k, w->kills, 22, 96, CONTROL_RED);
+    number(k, r->kills, 72, 96, k->ink);
+  }
+  pilot(k, s);
+}
+
+void menu_draw(const MenuData *menu, const MenuState *s, uint8_t pixels[SCREEN_PIXELS], MenuFrame *out) {
+  const Words *w = &menu->words;
+  const MenuPicture *picture = picture_of(menu, s);
+  if (picture) memcpy(pixels, picture->px, SCREEN_PIXELS);
+  else memset(pixels, BLACK, SCREEN_PIXELS);
+  out->palette = picture ? &picture->palette : s->screen == SCREEN_DEBRIEF && s->verdict.closed ? &menu->flag_palette : &menu->control;
+  out->spot_count = 0;
+  Ink k = { menu, pixels, out, s->screen == SCREEN_ENROL || s->screen == SCREEN_CONFIRM || s->screen == SCREEN_FILE_OK ? ENROL_GREEN : CONTROL_GREEN };
+  char t[160];
+  switch (s->screen) {
+    case SCREEN_LOGO: case SCREEN_TITLE: case SCREEN_CREDITS: case SCREEN_PILOT: case SCREEN_MOUNTAIN: case SCREEN_COMMAND: anywhere(&k); break;
+    case SCREEN_QUIT: { // DAF1
+      screen_frame(&k);
+      thin(&k, w->quit[0], 122, 96, k.ink);
+      thin(&k, w->quit[1], 128, 108, k.ink);
+      const int half = thin_width(&k, w->quit[1]) / 2;
+      spot(&k, 126, 105, half, 11, MK_Y, 0);
+      spot(&k, 128 + half, 105, half, 11, MK_N, 0);
+      break;
+    }
+    case SCREEN_BRIEFING: // the base and its theatre, under the picture
+      if (w->bases[s->theatre][0]) {
+        snprintf(t, sizeof t, "%s, %s", w->bases[s->theatre], menu->theatre_names[s->theatre]);
+        for (char *c = t; *c; c++) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
+        thin(&k, t, s->theatre ? 8 : 2, 193, BOLD);
+      }
+      anywhere(&k);
+      break;
+    case SCREEN_ENROL: case SCREEN_CONFIRM: case SCREEN_FILE_OK:
+      snprintf(t, sizeof t, "%s%s", s->name, s->screen == SCREEN_ENROL ? "_" : "");
+      thin(&k, ":", 168, 128, k.ink);
+      thin(&k, t, 172, 128, k.ink);
+      block(&k, 84, 141 + 8 * s->rank, ENROL_RED);
+      for (int i = 0; i < 5; i++) spot(&k, 91, 140 + 8 * i, 60, 8, MK_FUNCTION, i + 1);
+      if (s->screen == SCREEN_CONFIRM) {
+        thin(&k, w->enrol_ask, 176, 141, k.ink);
+        thin(&k, w->yes_no, 176, 149, k.ink);
+        spot(&k, 175, 139, 60, 9, MK_Y, 0);
+        spot(&k, 175, 149, 60, 9, MK_N, 0);
+      } else if (s->screen == SCREEN_FILE_OK) {
+        thin(&k, w->file_ok[0], 175, 141, k.ink);
+        thin(&k, w->file_ok[1], 175, 149, k.ink);
+        anywhere(&k);
+      } else spot(&k, 91, 126, 200, 10, MK_ENTER, 0);
+      break;
+    case SCREEN_MAIN:
+      bold(&k, w->title, 120, 24);
+      // Two players (item 8) is left out until the port has it.
+      for (int i = 0; i < 7; i++) item(&k, w->main[i], 64, 56 + 14 * i, MK_DIGIT, i + 1);
+      item(&k, w->main[8], 64, 56 + 14 * 7, MK_ESCAPE, 0);
+      if (s->note) bold(&k, s->note, 160 - 4 * (int)strlen(s->note), 40);
+      break;
+    case SCREEN_THEATRE:
+      bold(&k, w->theatre_title, 64, 24);
+      for (int i = 0; i < 4; i++) item(&k, w->theatres[i], 64, 56 + 14 * i, MK_DIGIT, i + 1);
+      break;
+    case SCREEN_PLANE:
+      for (int p = 0; p < 2; p++) for (int i = 0; i < 2; i++) sprite(&k, menu->planes[p][i].sprite, menu->planes[p][i].x, menu->planes[p][i].y, -1);
+      bold(&k, w->plane_title, 96, 16);
+      item(&k, w->planes[0], 80, 176, MK_DIGIT, 1);
+      item(&k, w->planes[1], 200, 176, MK_DIGIT, 2);
+      spot(&k, 8, 2, 144, 170, MK_DIGIT, 1);
+      spot(&k, 192, 40, 120, 130, MK_DIGIT, 2);
+      break;
+    case SCREEN_ARM: armament(&k, s); break;
+    case SCREEN_TOP: best_pilots(&k, s); anywhere(&k); break;
+    case SCREEN_CONTROL: {
+      screen_frame(&k);
+      thin(&k, w->control, 112, 36, CONTROL_RED);
+      for (int i = 0; i < (s->mission ? 6 : 5); i++) {
+        char key[8];
+        snprintf(key, sizeof key, "%d:", i + 1);
+        if (i < 5) snprintf(t, sizeof t, "%s", w->control_items[i]);
+        else snprintf(t, sizeof t, "%s %s", w->accept, menu->missions[s->mission].name);
+        thin(&k, key, 88, 66 + 12 * i, k.ink);
+        thin_item(&k, t, 106, 66 + 12 * i, i + 1);
+      }
+      if (s->note) centred(&k, s->note, 150, CONTROL_RED);
+      pilot(&k, s);
+      break;
+    }
+    case SCREEN_MISSIONS: {
+      screen_frame(&k);
+      snprintf(t, sizeof t, "%s", menu->theatre_names[s->theatre]);
+      for (char *c = t; *c; c++) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
+      thin(&k, t, 162 - (thin_width(&k, t) >> 1), 24, CONTROL_RED);
+      thin(&k, w->choose_mission, 94, 36, CONTROL_RED);
+      int ids[OFFERED_MAX];
+      const int count = listed(menu, s, ids);
+      for (int i = 0; i < count; i++) {
+        snprintf(t, sizeof t, "%s %d:", w->mission, i + 1);
+        thin(&k, t, 88, 58 + 10 * i, k.ink);
+        thin_item(&k, menu->missions[ids[i]].name, 160, 58 + 10 * i, (i + 1) % 10);
+      }
+      pilot(&k, s);
+      break;
+    }
+    case SCREEN_LOG: pilot_log(&k, s); anywhere(&k); break;
+    case SCREEN_DEBRIEF: debrief(&k, s); anywhere(&k); break;
+  }
+}
+
+// ---- what is kept between visits ---------------------------------------------------------------
+size_t menu_save(const MenuState *state, char *text, size_t room) {
+  // A closed file is gone at once, while the outcome still shows it: leaving the game there saves nobody.
+  MenuState after = *state;
+  if (after.verdict.closed) strike_off(&after);
+  const MenuState *s = &after;
+  size_t n = 0;
+#define PUT(...) do { if (n < room) n += (size_t)snprintf(text + n, room - n, __VA_ARGS__); } while (0)
+  const Progress *p = &s->progress;
+  PUT("openretal-menu 1\nname %s\nrank %d\ntheatre %d\nplane %d\nstations", s->name, s->rank, s->theatre, s->plane);
+  for (int i = 0; i < STATIONS; i++) PUT(" %d %d", s->load.stations[i].weapon, s->load.stations[i].count);
+  PUT("\nstage %d %d %d %d\ndone", p->stage[0], p->stage[1], p->stage[2], p->stage[3]);
+  for (int i = 0; i < p->done_count; i++) PUT(" %d", p->done[i]);
+  PUT("\nawards");
+  for (int i = 0; i < p->award_count; i++) PUT(" %d", p->awards[i]);
+  if (p->barred) PUT("\nbarred 1");
+  PUT("\ncompleted %d\nkills %d\nscore %d\nservice %d\nluck %d\n", p->completed, p->kills, p->score, p->service, p->luck);
+#undef PUT
+  return n < room ? n : room - 1;
+}
+
+// The whole numbers on a line, at most room of them.
+static int numbers(const char *from, int *out, int room) {
+  int n = 0;
+  while (n < room) {
+    char *end;
+    const long v = strtol(from, &end, 10);
+    if (end == from) break;
+    out[n++] = v < -1 || v > 1000000000 ? 0 : (int)v;
+    from = end;
+  }
+  return n;
+}
+
+void menu_restore(const MenuData *menu, MenuState *s, const char *text) {
+  menu_initial(menu, s);
+  // Whatever stands before "-menu 1": the first files had another name there.
+  const size_t title = text ? strcspn(text, "\n") : 0;
+  if (title < 7 || strncmp(text + title - 7, "-menu 1", 7)) return;
+  Progress *p = &s->progress;
+  for (const char *at = text + title + (text[title] == '\n'); *at; ) {
+    const size_t len = strcspn(at, "\r\n");
+    char line[700], key[16] = "";
+    snprintf(line, sizeof line, "%.*s", (int)len, at);
+    at += len;
+    at += strspn(at, "\r\n");
+    int used = 0, v[MISSIONS];
+    if (sscanf(line, "%15s%n", key, &used) != 1) continue;
+    const char *rest = line + used;
+    if (!strcmp(key, "name")) {
+      char name[NAME_LENGTH + 1];
+      int n = 0;
+      for (const char *c = rest + (*rest == ' '); *c && n < NAME_LENGTH; c++)
+        if ((*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == ' ' || *c == '.' || *c == '\'') name[n++] = *c;
+      name[n] = 0;
+      set_name(s, name);
+      continue;
+    }
+    const int count = numbers(rest, v, MISSIONS);
+    const int first = count ? v[0] : -1;
+    if (!strcmp(key, "rank") && first >= 0 && first < 5) s->rank = first;
+    else if (!strcmp(key, "theatre") && first >= 0 && first < THEATRE_COUNT) s->theatre = first;
+    else if (!strcmp(key, "plane") && first >= 0 && first < 2) s->plane = first;
+    else if (!strcmp(key, "stations") && count == 2 * STATIONS) {
+      Station list[STATIONS];
+      for (int i = 0; i < STATIONS; i++) list[i] = (Station){ v[2 * i], v[2 * i + 1] };
+      placed(&menu->arming, list, &s->load);
+    } else if (!strcmp(key, "stage") && count == THEATRE_COUNT) memcpy(p->stage, v, sizeof p->stage);
+    else if (!strcmp(key, "done")) { memcpy(p->done, v, (size_t)count * sizeof v[0]); p->done_count = count; }
+    else if (!strcmp(key, "awards")) { p->award_count = count < AWARDS ? count : AWARDS; memcpy(p->awards, v, (size_t)p->award_count * sizeof v[0]); }
+    else if (!strcmp(key, "completed") && count) p->completed = first;
+    else if (!strcmp(key, "kills") && count) p->kills = first;
+    else if (!strcmp(key, "score") && count) p->score = first;
+    else if (!strcmp(key, "barred") && count) p->barred = first == 1;
+    else if (!strcmp(key, "service") && count) p->service = first;
+    else if (!strcmp(key, "luck") && count) p->luck = first;
+  }
+  campaign_check(p);
+}

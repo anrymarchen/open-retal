@@ -1,0 +1,191 @@
+// Every mission of the game, chosen in the menu and opened as the flight opens it: its own units are
+// there, and so is all its goals ask for. Needs the player's game files; without them it passes and
+// says so.
+//   test_missions <project folder>
+#include <stdlib.h>
+#include <string.h>
+
+#include "check.h"
+#define CHECK(ok) CHECK_INT(!!(ok), 1)
+#include "combat/combat.h"
+#include "files.h"
+#include "hint.h"
+#include "menu/menu.h"
+#include "picture.h"
+
+static Game game;
+static Notes notes;
+static ClassicData data;
+static MenuData menu;
+static Mission mission;
+
+// How many units of a type code the opened mission has, and whether one stands at a place.
+static int units_of(int code, int x, int z, bool *there) {
+  const Group all = mission.data.world.theatres[mission.theatre].scenery;
+  int n = 0;
+  *there = false;
+  for (int i = 0; i < all.count; i++) {
+    const Placed *p = &all.records[i];
+    if (mission.data.scenery.items[p->type].code != code) continue;
+    n++;
+    if (((p->pos[0] + 32768) & 0xffff) == x && ((p->pos[2] + 32768) & 0xffff) == z) *there = true; // as combat_tally has them
+  }
+  for (int i = 0; i < mission.plane_count; i++) if (code == (mission.bombers[i] ? 0x53 : 0x52)) n++;
+  return n;
+}
+
+// The goals the opened units cannot meet.
+static int unmet(const MissionText *text) {
+  int bad = 0;
+  for (int i = 0; i < text->goal_count; i++) {
+    const Goal *g = &text->goals[i];
+    bool there;
+    const int n = units_of(g->code, g->x, g->z, &there);
+    bad += g->kind == GOAL_AT ? !there : n < (g->kind == GOAL_COUNT ? g->count : 1);
+  }
+  return bad;
+}
+
+static CombatTables tables;
+static Combat combat;
+static CombatState state;
+static CombatView view;
+static Tally tally[MAX_OBJECTS];
+
+static bool met(const MissionText *text) { return campaign_goals_met(text->goals, text->goal_count, tally, combat_tally(&combat, &state, tally, MAX_OBJECTS)); }
+
+// What the original's radar never shows: the train, some vehicles and ships, and the launchers.
+static bool hidden(int code) { return (code >= 0x5a && code <= 0x5f) || code == 0x45 || code == 0x46 || code == 0x55 || code == 0x64; }
+
+// Mavericks from the side at the engine of the moving train, as a player shoots them, until it is a wreck.
+static void train(int id) {
+  const MissionText *text = &menu.missions[id];
+  combat_arm(&combat, &state, &tables, &mission, 0, NULL);
+  int engine = -1;
+  for (int i = mission.units_from; i < combat.object_count; i++) if (combat_object(&combat, &state, i).code == 0x5f) engine = i;
+  CHECK(engine >= 0);
+  if (engine < 0) return;
+  const Thing first = combat_object(&combat, &state, engine);
+  int shots = 0, moved = 0;
+  for (int k = 0; k < 4000 && !met(text); k++) {
+    const Thing o = combat_object(&combat, &state, engine);
+    if (o.x != first.x || o.z != first.z) moved = 1;
+    const int x = (o.x - 1500) & 0xffff;
+    const FlightState from = { .theatre = mission.theatre, .x = x, .z = o.z, .xExt = x & 0x8000 ? 255 : 0, .zExt = o.z & 0x8000 ? 255 : 0,
+      .alt = 300, .pitch = 65536 - 2058, .heading = 49152, .speed = 3200 };
+    state.weapon = WEAPON_MAVERICK;
+    state.stores[WEAPON_MAVERICK] = 2;
+    const bool fire = k > 200 && k % 40 == 0 && state.target >= 0;
+    shots += fire;
+    combat_advance(&combat, &state, &from, &(CombatControls){ .fire = fire, .search = k % 40 == 20 }, 5);
+    state.damage = 0;
+  }
+  combat_view(&combat, &state, &view);
+  printf("mission %d: the train's engine %s after %d Mavericks\n", id, met(text) ? "destroyed" : "still there", shots);
+  CHECK(moved && met(text) && combat_object(&combat, &state, engine).wreck);
+}
+
+// Destroys what the goals name: they are met, and none of it is left on the radar. Then every other unit:
+// the radar is empty, and flying over the wrecks brings no warning and no missile.
+static void destroy(int id) {
+  const MissionText *text = &menu.missions[id];
+  combat_arm(&combat, &state, &tables, &mission, 0, NULL);
+  combat_view(&combat, &state, &view);
+  const int before = view.contact_count;
+  CHECK(!met(text));
+  int struck = 0;
+  for (int all = 0; all < 2; all++) {
+    for (int i = all ? mission.units_from : 0; i < combat.object_count; i++) {
+      const Thing o = combat_object(&combat, &state, i);
+      bool wanted = all;
+      for (int g = 0; g < text->goal_count; g++) wanted |= text->goals[g].code == o.code;
+      if (!wanted || o.gone || o.wreck) continue;
+      combat_wreck(&combat, &state, i);
+      struck += i >= mission.units_from && !hidden(o.code);
+    }
+    for (int j = 0; j < state.aircraft_count; j++) {
+      bool wanted = all;
+      for (int g = 0; g < text->goal_count; g++) wanted |= text->goals[g].code == (state.aircraft[j].bomber ? 0x53 : 0x52);
+      if (wanted && !state.aircraft[j].gone) { state.aircraft[j].gone = true; struck++; }
+    }
+    combat_view(&combat, &state, &view);
+    if (!met(text) || view.contact_count != before - struck) printf("mission %d: done %d, %d of %d contacts left after %d\n", id, met(text), view.contact_count, before, struck);
+    CHECK(met(text) && view.contact_count == before - struck);
+  }
+  CHECK(view.contact_count == 0);
+  for (int i = mission.units_from; i < combat.object_count; i++) {
+    const Thing o = combat_object(&combat, &state, i);
+    const FlightState over = { .theatre = mission.theatre, .x = o.x, .z = (o.z - 1500) & 0xffff, .xExt = o.x & 0x8000 ? 255 : 0, .zExt = (o.z - 1500) & 0x8000 ? 255 : 0, .alt = 1500, .speed = 3200 };
+    for (int k = 0; k < 8; k++) {
+      combat_advance(&combat, &state, &over, NULL, 25);
+      CHECK(!state.threat && !state.incoming_count);
+    }
+  }
+}
+
+int main(int argc, char **argv) {
+  char error[700];
+  if (argc != 2 || !files_open_game(argv[1], &game, &notes, error, sizeof error)) { puts("skipped: no game files"); return 0; }
+  if (!load_classic_checked(&data, &game, error, sizeof error)) { puts(error); return 1; }
+  menu_load(&menu, &game, (Bytes){ 0 });
+  combat_load_tables(&tables, game.exe);
+
+  // The quick mission: the original's places, or others with none near the plane.
+  for (int scatter = 0; scatter < 200; scatter++) {
+    mission_open(&mission, &data, scatter % 4, 0, &game.img);
+    mission.scatter = scatter;
+    mission.scatter_count = scatter ? 1 + scatter % MAX_AIRCRAFT : 0;
+    combat_arm(&combat, &state, &tables, &mission, 0, NULL);
+    CHECK(state.aircraft_count == (scatter ? 1 + scatter % MAX_AIRCRAFT : 23));
+    for (int j = 0; j < state.aircraft_count; j++) {
+      const int x = state.aircraft[j].m.x / 65536, y = state.aircraft[j].m.y / 65536, z = state.aircraft[j].m.z / 65536;
+      CHECK(scatter ? abs(x) >= 5999 || abs(z + 2533) >= 5999 : y <= -519 && y >= -919);
+    }
+    if (!scatter) CHECK(state.aircraft[6].m.x / 65536 == 12160 && state.aircraft[6].m.z / 65536 == -1920);
+    combat_free(&combat);
+    mission_close(&mission);
+  }
+
+  int flown = 0, goals = 0, wrong_before = 0, trains = 0;
+  for (int t = 0; t < THEATRE_COUNT; t++) {
+    const Theatre_ *th = &menu.campaign.theatres[t];
+    const int first = th->stages[0].from, end = th->stages[th->stage_count - 1].to;
+    CHECK(end - first <= mission_groups(&data, t));
+    for (int id = first; id < end; id++) {
+      MenuState s;
+      menu_initial(&menu, &s);
+      s.theatre = t; s.mission = id; s.screen = SCREEN_BRIEFING;
+      const Fly fly = menu_press(&menu, &s, (MenuKey){ .kind = MK_OTHER });
+      CHECK(fly.fly && fly.runway && fly.theatre == t && fly.mission == id);
+      mission_open(&mission, &data, fly.theatre, fly.group, &game.img);
+      const Group own = data.world.theatres[t].missions[id - first]; // the original's count (4450)
+      const int fixed = data.world.theatres[t].scenery.count, units = mission.data.world.theatres[t].scenery.count - fixed + mission.plane_count;
+      const int bad = unmet(&menu.missions[id]);
+      if (units != own.count || bad) printf("mission %d: %d units of %d, %d goals cannot be met\n", id, units, own.count, bad);
+      CHECK(units == own.count && !bad);
+      // The hint names every target, for the top line of the picture.
+      combat_arm(&combat, &state, &tables, &mission, 0, NULL);
+      char hint[200];
+      const MissionText *text = &menu.missions[id];
+      CHECK(mission_hint(&combat, &state, text->goals, text->goal_count, 0, -2533, hint, sizeof hint));
+      CHECK(strstr(hint, "SECTOR") && !strstr(hint, "OBJECT") && strlen(hint) <= 78);
+      if (getenv("HINTS")) printf("%d %s: %s\n", id, text->name, hint);
+      combat_free(&combat);
+      destroy(id);
+      bool there;
+      if (units_of(0x5f, 0, 0, &there)) { train(id); trains++; }
+      mission_close(&mission);
+      // The same check has to notice a mission opened with its neighbour's units.
+      if (fly.group > 1) {
+        mission_open(&mission, &data, t, fly.group - 1, &game.img);
+        wrong_before += unmet(&menu.missions[id]) > 0;
+        mission_close(&mission);
+      }
+      flown++;
+      goals += menu.missions[id].goal_count;
+    }
+  }
+  printf("%d missions, %d goals; with the units of the one before, %d could not be completed\n", flown, goals, wrong_before);
+  CHECK(trains == 3 && flown == MISSIONS - 1 && wrong_before > flown / 4);
+  return failures != 0;
+}

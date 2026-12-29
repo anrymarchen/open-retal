@@ -1,0 +1,17 @@
+# Everything that holds original game data stays out of the repository.
+/game-data/
+# The player's own game files and replacements: only the readmes are kept.
+/game/*
+!/game/README.txt
+/override/**
+!/override/*/
+!/override/README.txt
+!/override/*/README.txt
+/build/
+/private/
+/emulator/dosbox/
+/emulator/download/
+/emulator/game/
+/emulator/capture/
+# Portable compiler, CMake and SDL3 files (docs/sdl3-port.md).
+/toolchain/
