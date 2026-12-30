@@ -21,6 +21,9 @@
 - In the last stage of the Middle East and Europe there is no list (8832h): EDE8h / 5 picks the mission (895Ah).
   0, losing: the third (97, 43), a bunker. 1, a draw: the second (96, 42), fighters. 2, winning: the first (95, 41), a cruise
   missile. The same value picks the war's closing text (943Dh).
+  When a theatre's last stage is done (8FCFh, table 900Ah) Europe shows a picture (RETAL.01 #18 victory, #17 draw, #16
+  defeat; palettes 16, 15, 14) with that text and song 5 (93E0h); the Pacific and the Middle East a written report, not
+  in the port yet. Ours: "Unlock all missions" offers Europe's ending as a phase after the last.
 - **The port lacks this**: it goes to the next stage by itself once enough missions are done, and offers all three last ones.
 
 ## Goals (read from code at 9A51, not yet confirmed)

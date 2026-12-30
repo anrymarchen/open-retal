@@ -272,6 +272,7 @@ typedef enum {
 // id: the mission, or 0 for the quick one. chance: the original's throw of 0 to 255.
 typedef struct { int theatre, id, score, kills; bool success; Ending ending; int chance;
   bool extras; // ours: flown with one of the launcher's Extras on, so it earns no score
+  bool god;    // ours: a pilot killed by the cruise missile may try again
 } FlightResult;
 // What the original says of a flight: which of its outcome lines, then what became of the pilot.
 enum { OUTCOME_LINES = 17 };

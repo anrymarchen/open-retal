@@ -52,6 +52,7 @@ void sound_logic_event(SoundLogic *l, const SoundEvent *e) {
     case SOUND_CRASH: start(l, OUTER, 0x1C, 255); return;
     case SOUND_EJECT: return; // the original's sound for it is not identified yet
     case SOUND_LANDED: start(l, OUTER, 0x1E, 255); return;
+    case SOUND_NUKED: start(l, OUTER, 0x1D, 255); return;
     default: break;
   }
   if (e->kind < 0 || e->kind >= SOUND_KINDS) return;

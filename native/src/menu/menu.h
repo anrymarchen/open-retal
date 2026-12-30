@@ -30,11 +30,21 @@ typedef struct {
     outcomes[OUTCOME_LINES][80], killed[80], spared[80], warned[80], court[80], closed[80]; // with line breaks
 } Words;
 
-typedef enum { PICT_TITLE, PICT_MOUNTAIN, PICT_COMMAND, PICT_ENROL, PICT_SKY, PICT_BASE, PICT_LOGO = PICT_BASE + 4, PICT_CREDITS, PICT_PILOT, PICT_COUNT } PictureId;
+typedef enum { PICT_TITLE, PICT_MOUNTAIN, PICT_COMMAND, PICT_ENROL, PICT_SKY, PICT_BASE, PICT_LOGO = PICT_BASE + 4, PICT_CREDITS, PICT_PILOT,
+  PICT_ENDING, PICT_COUNT = PICT_ENDING + 3 } PictureId;
 typedef struct { const uint8_t *px; Palette palette; } MenuPicture;
 typedef struct { int x, y; Sprite sprite; } Placed2;
 
+// How the war went, which decides its last mission: the original's EDE8h / 5 (895Ah), in the missions' order.
+typedef enum { FINALE_VICTORY, FINALE_DRAW, FINALE_DEFEAT, FINALES } Finale;
+enum { PHASE_LAST = 6, PHASE_OVER }; // of the longest wars; and after it, when only the ending is left
+
+// A line of a war's closing words.
+typedef struct { char text[48]; int x, y, part; } EndLine;
+enum { END_LINES = 4 };
+
 typedef struct {
+  EndLine endings[FINALES][END_LINES];
   MenuPicture pictures[PICT_COUNT];
   Palette control;       // mission control's screen
   Placed2 planes[2][2];
@@ -60,11 +70,9 @@ void menu_load(MenuData *menu, const Game *game, Bytes log);
 typedef enum {
   SCREEN_TITLE, SCREEN_MOUNTAIN, SCREEN_COMMAND, SCREEN_ENROL, SCREEN_CONFIRM, SCREEN_MAIN, SCREEN_THEATRE, SCREEN_PLANE,
   SCREEN_ARM, SCREEN_TOP, SCREEN_CONTROL, SCREEN_MISSIONS, SCREEN_BRIEFING, SCREEN_LOG, SCREEN_DEBRIEF, SCREEN_FILE_OK,
-  SCREEN_LOGO, SCREEN_CREDITS, SCREEN_PILOT, SCREEN_QUIT // the publisher's logo; the credits, and their picture without them; before leaving
+  SCREEN_LOGO, SCREEN_CREDITS, SCREEN_PILOT, SCREEN_QUIT, // the publisher's logo; the credits, and their picture without them; before leaving
+  SCREEN_ENDING, SCREEN_ENDING_HALF, SCREEN_ENDING_TOLD // the end of a war: its picture, then one part of its words, then both
 } MenuScreen;
-
-// How the war went, which decides its last mission: the original's EDE8h / 5 (895Ah), in the missions' order.
-typedef enum { FINALE_VICTORY, FINALE_DRAW, FINALE_DEFEAT, FINALES } Finale;
 
 typedef struct {
   MenuScreen screen;
@@ -77,6 +85,8 @@ typedef struct {
   bool unlocked;
   int phase;
   Finale finale;
+  Finale ending;    // on the screen of a war's end
+  bool ending_flown; // after its mission: the outcome is still to come
   bool offered;     // the name on the enrolment screen is the last one: typing replaces it
   Progress progress;
   FlightResult last;                 // for the outcome screen

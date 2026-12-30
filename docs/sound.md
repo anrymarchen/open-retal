@@ -46,7 +46,7 @@ Channel 0 carries outside sounds, channel 1 the cockpit's.
 | 15 | missile launch | fire with a missile (3A5B) | 1 |
 | 1A | rolling | on the ground at speed (95D5) | 1 |
 | 1B | alarm | fatal damage, FC97 bit 80h: eject (430B) | 1 |
-| 1C, 1D, 1E | end of flight | crash; code 12 (not identified); anything else, ejection included (F91A) | 0 |
+| 1C, 1D, 1E | end of flight | crash; nuked, code 12; anything else, ejection included (F91A) | 0 |
 
 Not identified, and not played by us: 16 and 17 (CF45, a mission event), 18 and
 19 (D2E4, seems to compare aircraft positions).
@@ -72,7 +72,7 @@ Not identified, and not played by us: 16 and 17 (CF45, a mission event), 18 and
 | 2 | the main menu after the opening, a quick mission or a new pilot's enrolment (D79A) |
 | 3 | mission control after a mission (F6CF); a new phase of the war (7597), after song 4 (880E, 8824) |
 | 4 | a promotion (879A); the port has no such screen |
-| 5 | the end of the war (93EE); the port has no such screen |
+| 5 | the end of Europe's war (93EE) |
 
 A song goes on until another starts. A flight has none, and the outcome screen has a short tune, an effect
 (F91A): 1C after a crash, 1D when nuked, 1E for the rest.

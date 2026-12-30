@@ -100,6 +100,13 @@ static int listed(const MenuData *menu, const MenuState *s, int ids[OFFERED_MAX]
   return n;
 }
 
+// Europe's war has three ends in pictures (900A: 93E0), each with a mission before it; a phase past the last has only
+// the end left. The Middle East's and the Pacific's end in a report, which is not in the port yet.
+static bool war_ends(const MenuData *menu, const MenuState *s) {
+  const Theatre_ *t = &menu->campaign.theatres[s->theatre];
+  return s->theatre == THEATRE_COUNT - 1 && t->stage_count > 1 && t->stages[t->stage_count - 1].to - t->stages[t->stage_count - 1].from == FINALES;
+}
+
 Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
   Fly fly = { 0 };
   const int n = key.kind == MK_DIGIT ? key.number : -1;
@@ -172,6 +179,7 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
       return fly;
     case SCREEN_TOP: TO(SCREEN_MAIN);
     case SCREEN_CONTROL:
+      if (n == 1 && s->unlocked && s->phase == PHASE_OVER && war_ends(menu, s)) { s->ending = s->finale; s->ending_flown = false; TO(SCREEN_ENDING); }
       if (n == 1) TO(SCREEN_MISSIONS);
       if (n == 4) TO(SCREEN_LOG);
       if (n == 2 || n == 3) { s->note = "NOT IN THIS PORT YET"; return fly; }
@@ -203,6 +211,9 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
     case SCREEN_DEBRIEF:
       if (s->verdict.closed) { strike_off(s); TO(SCREEN_ENROL); }
       TO(s->last.id ? SCREEN_CONTROL : SCREEN_MAIN);
+    case SCREEN_ENDING: TO(SCREEN_ENDING_HALF);
+    case SCREEN_ENDING_HALF: TO(SCREEN_ENDING_TOLD);
+    case SCREEN_ENDING_TOLD: TO(s->ending_flown ? SCREEN_DEBRIEF : SCREEN_CONTROL);
   }
 #undef TO
   return fly;
@@ -212,6 +223,8 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
 int menu_lasts(MenuScreen screen) {
   switch (screen) {
     case SCREEN_LOGO: return 2500;
+    case SCREEN_ENDING: return 2000;
+    case SCREEN_ENDING_HALF: return 1500;
     case SCREEN_TITLE: return 7500;
     case SCREEN_PILOT: return 5000;
     case SCREEN_CREDITS: case SCREEN_MOUNTAIN: case SCREEN_COMMAND: return 10000;
@@ -236,6 +249,7 @@ int menu_song(MenuScreen screen, int playing) {
     case SCREEN_ENROL: case SCREEN_CONFIRM: case SCREEN_FILE_OK: return playing < 0 ? 1 : playing;
     case SCREEN_MAIN: return playing < 2 ? 2 : playing;
     case SCREEN_DEBRIEF: return -1;
+    case SCREEN_ENDING: case SCREEN_ENDING_HALF: case SCREEN_ENDING_TOLD: return 5;
     default: return playing < 0 ? 3 : playing;
   }
 }
@@ -257,13 +271,18 @@ void menu_debrief(const MenuData *menu, MenuState *s, const FlightResult *r) {
   s->last.id = r->id ? s->mission : 0;
   if (s->last.id) {
     s->verdict = campaign_record(&menu->campaign, &s->progress, &s->last, s->rank);
-    if (r->success && !s->verdict.closed) s->mission = 0;
+    if (r->success && !s->verdict.closed && !s->verdict.killed) s->mission = 0;
   } else { // the quick mission leaves the pilot's file alone
     s->verdict = (Verdict){ .line = campaign_outcome_line(r) };
     if (r->extras) s->progress.barred = true;
   }
   s->screen = SCREEN_DEBRIEF;
   s->note = NULL;
+  // The war's last mission done: its end comes before the outcome (F514).
+  if (!s->last.id || !r->success || s->verdict.closed || s->verdict.killed || !war_ends(menu, s)) return;
+  const Theatre_ *t = &menu->campaign.theatres[s->theatre];
+  const int f = s->last.id - t->stages[t->stage_count - 1].from;
+  if (f >= 0 && f < FINALES) { s->ending = (Finale)f; s->ending_flown = true; s->screen = SCREEN_ENDING; }
 }
 
 // ---- drawing -----------------------------------------------------------------------------------
@@ -353,6 +372,7 @@ static void screen_frame(Ink *k) { for (int i = 0; i < 4; i++) sprite(k, k->menu
 static const MenuPicture *picture_of(const MenuData *m, const MenuState *s) {
   switch (s->screen) {
     case SCREEN_LOGO: return &m->pictures[PICT_LOGO];
+    case SCREEN_ENDING: case SCREEN_ENDING_HALF: case SCREEN_ENDING_TOLD: return &m->pictures[PICT_ENDING + (int)s->ending];
     case SCREEN_CREDITS: return &m->pictures[PICT_CREDITS];
     case SCREEN_PILOT: return &m->pictures[PICT_PILOT];
     case SCREEN_TITLE: return &m->pictures[PICT_TITLE];
@@ -497,6 +517,13 @@ void menu_draw(const MenuData *menu, const MenuState *s, uint8_t pixels[SCREEN_P
   char t[160];
   switch (s->screen) {
     case SCREEN_LOGO: case SCREEN_TITLE: case SCREEN_CREDITS: case SCREEN_PILOT: case SCREEN_MOUNTAIN: case SCREEN_COMMAND: anywhere(&k); break;
+    case SCREEN_ENDING: case SCREEN_ENDING_HALF: case SCREEN_ENDING_TOLD:
+      for (int i = 0; i < END_LINES; i++) {
+        const EndLine *l = &menu->endings[s->ending][i];
+        if (l->part < (int)s->screen - SCREEN_ENDING) thin(&k, l->text, l->x, l->y, BOLD);
+      }
+      anywhere(&k);
+      break;
     case SCREEN_QUIT: { // DAF1
       screen_frame(&k);
       thin(&k, w->quit[0], 122, 96, k.ink);

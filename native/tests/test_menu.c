@@ -86,6 +86,13 @@ int main(void) {
   menu_restore(&M, &T, text);
   CHECK(!strcmp(T.name, "A") && T.theatre == 1 && T.load.counts[0] == 1 && T.progress.score == 300 && T.progress.done_count == 1 && T.progress.luck == LUCK_START + 1);
 
+  // Killed by the cruise missile in god mode: the file and the mission stay, to try again.
+  T = S, T.mission = 4;
+  menu_debrief(&M, &T, &(FlightResult){ .id = 4, .ending = ENDING_NUKED, .extras = true, .god = true });
+  CHECK(T.verdict.killed && !T.verdict.closed && T.mission == 4 && T.progress.service == S.progress.service && T.progress.award_count == S.progress.award_count);
+  menu_press(&M, &T, (MenuKey){ .kind = MK_OTHER });
+  CHECK(T.screen == SCREEN_CONTROL && !strcmp(T.name, S.name));
+
   // Killed: the outcome still shows the pilot, but the file is gone, and the next key asks for a new one.
   S.mission = 4;
   S.progress.luck = 0;
@@ -147,6 +154,25 @@ int main(void) {
     CHECK(S.screen == SCREEN_MISSIONS);
     digit(1);
     CHECK(S.screen == SCREEN_CONTROL && S.mission == 5 + f);
+    // Europe's: after it, choosing a mission shows how the war ended; so does that mission done.
+    M.campaign.theatres[3] = M.campaign.theatres[1];
+    S.theatre = 3;
+    for (int way = 0; way < 2; way++) {
+      S.phase = way ? 0 : 7;
+      if (way) {
+        S.mission = 5 + f;
+        menu_debrief(&M, &S, &(FlightResult){ .id = 5 + f, .success = true, .ending = ENDING_LANDED });
+      } else digit(1);
+      CHECK(S.screen == SCREEN_ENDING && S.ending == (Finale)f && menu_song(S.screen, 3) == 5 && menu_lasts(S.screen));
+      menu_timeout(&M, &S);
+      menu_timeout(&M, &S);
+      CHECK(S.screen == SCREEN_ENDING_TOLD && !menu_lasts(S.screen));
+      menu_press(&M, &S, (MenuKey){ 0 });
+      CHECK(S.screen == (way ? SCREEN_DEBRIEF : SCREEN_CONTROL));
+    }
+    S.theatre = 1, S.phase = 7, S.screen = SCREEN_CONTROL;
+    digit(1);
+    CHECK(S.screen == SCREEN_MISSIONS);
   }
   return failures != 0;
 }

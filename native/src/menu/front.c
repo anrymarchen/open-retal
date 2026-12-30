@@ -126,6 +126,7 @@ Fly front_press(MenuKey key) {
 
 void front_debrief(const FlightResult *result) {
   menu_debrief(&data, &state, result);
+  waited = 0;
   keep();
 }
 

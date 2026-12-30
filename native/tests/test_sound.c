@@ -249,6 +249,11 @@ static void watching(void) {
   f.ending = 1, f.reason = REASON_GEAR;
   sound_watch(&w, &s, &f, &pressed, false, HEARD_COCKPIT, note, NULL, &frame);
   CHECK(reported[SOUND_CRASH] == 1 && !frame.engine);
+  f.ending = 0;
+  sound_watch(&w, &s, &f, &pressed, false, HEARD_COCKPIT, note, NULL, &frame);
+  f.ending = 1, f.reason = REASON_NUKED;
+  sound_watch(&w, &s, &f, &pressed, false, HEARD_COCKPIT, note, NULL, &frame);
+  CHECK(reported[SOUND_NUKED] == 1 && reported[SOUND_CRASH] == 1);
 }
 
 int main(int argc, char **argv) {

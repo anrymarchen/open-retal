@@ -571,7 +571,7 @@ static void campaign(void) {
   int ids[OFFERED_MAX];
   CHECK(campaign_offered(&c, 0, &p, 0, ids) == 2 && ids[0] == 1 && ids[1] == 2);
   CHECK(campaign_offered(&c, 0, &p, 2, ids) == 3 && ids[2] == 3);
-#define FLOWN(p, th, id_, score_, done, end) campaign_record(&c, &p, &(FlightResult){ th, id_, score_, 0, done, end, 0, false }, 0)
+#define FLOWN(p, th, id_, score_, done, end) campaign_record(&c, &p, &(FlightResult){ th, id_, score_, 0, done, end, 0, false, false }, 0)
 #define FLIGHT(p, th, id_, score_, end) FLOWN(p, th, id_, score_, true, end)
   CHECK(FLIGHT(p, 0, 1, 200, ENDING_LANDED).line == 5);
   CHECK(p.score == 110 && p.service == SERVICE_START + 1 && p.luck == LUCK_START + 1); // 2 x 25 x 2, and a twentieth
@@ -660,6 +660,13 @@ static void testing_aids(void) {
   CHECK(s.damage == 3 && s.crashed && s.chaff == 0);
   assist_fight(&s, true, false);
   CHECK(!s.damage && !s.broken && !s.fire_lamps && !s.gutted && !s.crashed && s.warning == WARN_NONE && s.chaff == 0);
+  FlightState hit = { .alt = 900 };
+  s.nuked = true; // a cruise missile that gets through is not the plane's damage
+  assist_fight(&s, true, false);
+  combat_hurt(&s, &hit, 2);
+  assist_flight(&hit, &(FlightState){ .alt = 900 });
+  CHECK(hit.ending && hit.reason == REASON_NUKED);
+  s.nuked = false;
   assist_fight(&s, false, true);
   CHECK(s.stores[0] == LOAD_STORES && s.stores[8] == LOAD_STORES && s.cannon == LOAD_CANNON && s.chaff == LOAD_CHAFF && s.flare == LOAD_FLARE);
   const FlightState before = { .alt = 5, .pitch = 900, .bank = 40, .speed = 300 };

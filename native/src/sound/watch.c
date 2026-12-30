@@ -60,7 +60,7 @@ void sound_watch(SoundWatch *w, const CombatState *s, const FlightState *f, cons
     }
     if (chute && !w->chute) send(report, context, SOUND_EJECT, x, y, z);
     if (f->ending && !w->ending)
-      send(report, context, !chute && f->reason != REASON_NONE ? SOUND_CRASH : SOUND_LANDED, x, y, z);
+      send(report, context, !chute && f->reason == REASON_NUKED ? SOUND_NUKED : !chute && f->reason != REASON_NONE ? SOUND_CRASH : SOUND_LANDED, x, y, z);
   }
   w->started = true;
   w->devices = (int)f->devices;

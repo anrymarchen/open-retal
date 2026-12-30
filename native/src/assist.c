@@ -3,7 +3,7 @@
 enum { SAFE_ALTITUDE = 200 }; // high enough to pull away from the ground
 
 void assist_flight(FlightState *now, const FlightState *before) {
-  if (!now->ending) return;
+  if (!now->ending || now->reason == REASON_NUKED) return;
   *now = *before;
   now->ending = 0;
   now->reason = REASON_NONE;
@@ -14,7 +14,7 @@ void assist_flight(FlightState *now, const FlightState *before) {
 void assist_fight(CombatState *s, bool god, bool ammo) {
   if (god) {
     s->damage = s->broken = s->fire_lamps = 0;
-    s->gutted = s->crashed = s->nuked = false;
+    s->gutted = s->crashed = false; // not nuked: the war is lost, whatever the plane stands
     if (s->warning == WARN_EJECT || s->warning == WARN_STRUCTURE) s->warning = WARN_NONE;
   }
   if (ammo) {

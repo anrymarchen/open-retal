@@ -45,6 +45,17 @@ void text_read_lines(Bytes img, size_t at, char *out, size_t room) {
   out[length] = 0;
 }
 
+void text_read_part(Bytes img, size_t at, size_t end, char *out, size_t room) {
+  size_t length = 0;
+  out[0] = 0;
+  for (; at < end; at++) {
+    const unsigned c = byte(img, at) & 0x7f;
+    if (c >= 0x68) append(img, word(img, retal_at(img, PHRASES) + 2 * c), 1, out, room, &length);
+    else if (c >= 0x20 && length + 1 < room) out[length++] = (char)c;
+  }
+  out[length] = 0;
+}
+
 void text_load(Bytes img, Texts *t) {
   // Panel messages, by slot number. The first byte of most is their column.
   const struct { char *out; unsigned slot; } messages[] = {

@@ -4,7 +4,7 @@
 
 #include "settings.h"
 
-enum { PHASES = 7 }; // the longest wars, the Middle East's and Europe's
+enum { PHASES = 8 }; // the longest wars, the Middle East's and Europe's, and their end
 
 // Name in the file, default, largest value. The defaults of the looks are the pictures' presets
 // (highres/shared.h); cloud shadows 1 is "as the look has it" (none in the sunset ride).

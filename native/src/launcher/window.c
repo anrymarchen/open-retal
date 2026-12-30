@@ -78,7 +78,7 @@ static const Item ITEMS[] = {
   { C_COMBO, PAGE_SOUND, ANY, false, "Sound engine", SET_ENGINE, 0, "Classic|Advanced (not built yet)" },
   { C_CHECK, PAGE_SOUND, ANY, false, "Use advanced sounds", SET_ADVANCED_SOUNDS, 0, NULL, SET_ENGINE },
   { C_CHECK, PAGE_EXTRAS, ANY, false, "Unlock all missions", SET_UNLOCK, 0, NULL },
-  { C_COMBO, PAGE_EXTRAS, ANY, false, "Phase of the war", SET_PHASE, 0, "1|2|3|4|5|6|7 (final)", SET_UNLOCK },
+  { C_COMBO, PAGE_EXTRAS, ANY, false, "Phase of the war", SET_PHASE, 0, "1|2|3|4|5|6|7 (final)|After the war (Europe)", SET_UNLOCK },
   { C_COMBO, PAGE_EXTRAS, ANY, false, "The war ends in", SET_FINALE, 0, "Victory|Draw|Defeat", SET_UNLOCK },
   { C_CHECK, PAGE_EXTRAS, ANY, false, "God mode", SET_GOD, 0, NULL },
   { C_CHECK, PAGE_EXTRAS, ANY, false, "Unlimited ammo", SET_AMMO, 0, NULL },

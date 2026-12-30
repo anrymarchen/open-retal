@@ -216,6 +216,28 @@ static void lettering(uint8_t *px, Bytes data, size_t at, int x, int y, int cell
   }
 }
 
+// 944B: two texts for each way a war ends, defeat first; 08 y x (in pairs of pixels) starts a line.
+static void endings(Bytes img, MenuData *m) {
+  size_t at = retal_at(img, 0x944b);
+  for (int f = FINALES - 1; f >= 0; f--) {
+    int line = -1;
+    for (int part = 0; part < 2; part++) {
+      for (bool more = true; more;) {
+        if (byte_at(img, at) != 8 || ++line == END_LINES) ort_fail("the words of the war's end");
+        EndLine *l = &m->endings[f][line];
+        l->part = part;
+        l->y = byte_at(img, at + 1);
+        l->x = 2 * byte_at(img, at + 2);
+        const size_t from = at += 3;
+        while (byte_at(img, at) != 8 && !(byte_at(img, at) & 0x80)) at++;
+        more = byte_at(img, at) == 8;
+        if (!more) at++;
+        text_read_part(img, from, at, l->text, sizeof l->text);
+      }
+    }
+  }
+}
+
 void menu_load(MenuData *m, const Game *game, Bytes log) {
   memset(m, 0, sizeof *m);
   static const int WHERE[PICT_LOGO][3] = { // archive, resource, palette; the last four are the bases
@@ -235,6 +257,14 @@ void menu_load(MenuData *m, const Game *game, Bytes log) {
   lettering(credits, letters, 0xc30, 8, 136, 38, 21);
   lettering(credits, letters, 0x126c, 40, 167, 30, 22);
   m->pictures[PICT_CREDITS] = (MenuPicture){ credits, m->pictures[PICT_PILOT].palette };
+  // The ends of a war (93E0): a picture of 136 rows on black, defeat first.
+  for (int f = 0; f < FINALES; f++) {
+    uint8_t *px = ort_alloc(SCREEN_PIXELS);
+    memset(px, 0, SCREEN_PIXELS);
+    memcpy(px + 32 * SCREEN_W, retal_decode_planar(retal_resource(game, 1, 18 - f), SCREEN_W, 136, 0), 136 * SCREEN_W);
+    m->pictures[PICT_ENDING + f] = (MenuPicture){ px, retal_palette(game->img, 16 - f) };
+  }
+  endings(game->img, m);
   m->control = retal_palette(game->img, 8);
 
   const Bytes sheet = retal_resource(game, 0, 8), f22 = retal_resource(game, 0, 10), extra = retal_resource(game, 0, 11),

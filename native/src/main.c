@@ -284,7 +284,7 @@ static Ending ending_of(const Game_ *g) {
 static void land(Game_ *g) {
   combat_view(&combat, &fight, &view);
   const FlightResult result = { .id = g->fly.mission, .score = view.score, .kills = view.kills,
-    .success = g->done_at || goals_met(g), .ending = ending_of(g), .chance = combat_random(&fight), .extras = g->extras };
+    .success = g->done_at || goals_met(g), .ending = ending_of(g), .chance = combat_random(&fight), .extras = g->extras, .god = g->god };
   front_debrief(&result);
   g->fly.mission = 0;
   g->in_menu = true;
@@ -878,9 +878,9 @@ static void show_menu(Screen *screen, Game_ *g, bool print) {
   SWITCH("Extras", "Unlock all missions", SET_UNLOCK, false);
   if (now[SET_UNLOCK]) {
     LINE("Extras");
-    static const char *const phases[7] = { "Phase 1", "Phase 2", "Phase 3", "Phase 4", "Phase 5", "Phase 6", "Phase 7 (final)" };
-    for (int i = 0; i < 7; i++) CHOICE("Extras", phases[i], SET_PHASE, i, false);
-    if (now[SET_PHASE] == 6) {
+    static const char *const phases[8] = { "Phase 1", "Phase 2", "Phase 3", "Phase 4", "Phase 5", "Phase 6", "Phase 7 (final)", "After the war (Europe)" };
+    for (int i = 0; i < 8; i++) CHOICE("Extras", phases[i], SET_PHASE, i, false);
+    if (now[SET_PHASE] >= 6) {
       LINE("Extras");
       CHOICE("Extras", "The war ends in victory", SET_FINALE, 0, false);
       CHOICE("Extras", "The war ends in a draw", SET_FINALE, 1, false);
@@ -973,6 +973,7 @@ static bool play(Screen *screen, Game_ *g, const char *file) {
       int key = 0, value = 0;
       if (sscanf(line + 4, "%d %d", &key, &value) == 2 && key >= 0 && key < SET_COUNT) settings_match(g), g->settings.value[key] = value, settings_use(g, key);
     } else if (!strcmp(line, "menu")) show_menu(screen, g, true);
+    else if (!strcmp(line, "nuke")) fight.nuked = true;
     else if (!strcmp(line, "burn")) fight.damage |= DAMAGE_FUEL_LEAK | DAMAGE_FATAL;
     else if (!strcmp(line, "win") && g->fly.mission) { // everything the goals name is destroyed
       const MissionText *text = front_mission(g->fly.mission);

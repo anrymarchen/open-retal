@@ -87,7 +87,11 @@ static Verdict judge(Progress *p, const FlightResult *r, int rank) {
     if (p->luck < 7) v.killed = v.closed = true;
     else p->luck -= 7, v.spared = true;
   }
-  if (r->ending == ENDING_NUKED) v.killed = v.closed = true; // F5AA: costs 100 of a luck of at most 21
+  if (r->ending == ENDING_NUKED) { // F5AA: costs 100 of a luck of at most 21
+    v.killed = true;
+    if (r->god) return v; // the file stays as it was
+    v.closed = true;
+  }
   if (r->ending == ENDING_DEFECTED) v.closed = true;
   if (!v.closed) {
     if (r->score < 0) cost += 5 + rank / 2, v.warned = true;
@@ -108,7 +112,7 @@ Verdict campaign_record(const Campaign *c, Progress *p, const FlightResult *r, i
   if (p->score > 999999) p->score = 999999;
   p->kills += r->kills;
   // As the original (F4D8), however the flight ended.
-  if (!r->success || v.closed || !r->id) return v;
+  if (!r->success || v.closed || v.killed || !r->id) return v;
   p->completed++;
   bool known = false;
   for (int i = 0; i < p->done_count; i++) known = known || p->done[i] == r->id;
