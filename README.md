@@ -18,7 +18,7 @@ studying how the DOS original really behaves. No emulator. Bring your own copy o
 
 ## Fly in one minute
 
-1. Get the 0.7.3 package for your system, or build it (below), and unpack it.
+1. Get the 0.7.4 package for your system, or build it (below), and unpack it.
 2. Copy `X.EXE`, `RETAL.00` and `RETAL.01` from your own DOS copy of F-29 Retaliator into the `game` folder.
 3. Start `openretal`.
 
@@ -27,7 +27,7 @@ studying how the DOS original really behaves. No emulator. Bring your own copy o
 | | |
 |---|---|
 | Windows | Played and tested. Has the launcher with all the settings. |
-| macOS, Linux | Experimental: nobody has flown them yet. No launcher; options are on the command line (`openretal --help`). |
+| macOS, Linux | Experimental: nobody has flown them yet. No launcher, but the game starts with the same settings; see [From the terminal](#from-the-terminal). |
 
 ## Which game files to use
 
@@ -70,6 +70,33 @@ has to change. More in [docs/releases.md](docs/releases.md).
 | F1 to F9 | views | 1 2 3 | cockpit displays |
 | Tab | change the picture | O | mission hint, if turned on |
 | P | pause | Esc | eject. Think first. |
+
+## From the terminal
+
+You don't need any of this to play: the game starts in the enhanced look, and Tab changes it. On macOS and Linux, which
+have no launcher, this is how to reach the rest. Run it in the game's folder; on Windows write `openretal` without `./`.
+
+```
+./openretal                                        # play
+./openretal --set look 0                           # the 320x200 original; 1 enhanced, 2 enhanced+
+./openretal --set scenery 2                        # enhanced+ weather: 0 random, 1 misty morning, 2 sunset, 3 clear
+./openretal --set fullscreen 1                     # or press Alt+Enter in the game
+./openretal --set hints 1                          # mission hints on O
+./openretal --set volume.music 50                  # also volume.all, volume.effects
+./openretal --set zulu-random 1 --set zulu-enemies 29   # Zulu Alert with 30 random enemies: this counts from 0
+```
+
+These are kept for next time. The cheats are not, and earn no score:
+
+```
+./openretal --god --unlimited-ammo
+./openretal --set unlock-missions 1 --set phase 3  # any mission of phase 4: phases count from 0
+./openretal --set unlock-missions 1 --set phase 7 --set finale 0   # how Europe's war ends: 0 won, 1 a draw, 2 lost
+```
+
+Several `--set` can go in one line. `./openretal --set list 0` names every setting, `./openretal --help` the other
+options. If macOS refuses to open the game because its developer is unknown, allow it under System Settings, Privacy &
+Security.
 
 ## Not there yet
 

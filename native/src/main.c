@@ -1088,11 +1088,16 @@ static bool load(const char *root, Overrides *overrides, bool menus) {
 }
 
 // Shows the launcher and takes its choices; false: the player chose to quit.
+enum { SETS_MAX = 64 };
+static const char *asked_sets[SETS_MAX][2]; // --set NAME VALUE
+static int asked_set_count;
+
 static bool launch(Game_ *g, const char *root, bool picture_asked, const char *shot) {
   const char *path = settings_path();
   char *kept = path ? SDL_LoadFile(path, NULL) : NULL;
   settings_restore(&g->settings, kept);
   SDL_free(kept);
+  for (int i = 0; i < asked_set_count; i++) settings_set(&g->settings, asked_sets[i][0], asked_sets[i][1]);
   if (!launcher_show(&g->settings, root, shot)) return false;
   if (shot) return false;
   g->launched = g->keep = true;
@@ -1112,13 +1117,15 @@ static const char HELP[] =
   "opens in the original's menus.\n"
   "  --fly              straight into a flight, without the menus\n"
   "  --no-launcher      the menus without the launcher's window before them\n"
+  "  --set NAME VALUE   one of the launcher's settings, kept for next time but for the extras; may be\n"
+  "                     given several times. --set list 0 names them all. Only when starting in the menus\n"
   "  --area 1-4         Arizona, Pacific, Middle East (default), Europe\n"
   "  --runway           start on the runway instead of in the air\n"
   "  --god              for testing: nothing damages or crashes the plane\n"
   "  --unlimited-ammo   for testing: weapons, cannon, chaff and flares stay full\n"
   "  --mission N        0 the quick mission (enemy aircraft, default), else a group of ground units\n"
   "  --original-flight  the original's step and turn rate, not the smooth flight\n"
-  "  --picture NAME     original (default), clear (Enhanced), evening, rich, rich2 or random;\n"
+  "  --picture NAME     original, clear (Enhanced), evening, rich, rich2 or random (the menus' default);\n"
   "                     Tab and Shift+Tab change it in flight\n"
   "  --resolution R     original (320x200) or full, instead of the picture's own\n"
   "  --distance D       original or unlimited view distance\n"
@@ -1192,6 +1199,17 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "--mission") && i + 1 < argc) g.group = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--original-flight")) g.original_flight = true;
     else if (!strcmp(argv[i], "--unlimited")) g.chosen.unlimited = 1;
+    else if (!strcmp(argv[i], "--set") && i + 2 < argc && asked_set_count < SETS_MAX) {
+      const char *name = argv[++i], *value = argv[++i];
+      if (!settings_set(&g.settings, name, value)) {
+        char names[8192];
+        settings_names(names, sizeof names);
+        printf("--set NAME VALUE, with one of these:\n%s", names);
+        return strcmp(name, "list") != 0;
+      }
+      asked_sets[asked_set_count][0] = name;
+      asked_sets[asked_set_count++][1] = value;
+    }
     else if (i + 1 < argc && picture_option(&g, argv[i], argv[i + 1])) i++;
     else { fputs(HELP, stderr); return 1; }
   }

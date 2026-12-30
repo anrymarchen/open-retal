@@ -47,6 +47,10 @@ size_t settings_save(const Settings *s, char *text, size_t room);
 // From the defaults, taking only what checks out.
 // The extras are not taken from it: they are off at every start.
 void settings_restore(Settings *s, const char *text);
+// One setting by its name in the file, the extras too; false when there is no such name or value.
+bool settings_set(Settings *s, const char *name, const char *value);
+// Every name with its largest value and its default, a line each.
+size_t settings_names(char *text, size_t room);
 
 // What a picture (an index of PICTURE_IDS) is drawn with. cloud_shadows: -1 as the look has it, or 0.
 typedef struct { int full, unlimited, shadows, shallows, ground, clouds, cloud_shadows, edges, plane_shadows, clutter, turn; } LookSettings;

@@ -38,5 +38,8 @@ int main(void) {
   settings_restore(&t, "volume.engine 40\nvolume.all 500\nmusic 2");
   CHECK(t.value[SET_VOLUME_SOUND + 2] == 40 && t.value[SET_VOLUME_ALL] == 100 && t.value[SET_MUSIC] == DEVICE_ADLIB);
   CHECK(t.value[SET_LAST_SOUND] == 100);
+  // From the command line, where the extras may be set too.
+  CHECK(settings_set(&t, "unlock-missions", "1") && t.value[SET_UNLOCK] == 1 && settings_set(&t, "phase", "7") && t.value[SET_PHASE] == 7);
+  CHECK(!settings_set(&t, "phase", "8") && !settings_set(&t, "phase", "-1") && !settings_set(&t, "phase", "x") && !settings_set(&t, "phases", "1") && t.value[SET_PHASE] == 7);
   return failures != 0;
 }

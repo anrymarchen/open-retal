@@ -56,6 +56,24 @@ void settings_restore(Settings *s, const char *text) {
   }
 }
 
+bool settings_set(Settings *s, const char *name, const char *value) {
+  char *end;
+  const long v = strtol(value, &end, 10);
+  if (end == value || *end) return false;
+  for (int i = 0; i < SET_COUNT; i++) if (!strcmp(name, KEYS[i].name)) {
+    if (v < 0 || v > KEYS[i].max) return false;
+    s->value[i] = (int)v;
+    return true;
+  }
+  return false;
+}
+
+size_t settings_names(char *text, size_t room) {
+  size_t n = 0;
+  for (int i = 0; i < SET_COUNT && n < room; i++) n += (size_t)snprintf(text + n, room - n, "  %-26s 0 to %d, normally %d\n", KEYS[i].name, KEYS[i].max, KEYS[i].def);
+  return n < room ? n : room - 1;
+}
+
 // PICTURE_IDS: original, clear, evening (sunset ride), rich (misty morning), rich2 (clear skies), random.
 int settings_picture(const Settings *s) {
   static const int scenery[4] = { 5, 3, 2, 4 };
