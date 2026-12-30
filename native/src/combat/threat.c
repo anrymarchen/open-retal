@@ -46,6 +46,22 @@ void threat_damaged(CombatState *s) {
   else if (fresh & DAMAGE_FUEL_LEAK) warn(s, WARN_STRUCTURE);
 }
 
+// F1EE-F21E: an aircraft in the way ends nothing; it damages like a hit on a damaged plane.
+void threat_rammed(CombatState *s) {
+  if (!s->damage) s->damage = 0x100;
+  threat_damaged(s);
+}
+
+// F1A9-F1C1: what was only hit, not put out, works again.
+bool threat_repaired(CombatState *s) {
+  const int out = s->damage & 0xff, marked = s->damage >> 8;
+  if ((out & marked) == marked) return false;
+  s->damage = out | (out & marked) << 8;
+  s->warning = WARN_REPAIRED;
+  s->warn = s->clock + 250;
+  return true;
+}
+
 // A fire (42CC): with a fuel leak or a fatal hit, explosions on the plane at random intervals,
 // half as far apart with both. A leak that has burnt BURN_TIME after the first damage puts every
 // system out, the HUD too, and from then on each explosion may take another display.

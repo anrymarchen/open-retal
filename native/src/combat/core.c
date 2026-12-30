@@ -13,7 +13,7 @@ static const int RANGES[4] = { 20, 10, 5, 2 };
 // The lock's box in view space, which is half the world's size.
 static const int BOX[2] = { 120, 40 };
 // The original's tick bits that mark a frame as the one in 128 ticks (FC8E bit 7).
-enum { BEAT = 128, ATTACK_BEAT = 64, AIRCRAFT = 23, AIRCRAFT_SPEED = 4000, CLEAR = 6000, START_Z = -2533, SPLASH_TIME = 200 };
+enum { BEAT = 128, ATTACK_BEAT = 64, AIRCRAFT = 23, AIRCRAFT_SPEED = 4000, CLEAR = 6000, START_Z = -2533, SPLASH_TIME = 200, CHECK_BEAT = 0x1000 };
 // Half the picture's width and height at depth 1 (160/256, 56/256).
 static const double SEEN_X = 0.625, SEEN_Y = 0.21875;
 
@@ -499,7 +499,10 @@ static void collide(const Combat *c, CombatState *s, const FlightState *f, int (
       const int *before = was[i - c->object_count];
       int a[3], b[3];
       for (int k = 0; k < 3; k++) { a[k] = s16(prev[k] - before[k]); b[k] = s16(cur[k] - at[k]); }
-      s->crashed = passes(a, b, size);
+      if (passes(a, b, size)) {
+        explode(s, p.x, p.y, p.z, BLAST_HIT);
+        threat_rammed(s);
+      }
       continue;
     }
     const int h[3] = { size[0] - (size[0] >> 2), size[1], size[2] - (size[2] >> 2) };
@@ -686,6 +689,7 @@ void combat_advance(const Combat *c, CombatState *s, const FlightState *flight, 
   collide(c, s, flight, was);
   threat_fly(c->t, s, &plane, dt, explode_hit);
   threat_burn(s, &plane, explode_burn);
+  s->repaired = beat(s, dt, CHECK_BEAT) && threat_repaired(s);
   Unit ground[MAX_UNITS];
   const int units = ground_units(c, s, ground);
   s->threat = !plane.outside && threat_threatened(s, &plane, ground, units);
@@ -734,7 +738,7 @@ void combat_view(const Combat *c, const CombatState *s, CombatView *out) {
   const Texts *text = &c->m->data.text;
   const Warning w = s->clock < s->warn ? s->warning : WARN_NONE;
   const char *said = w == WARN_EJECT ? text->eject : w == WARN_INFRARED ? text->infrared : w == WARN_RADAR ? text->radar
-    : w == WARN_CLOSING ? text->closing : w == WARN_STRUCTURE ? text->structure : s->clock < s->splash && s->clock >= s->warn ? text->splash : NULL;
+    : w == WARN_CLOSING ? text->closing : w == WARN_STRUCTURE ? text->structure : w == WARN_REPAIRED ? text->diagnostics : s->clock < s->splash && s->clock >= s->warn ? text->splash : NULL;
   out->message = said && said[0] ? said : NULL;
   const int kind = c->t->lock_class[s->weapon];
   const int count = s->weapon == WEAPON_CANNON ? s->cannon * 10 : s->stores[s->weapon];

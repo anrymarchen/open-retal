@@ -189,7 +189,10 @@ Shape words: +1C code, +1E points, +20 hit points, +22 wreck (bit 15 set: replac
 
 ### The player
 Hit by an enemy missile (40-unit box): an explosion and random bits of the damage word FC97.
-Flying into an object ends the mission (F3B0 = 9).
+Flying into an object ends the mission (F3B0 = 9), but an aircraft (types 52h, 53h; F1EE) only damages: an explosion and
+the bits of a hit on a damaged plane, in every frame of contact.
+**Repairs** (F1A9-F1C1): every 1000h ticks, 41 s, systems that were only hit (FC98) and not put out (FC97) work again, with the
+panel's message 18h for 250 ticks and a beep. What is out stays out. In the port since 2026-12-30.
 
 FC97 bits: 01 messages can linger; 02 only the cannon, no weapon change; 04 HUD target information
 off; 08 engine out (flight.md); 20 "major structure damage", fuel drains a further `8*dt` a frame;
@@ -205,8 +208,7 @@ only one of the two; 600h ticks after the last undamaged frame a fuel leak sets 
 counted from a DOSBox screenshot (2026-12-29, fire set by writing A0h to FC97). Seen
 there too: the HUD's symbols die at full burn but its frame and the flashing "vector" line stay;
 the explosions of the fire make no sound (4153 skips 41D9); one FIRE lamp is lit until then, both after (B093 bits 40h, 80h); EJECT stays up; the fuel
-empties in some seconds and FUE goes amber, then red. Not ported: the random amber lamps (48A0)
-and the clearing of amber lamps (F1B0).
+empties in some seconds and FUE goes amber, then red. Not ported: the random amber lamps (48A0).
 
 ## Chaff and flares
 - **C** chaff, **V** flare (named from the key letters). Counts B5A0 and B5A8, 9 each. One press, one decoy, count - 1.

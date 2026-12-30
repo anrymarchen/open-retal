@@ -52,11 +52,13 @@ void picture_hint(const ClassicData *data, const Scene *scene, uint8_t *px) {
 
 int picture_rows(const Scene *scene) {
   if (scene->ejected || scene->external) return SCREEN_H;
+  if (scene->full) return SCREEN_H;
   if (scene->bare) return scene->side ? 2 * 88 : 2 * 68; // the views' middle rows, A810h
   return WINDOW_ROWS;
 }
 
 void picture_side(const ClassicData *data, const Scene *scene, uint8_t *px) {
+  if (scene->full) return;
   const Sprite below = data->sides[scene->side];
   draw_blit(px, below, 0, SCREEN_H - below.h, -1, 0, below.h);
   if (scene->side) return;

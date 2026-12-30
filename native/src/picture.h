@@ -34,6 +34,7 @@ typedef struct {
   Body plane;
   bool bare;                // from the cockpit, but without its panel and HUD (the other views)
   uint8_t side;             // then: 0 to the rear, 1 left, 2 right
+  bool full;                // then: nothing of the cockpit, the front over the whole screen (F5)
   bool eject_armed;
   bool hud_off;             // H: the HUD's glass without its symbols
   bool has_abandoned;       // the plane left behind

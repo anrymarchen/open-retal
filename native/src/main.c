@@ -432,6 +432,7 @@ static void simulate(Game_ *g, double ms, Actions act) {
       combat_advance(&combat, &fight, &g->now, &weapons, ticks);
       assist_fight(&fight, g->god, g->ammo || zulu_ammo(g));
       combat_hurt(&fight, &g->now, ticks);
+      if (fight.repaired) sound_event(sound, &(SoundEvent){ .kind = SOUND_BEEP }); // B2DB
     }
     if (g->god || g->ammo || zulu_ammo(g) || (g->fly.mission && g->settings.value[SET_UNLOCK])) g->extras = true;
     if (g->god) assist_flight(&g->now, &g->before);

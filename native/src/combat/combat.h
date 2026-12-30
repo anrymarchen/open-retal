@@ -125,7 +125,7 @@ typedef struct {
 typedef struct { bool set, removed, has_y; int shape, hp, y; } Changed;
 typedef struct { bool set; int shape; Vehicle v; } Moved; // shape -1: as placed
 
-typedef enum { WARN_NONE, WARN_EJECT, WARN_INFRARED, WARN_RADAR, WARN_CLOSING, WARN_STRUCTURE } Warning;
+typedef enum { WARN_NONE, WARN_EJECT, WARN_INFRARED, WARN_RADAR, WARN_CLOSING, WARN_STRUCTURE, WARN_REPAIRED } Warning;
 
 typedef struct {
   int theatre, clock, weapon, stores[9], cannon, chaff, flare, side;
@@ -140,6 +140,7 @@ typedef struct {
   Moved moved[MAX_OBJECTS];     // vehicles on their routes: where each is now
   int target;                   // -1: none
   bool near, launch_ready, threat, crashed, gutted;
+  bool repaired; // in this step
   bool ecm, stealth; // E and S: jammer on, own radar off
   int level;         // how hard the enemy fights (EDC5): the pilot's rank, 1 in the quick mission
   bool far_theatre;  // Middle East or Europe: aircraft attack from farther off (378B)
@@ -218,6 +219,8 @@ typedef struct { int code, x, y, z, i; bool gone; } Unit;
 
 int combat_random(CombatState *s);
 void threat_damaged(CombatState *s);
+void threat_rammed(CombatState *s);   // flown into an aircraft
+bool threat_repaired(CombatState *s); // the plane's check of itself; true when it brought something back
 void threat_burn(CombatState *s, const Plane3 *plane, Explode explode);
 // One frame of an aircraft that attacks or may start to. Returns whether it still has to fly its patrol.
 bool threat_attack(const CombatTables *t, CombatState *s, Aircraft *a, const Plane3 *player, int dt, bool beat, const Jink *jink);

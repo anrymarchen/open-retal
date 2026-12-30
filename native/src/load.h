@@ -24,7 +24,7 @@ typedef struct { char hud[10][16], panel[10][16]; } Names;
 typedef struct {
   char vector[88], for_zone[88], outcome[88], ejected[88], altitude[88], ejecting[88], crashed[88], score[88], kills[88];
   char eject[88], infrared[88], radar[88], splash[88], closing[88], structure[88], outside[88];
-  char done[88], no_landing[88], go_back[88]; // once the mission's goals are met
+  char done[88], diagnostics[88], no_landing[88], go_back[88]; // once the mission's goals are met
   char quit[88], end[88];                     // on the HUD while standing
 } Texts;
 

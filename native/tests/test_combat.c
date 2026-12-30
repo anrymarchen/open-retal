@@ -271,7 +271,8 @@ static bool meet(int x) {
   for (int i = 0; i < 4; i++) { a->route[i][0] = x; a->route[i][1] = -40; a->route[i][2] = 10000; }
   step(plane(40, 9800), NONE);
   step(plane(40, 10200), NONE);
-  return S.crashed;
+  CHECK(!S.crashed); // an aircraft only damages the plane
+  return S.damage != 0;
 }
 
 // An aircraft on its own, heading north ahead of the plane.
@@ -499,6 +500,15 @@ static void battle(void) {
   combat_init(&C, &T, &m, false, false);
   combat_start(&C, &S);
   for (int i = 0; i < 20000; i++) { step(plane(9000, 0), NONE); S.crashed = false; }
+  // Everything out and on fire: the flight goes on.
+  S.damage = 0xffff;
+  FlightState flying = plane(9000, 0);
+  for (int i = 0; i < 20000; i++) { step(flying, NONE); combat_hurt(&S, &flying, 2); }
+  CHECK(!S.crashed && !flying.ending);
+  // The check of itself brings back what was only hit.
+  S.damage = 0x0402;
+  CHECK(threat_repaired(&S) && S.damage == 2 && S.warning == WARN_REPAIRED && !threat_repaired(&S));
+  S.damage = 0;
   static Tally all[8];
   const int n = combat_tally(&C, &S, all, 8);
   int lost = 0;

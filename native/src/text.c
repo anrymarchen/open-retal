@@ -48,7 +48,7 @@ void text_read_lines(Bytes img, size_t at, char *out, size_t room) {
 void text_load(Bytes img, Texts *t) {
   // Panel messages, by slot number. The first byte of most is their column.
   const struct { char *out; unsigned slot; } messages[] = {
-    { t->eject, 0x08 }, { t->infrared, 0x0a }, { t->radar, 0x0c }, { t->splash, 0x0e }, { t->closing, 0x14 }, { t->done, 0x16 }, { t->no_landing, 0x22 }, { t->go_back, 0x24 }, { t->structure, 0x26 }, { t->outside, 0x28 } };
+    { t->eject, 0x08 }, { t->infrared, 0x0a }, { t->radar, 0x0c }, { t->splash, 0x0e }, { t->closing, 0x14 }, { t->done, 0x16 }, { t->diagnostics, 0x18 }, { t->no_landing, 0x22 }, { t->go_back, 0x24 }, { t->structure, 0x26 }, { t->outside, 0x28 } };
   const struct { char *out; unsigned at; } strings[] = {
     { t->vector, 0xabf9 }, { t->for_zone, 0xac01 }, { t->outcome, 0xf7c9 }, { t->ejected, 0xf804 }, { t->altitude, 0xaa10 },
     { t->ejecting, 0xaa1a }, { t->crashed, 0xf85d }, { t->score, 0xf904 }, { t->kills, 0xf4a7 },

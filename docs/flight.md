@@ -238,7 +238,7 @@ pitch -12, pitch +7 while slow; no crash at bank 3 or pitch -8; "damaged" for br
 
 ## Views (keys 9ECD, views A81D and A894-A9E8, zoom A098)
 
-F1 front, F2 rear, F3 left, F4 right, F5 front without the cockpit, F6 behind, F7 from the south facing
+F1 front, F2 rear, F3 left, F4 right, F5 front over the whole screen, nothing of the cockpit (height 0 in A803), F6 behind, F7 from the south facing
 north, F8 from the north facing south, F9 straight down. F6-F8 stand 180 units off and 16 above (PgUp/PgDn:
 steps of 20, 140 to under 1000), F9 is 1792 above (steps of 160, 600 to under 6000). The angles are in
 2048ths of a circle. Side views swap the plane's pitch and roll. Cockpit window heights: A803.

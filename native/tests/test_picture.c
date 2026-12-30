@@ -48,6 +48,14 @@ int main(void) {
   views_apply(&views, &s);
   CHECK_INT(s.bare, 1);
   CHECK_INT(picture_rows(&s), s.side ? 176 : 136);
+  views.kind = VIEW_FULL;
+  s = ahead;
+  views_apply(&views, &s);
+  CHECK_INT(s.bare && s.full, 1);
+  CHECK_INT(picture_rows(&s), 200);
+  views.kind = VIEW_LEFT;
+  s = ahead;
+  views_apply(&views, &s);
   CHECK_INT((int)s.eye.heading, 0);
   CHECK_INT((int)s.eye.pitch, 20);  // the left wing is up
   CHECK_INT((int)s.eye.bank, -10);

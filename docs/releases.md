@@ -35,6 +35,19 @@ Most of the supplied programs had their copy protection removed (owner). Of the 
 build, the April 1991 one alone has a conditional jump at file offset 279h and a call at DDEFh that others
 lack; nothing the port reads is near either.
 
+### Garbled effects
+
+Not a fault of the port. The effects depend only on entry 15 of `RETAL.00`, the sound driver, so the size
+of that file tells which one a set has. The owner hears the same in DOSBox. The program and `RETAL.01` do not matter.
+
+| `RETAL.00` | Effects | Sets in the owner's collection |
+|---|---|---|
+| 239,317 (April 1991 and later, CD) | AdLib, clean | `BESTCOMB`, `OLDGAMES1`, `OLDGAMES2`, `OLDGAMES3`, `GOOD-SFX`, `GOOD-SFX-2` |
+| 239,200 (March 1991) | PC speaker, harsh | `EXODOS`, `RETAL`, `GARBLED-SFX`, `GARBLED-SFX-2` |
+
+Best set: `BESTCOMB`, with `RETAL.00` of 239,317 bytes and `RETAL.01` of 359,326 (the fuller Middle East).
+`CD` has only the program.
+
 ## Why the program is needed
 
 The port does not run it. It reads from it what the data files do not hold: all words and the small

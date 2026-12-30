@@ -43,6 +43,7 @@ void views_apply(const Views *views, Scene *s) {
   } else {
     s->bare = views->kind != VIEW_FRONT;
     s->side = views->kind == VIEW_LEFT ? 1 : views->kind == VIEW_RIGHT ? 2 : 0;
+    s->full = views->kind == VIEW_FULL;
   }
   s->eye = e;
 }
