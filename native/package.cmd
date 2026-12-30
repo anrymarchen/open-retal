@@ -1,10 +1,10 @@
 @echo off
 rem The Windows package, from what is committed only, so that no game file can get in.
-rem Result: build\release\openretal-0.7-windows-x64.zip
+rem Result: build\release\openretal-0.7.1-windows-x64.zip
 setlocal
 set "ROOT=%~dp0.."
 set "OUT=%ROOT%\build\release"
-set "NAME=openretal-0.7-windows-x64"
+set "NAME=openretal-0.7.1-windows-x64"
 set "SDL=%ROOT%\toolchain\sdl3\SDL3-3.4.22"
 set "PATH=%ROOT%\toolchain\w64\w64devkit\bin;%ROOT%\toolchain\cmake\cmake-4.5.2-windows-x86_64\bin;%PATH%"
 if exist "%OUT%" (echo Move or delete build\release first. & exit /b 1)

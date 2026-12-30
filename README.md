@@ -18,7 +18,7 @@ studying how the DOS original really behaves. No emulator. Bring your own copy o
 
 ## Fly in one minute
 
-1. Get the 0.7 package for your system, or build it (below), and unpack it.
+1. Get the 0.7.1 package for your system, or build it (below), and unpack it.
 2. Copy `X.EXE`, `RETAL.00` and `RETAL.01` from your own DOS copy of F-29 Retaliator into the `game` folder.
 3. Start `openretal`.
 

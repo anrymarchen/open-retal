@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(openretal VERSION 0.7.0 LANGUAGES C)
+project(openretal VERSION 0.7.1 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -56,7 +56,7 @@ target_link_libraries(openretal_gfx PUBLIC openretal_core SDL3::SDL3 PRIVATE war
 
 add_executable(openretal src/main.c src/menubar.c src/menu/front.c src/launcher/window.c src/sound/audio.c)
 target_link_libraries(openretal PRIVATE openretal_gfx warnings)
-target_compile_definitions(openretal PRIVATE OPENRETAL="OpenRetal v${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")
+target_compile_definitions(openretal PRIVATE OPENRETAL="OpenRetal v${PROJECT_VERSION}")
 if(WIN32)
   enable_language(RC)
   target_sources(openretal PRIVATE src/launcher/openretal.rc)
