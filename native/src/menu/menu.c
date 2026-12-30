@@ -79,7 +79,7 @@ static void strike_off(MenuState *s) {
 }
 
 static void set_name(MenuState *s, const char *name) {
-  char copy[sizeof s->name];
+  char copy[sizeof s->name] = ""; // all of it is copied, past the end too
   while (*name == ' ') name++;
   snprintf(copy, sizeof copy, "%s", name);
   for (size_t n = strlen(copy); n && copy[n - 1] == ' '; n--) copy[n - 1] = 0;
