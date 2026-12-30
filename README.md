@@ -29,6 +29,36 @@ studying how the DOS original really behaves. No emulator. Bring your own copy o
 | Windows | Played and tested. Has the launcher with all the settings. |
 | macOS, Linux | Experimental: nobody has flown them yet. No launcher; options are on the command line (`openretal --help`). |
 
+## Which game files to use
+
+The game came out in several versions. All of those below work, in any mix, but **some sound much worse than others**.
+Check the size in bytes: dates change when files are copied, sizes don't.
+
+**Best set:** `RETAL.00` of 239,317 bytes, `RETAL.01` of 359,326 bytes, and any `X.EXE` below.
+
+| File | Bytes | Dated | What you get |
+|---|---|---|---|
+| `RETAL.00` | **239,317** | 22 March 1991; 10 August 1994 on the CD | Full AdLib sound effects |
+| `RETAL.00` | 239,200 | 19 March 1991 | Harsh, buzzing sound effects |
+| `RETAL.01` | **359,326** | 4 April 1991; 10 August 1994 on the CD | More scenery in the Middle East |
+| `RETAL.01` | 359,172 | 18 March 1991 | 22 pieces of scenery fewer there |
+| `X.EXE` | 69,632 | 24 August 1991 | No difference in OpenRetal |
+| `X.EXE` | 68,640 | 5 April 1991; 12 August 1994 on the CD | No difference in OpenRetal |
+| `RETAL.EXE` | 68,640 | 19 March 1991 | No difference in OpenRetal. The name can stay |
+
+### Why do my sound effects buzz?
+
+You have the `RETAL.00` of 239,200 bytes. It isn't damaged, and it isn't a bug.
+
+The game's sound driver, the small program that makes every sound, is stored inside `RETAL.00`. The driver of
+19 March 1991 plays only the music on the AdLib sound card. It sends the effects to the PC speaker, which can only
+switch on and off, one tone at a time: engines and explosions come out as a buzz. The file dated three days later has a
+new driver that plays the effects on the AdLib too.
+
+OpenRetal runs whichever driver your file holds, so you hear what that version really sounded like, the same as in
+DOSBox. The music is fine either way. To fix the effects, replace `RETAL.00` with the 239,317-byte one; nothing else
+has to change. More in [docs/releases.md](docs/releases.md).
+
 ## Keys to survive with
 
 | Key | Does | Key | Does |

@@ -48,6 +48,9 @@ of that file tells which one a set has. The owner hears the same in DOSBox. The 
 Best set: `BESTCOMB`, with `RETAL.00` of 239,317 bytes and `RETAL.01` of 359,326 (the fuller Middle East).
 `CD` has only the program.
 
+The good pair is byte for byte the same whether dated 22 March and 4 April 1991 or 10 August 1994, so go by size, not date.
+`GARBLED-SFX-2` differs from `GARBLED-SFX` in 4 bytes of `RETAL.00` and 7 of `RETAL.01`; its sound driver is the same.
+
 ## Why the program is needed
 
 The port does not run it. It reads from it what the data files do not hold: all words and the small
