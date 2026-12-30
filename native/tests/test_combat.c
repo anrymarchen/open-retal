@@ -509,6 +509,15 @@ static void battle(void) {
   S.damage = 0x0402;
   CHECK(threat_repaired(&S) && S.damage == 2 && S.warning == WARN_REPAIRED && !threat_repaired(&S));
   S.damage = 0;
+  // The panel: a damage message gives way to the mission's own, a threat does not.
+  static CombatView said;
+  S.warn = S.clock + 100;
+  for (int w = WARN_EJECT; w <= WARN_REPAIRED; w++) {
+    S.warning = (Warning)w;
+    combat_view(&C, &S, &said);
+    CHECK(said.message_yields == (w == WARN_STRUCTURE || w == WARN_REPAIRED));
+  }
+  S.warning = WARN_NONE;
   static Tally all[8];
   const int n = combat_tally(&C, &S, all, 8);
   int lost = 0;

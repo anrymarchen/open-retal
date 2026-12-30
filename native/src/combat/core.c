@@ -753,6 +753,7 @@ void combat_view(const Combat *c, const CombatState *s, CombatView *out) {
   const char *said = w == WARN_EJECT ? text->eject : w == WARN_INFRARED ? text->infrared : w == WARN_RADAR ? text->radar
     : w == WARN_CLOSING ? text->closing : w == WARN_STRUCTURE ? text->structure : w == WARN_REPAIRED ? text->diagnostics : s->clock < s->splash && s->clock >= s->warn ? text->splash : NULL;
   out->message = said && said[0] ? said : NULL;
+  out->message_yields = w == WARN_STRUCTURE || w == WARN_REPAIRED;
   const int kind = c->t->lock_class[s->weapon];
   const int count = s->weapon == WEAPON_CANNON ? s->cannon * 10 : s->stores[s->weapon];
   out->sight = s->weapon == WEAPON_CANNON ? SIGHT_GUN : kind == 0 ? SIGHT_AIR : SIGHT_CROSS;

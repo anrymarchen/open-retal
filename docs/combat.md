@@ -192,7 +192,8 @@ Hit by an enemy missile (40-unit box): an explosion and random bits of the damag
 Flying into an object ends the mission (F3B0 = 9), but an aircraft (types 52h, 53h; F1EE) only damages: an explosion and
 the bits of a hit on a damaged plane, in every frame of contact.
 **Repairs** (F1A9-F1C1): every 1000h ticks, 41 s, systems that were only hit (FC98) and not put out (FC97) work again, with the
-panel's message 18h for 250 ticks and a beep. What is out stays out. In the port since 2026-12-30.
+panel's message 18h for 250 ticks and a beep. Of several panel messages the lowest slot shows (B248-B2C8): eject and the
+threats before "well done" (16h), that before this one and the structure's (26h). What is out stays out. In the port since 2026-12-30.
 
 FC97 bits: 01 messages can linger; 02 only the cannon, no weapon change; 04 HUD target information
 off; 08 engine out (flight.md); 20 "major structure damage", fuel drains a further `8*dt` a frame;

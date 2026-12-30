@@ -49,6 +49,7 @@ lamps. A tank lost this way raises the same counter as one the player destroys, 
 
 It flies one lap over the map at 600 units a second, about 3/4 of a fighter's speed, and strikes 3 to 4 minutes after the
 flight starts. That ends the flight and kills the pilot (outcome line 11, luck -100). The port let it fly on until 0.7.2.
+It has 200 hit points: two AIAAMs, three of the smaller missiles or eight cannon hits; one hit only explodes on it.
 Each fighter flies its own diamond, not a formation. One corner is not the diamond's: a list link overwrites its x
 (3C6F on 35FB) with an address, which depends on the units before it. The port had taken the quick mission's
 addresses, in reverse, for every mission; now `far_corner` in `core.c` counts them. In mission 41 it draws the first fighters

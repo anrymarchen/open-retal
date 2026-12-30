@@ -191,7 +191,8 @@ typedef struct CombatView {
   int clock, weapon, score, kills;
   int damage, broken, fire_lamps;
   bool crashed, threat, hud_dead;
-  const char *message; // or NULL
+  const char *message;
+  bool message_yields; // to the mission's own messages: a lower place in the original's list (B248) // or NULL
   SightKind sight;
   char count[16];
   HudTarget target;

@@ -330,7 +330,7 @@ void picture_panel(const ClassicData *data, const Scene *scene, uint8_t *px) {
   }
   const CombatView *combat = scene->combat;
   const bool away = outside_zone(scene->eye.x, scene->eye.z);
-  const char *message = away ? data->text.outside : combat && combat->message ? combat->message : scene->message;
+  const char *message = away ? data->text.outside : combat && combat->message && !(combat->message_yields && scene->message) ? combat->message : scene->message;
   bool threat = !away && (combat ? draw_receiver(scene, px) : scene->threat);
   // Centred in the message window, as the original places its messages.
   if (message && message[0]) draw_text(px, font, message, 158 - 2 * (int)strlen(message), 135, GREEN);
