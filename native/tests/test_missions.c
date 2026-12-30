@@ -123,6 +123,20 @@ static void destroy(int id) {
   }
 }
 
+// The cruise missile strikes at the end of its route, and that ends the flight. True if the mission has one.
+static bool strikes(void) {
+  const FlightState parked = { .theatre = mission.theatre, .alt = 20000, .x = 2000, .z = 2000 };
+  combat_arm(&combat, &state, &tables, &mission, 0, NULL);
+  bool there = false;
+  for (int i = 0; i < mission.moving_count; i++) for (int k = 0; k < mission.moving[i].route->count; k++) there |= mission.moving[i].route->ops[k].step == STEP_STRIKE;
+  int ticks = 0;
+  FlightState flight = parked;
+  for (; there && !flight.ending && ticks < 40000; ticks += 10) { combat_advance(&combat, &state, &parked, NULL, 10); state.crashed = false; combat_hurt(&state, &flight, 10); }
+  if (there) CHECK(flight.ending && flight.reason == REASON_NUKED && ticks > 15000 && ticks < 25000);
+  combat_free(&combat);
+  return there;
+}
+
 int main(int argc, char **argv) {
   char error[700];
   if (argc != 2 || !files_open_game(argv[1], &game, &notes, error, sizeof error)) { puts("skipped: no game files"); return 0; }
@@ -146,7 +160,7 @@ int main(int argc, char **argv) {
     mission_close(&mission);
   }
 
-  int flown = 0, goals = 0, wrong_before = 0, trains = 0;
+  int flown = 0, goals = 0, wrong_before = 0, trains = 0, missiles = 0;
   for (int t = 0; t < THEATRE_COUNT; t++) {
     const Theatre_ *th = &menu.campaign.theatres[t];
     const int first = th->stages[0].from, end = th->stages[th->stage_count - 1].to;
@@ -174,6 +188,7 @@ int main(int argc, char **argv) {
       destroy(id);
       bool there;
       if (units_of(0x5f, 0, 0, &there)) { train(id); trains++; }
+      if (strikes()) { CHECK(units_of(0x96, 0, 0, &there) == 1); missiles++; }
       mission_close(&mission);
       // The same check has to notice a mission opened with its neighbour's units.
       if (fly.group > 1) {
@@ -186,6 +201,6 @@ int main(int argc, char **argv) {
     }
   }
   printf("%d missions, %d goals; with the units of the one before, %d could not be completed\n", flown, goals, wrong_before);
-  CHECK(trains == 3 && flown == MISSIONS - 1 && wrong_before > flown / 4);
+  CHECK(missiles == 2 && trains == 3 && flown == MISSIONS - 1 && wrong_before > flown / 4);
   return failures != 0;
 }

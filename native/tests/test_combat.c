@@ -698,9 +698,17 @@ static void jammer_and_stealth(void) {
     CHECK_INT(s.launch_until - s.clock, 0x50);
   }
   s.aircraft_count = 2;
-  combat_level(&s, 0);
+  // The first patrol point of the recorded quick mission's last aircraft: 425 pieces of scenery, 23 aircraft.
+  static Mission seen = { .units_from = -1 };
+  static const Combat place = { .m = &seen, .object_count = 425 };
+  s.aircraft_count = 23;
+  combat_level(&place, &s, 1);
+  CHECK_INT(s.aircraft[22].route[0][0] & 0xffff, 0x8f7c);
+  CHECK_INT(s.aircraft[22].route[0][0] - s.aircraft[21].route[0][0], 493);
+  CHECK_INT(s.aircraft[0].route[0][0], 0);
+  combat_level(&place, &s, 0);
   CHECK_INT(s.aircraft[1].left, 1);
-  combat_level(&s, 9);
+  combat_level(&place, &s, 9);
   CHECK_INT(s.level, 4);
   CHECK_INT(s.aircraft[0].left, 4);
 }

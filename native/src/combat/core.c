@@ -60,6 +60,17 @@ static int replacement(const Combat *c, int shape) {
   return found;
 }
 
+// The first patrol point's x. The original writes a list link over it (3C6F on 35FB): the address of the last
+// decoy of the aircraft before, in memory given out in the order of the files: the theatre's scenery from 10A8h, 33h
+// each, then the units; an aircraft takes 61h, 5Ch for each missile and 35h for each of four decoys. The recorded quick
+// mission's 8F7Ch is this rule's for its last aircraft. The first has no link before it.
+static int far_corner(const Combat *c, int k, int missiles) {
+  if (!k) return 0;
+  const Mission *m = c->m;
+  const int fixed = m->units_from >= 0 ? m->units_from : c->object_count, own = 0x61 + 0x5c * missiles;
+  return s16(0x10a8 + 0x33 * fixed + (m->placed ? m->before[k - 1] : 0) + (k - 1) * (own + 4 * 0x35) + own + 3 * 0x35);
+}
+
 // Where the aircraft appear: a mission's where its group puts them, the quick mission's where the program has
 // them (44A3), the same in every theatre. All start level and heading north (45DD clears the record).
 static void squadron(const Combat *c, CombatState *s) {
@@ -69,9 +80,7 @@ static void squadron(const Combat *c, CombatState *s) {
   s->aircraft_count = m->placed ? m->plane_count : m->scatter && m->scatter_count > 0 ? m->scatter_count : AIRCRAFT;
   if (s->aircraft_count > MAX_AIRCRAFT) s->aircraft_count = MAX_AIRCRAFT;
   for (int k = 0; k < s->aircraft_count; k++) {
-    // In the original a list link overwrites the x of the first patrol point with an address
-    // 493 lower for each aircraft. That point is far off, so they fly long legs.
-    const int far = s16(0x8f7c - 493 * k);
+    const int far = far_corner(c, k, AIRCRAFT_MISSILES); // far off for most, so they fly long legs
     int at[3];
     for (int i = 0; i < 3; i++) at[i] = m->placed ? m->planes[k][i] : c->t->quick[k % AIRCRAFT][i];
     int x = s16(at[0] + 32768), y = s16(at[1]), z = s16(at[2] + 32768), heading = 0;
@@ -120,11 +129,14 @@ void combat_arm(Combat *c, CombatState *s, const CombatTables *t, const Mission 
   if (counting) memcpy(s->stores, stores, sizeof s->stores);
 }
 
-void combat_level(CombatState *s, int level) {
+void combat_level(const Combat *c, CombatState *s, int level) {
   static const int MISSILES[5] = { 1, 2, 3, 4, 4 }; // 361F
   s->level = level < 0 ? 0 : level > 4 ? 4 : level;
   s->far_theatre = s->theatre >= 2;
-  for (int i = 0; i < s->aircraft_count; i++) s->aircraft[i].left = MISSILES[s->level];
+  for (int i = 0; i < s->aircraft_count; i++) {
+    s->aircraft[i].left = MISSILES[s->level];
+    s->aircraft[i].route[0][0] = far_corner(c, i, MISSILES[s->level]);
+  }
 }
 
 // ---- the things of the theatre --------------------------------------------------------------
@@ -214,6 +226,7 @@ static void drive(const Combat *c, CombatState *s, int dt, const Plane3 *player)
     for (int again = 0; again < 4; again++) {
       const int against = vehicle_advance(&m->v, u->route->ops, u->route->count, dt);
       if (!against) break;
+      if (against == STRUCK) { s->nuked = true; break; }
       fight(c, s, i, against, player);
       if (s->scenery[i].set && (s->scenery[i].removed || s->scenery[i].shape != placed_at(c, i)->type)) break;
     }
@@ -711,7 +724,7 @@ void combat_advance(const Combat *c, CombatState *s, const FlightState *flight, 
 }
 
 void combat_hurt(const CombatState *s, FlightState *flight, int ticks) {
-  if (s->crashed) { flight->ending = 1; flight->reason = REASON_OBJECT; return; }
+  if (s->crashed || s->nuked) { flight->ending = 1; flight->reason = s->crashed ? REASON_OBJECT : REASON_NUKED; return; }
   const int fire = DAMAGE_FUEL_LEAK | DAMAGE_FATAL;
   if (s->damage & DAMAGE_ENGINE) flight->engine |= 8;
   if (s->damage & fire) flight->fuel = flight->fuel - 8 * ticks > 0 ? flight->fuel - 8 * ticks : 0; // 42ED: from the fuel's high word

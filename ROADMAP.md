@@ -29,6 +29,7 @@ Out of scope: VR, new 3D models, rebuilt landscapes, a byte-identical decompilat
 
 - v0.7 is planned for 30 or 31 December 2026, as the weekly limit allows (owner, 2026-12-29). It must be fully playable with all modes: quick mission, test range and campaign, through the menus. No joystick, no network.
 - Sound (owner, 2026-12-29): the original's sounds are the default. The optional advanced engine replaces only outside sounds (engines, explosions) with realistic ones, placed in 3D with Doppler; the cockpit's alert sounds stay the original's. In v0.7 or just after. The game only reports sound events with a place and speed, so both engines share them.
+- High quality replacement sounds, included, for 0.8 or 0.9 (owner, 2026-12-30). They also cure the buzzing effects of the March 1991 data files. Ours or freely licensed, nothing from the original.
 - Network play for two, after v0.7, over Wi-Fi or any home network instead of the outdated links of the original (owner, 2026-12-29). Proposed: games on the same network find each other, no server; each computer flies its own plane, and the host decides hits and enemies. Until then keep input separate from state and no hidden randomness in the rules. Internet play could follow with the same messages.
 - An optional ray traced picture (water reflections, shadows): asked about, not decided; not before v0.7.
 - A fly-by camera, which stands still and watches the plane pass: wanted later (owner, 2026-12-29). The free camera (F9, ours) is in.

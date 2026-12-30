@@ -11,6 +11,7 @@
 #include "combat.h"
 
 enum { FLIES = 0x52, FLIES_TOO = 0x53, FURTHER = 128 };
+enum { RECORD = 0x33, DRIVEN_RECORD = 0x5c }; // bytes of a unit in the original (465C-4683)
 
 static void *keep(Mission *m, size_t bytes) {
   void *p = m->own_count < (int)(sizeof m->own / sizeof *m->own) ? calloc(1, bytes ? bytes : 1) : NULL;
@@ -65,7 +66,7 @@ void mission_open_routes(Mission *m, const ClassicData *data, int theatre, int g
   int (*faces)[FACES] = keep(m, (size_t)(types ? types : 1) * sizeof *faces); // of each unit type, once made
   int *met = keep(m, (size_t)(types ? types : 1) * sizeof *met); // how many of each there were so far
 
-  int count = fixed;
+  int count = fixed, taken = 0;
   m->aircraft = false;
   m->placed = true;
   for (int k = 0; k < units.count; k++) {
@@ -76,6 +77,7 @@ void mission_open_routes(Mission *m, const ClassicData *data, int theatre, int g
       if (m->plane_count < MAX_PLANES) {
         for (int i = 0; i < 3; i++) m->planes[m->plane_count][i] = u->pos[i];
         m->bombers[m->plane_count] = unit->code == FLIES_TOO;
+        m->before[m->plane_count] = taken;
         m->plane_count++;
       }
       continue;
@@ -83,6 +85,7 @@ void mission_open_routes(Mission *m, const ClassicData *data, int theatre, int g
     records[count] = (Placed){ (uint16_t)(first + u->type), { u->pos[0], u->pos[1], u->pos[2] } };
     // Vehicles with a route drive it, each with a copy of its shape for every way it can face.
     const Route *route = unit ? route_of(&m->routes, unit->code, met[u->type]++) : NULL;
+    taken += route ? DRIVEN_RECORD : RECORD;
     if (route && route->chosen) { // 4EC8
       records[count].pos[0] = (int16_t)s16(u->pos[0] + FURTHER);
       records[count].pos[2] = (int16_t)s16(u->pos[2] + FURTHER);

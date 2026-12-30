@@ -14,7 +14,7 @@ typedef struct {
 } FlightTables;
 
 typedef enum { REASON_NONE, REASON_RUNWAY, REASON_BANK, REASON_PITCH, REASON_SLOW, REASON_GEAR, REASON_BRAKE, REASON_OVERSPEED,
-  REASON_OBJECT } FlightReason; // flown into an object: combat_hurt, not the flight step
+  REASON_OBJECT, REASON_NUKED } FlightReason; // the last two: combat_hurt, not the flight step
 
 // Every field is a whole number; the names are the JavaScript's.
 #define FLIGHT_FIELDS(X) \

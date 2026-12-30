@@ -58,7 +58,7 @@ typedef struct {
   bool ghosts;              // build the fading enemy alone
 } Scene;
 
-typedef enum { OUTCOME_CRASHED, OUTCOME_DAMAGED, OUTCOME_OBJECT, OUTCOME_EJECTED } Outcome;
+typedef enum { OUTCOME_CRASHED, OUTCOME_DAMAGED, OUTCOME_OBJECT, OUTCOME_EJECTED, OUTCOME_NUKED } Outcome;
 void picture_outcome(const ClassicData *data, Outcome outcome, int score, int kills, uint8_t pixels[SCREEN_PIXELS]);
 
 // data->palettes[scene->theatre] is the palette of the result.

@@ -14,7 +14,7 @@ void assist_flight(FlightState *now, const FlightState *before) {
 void assist_fight(CombatState *s, bool god, bool ammo) {
   if (god) {
     s->damage = s->broken = s->fire_lamps = 0;
-    s->gutted = s->crashed = false;
+    s->gutted = s->crashed = s->nuked = false;
     if (s->warning == WARN_EJECT || s->warning == WARN_STRUCTURE) s->warning = WARN_NONE;
   }
   if (ammo) {

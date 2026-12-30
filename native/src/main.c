@@ -239,7 +239,7 @@ static void restart(Game_ *g) {
   // Without menus the pilot is a 1st Lt, who carries everything.
   const int rank = g->menus ? front_state()->rank : 0;
   combat_arm(&combat, &fight, &combat_tables, &mission, rank, rank > 0 && g->fly.mission ? g->fly.stores : NULL);
-  combat_level(&fight, g->menus && g->fly.mission ? rank : 1);
+  combat_level(&combat, &fight, g->menus && g->fly.mission ? rank : 1);
   show_hint(g);
 }
 
@@ -274,6 +274,7 @@ static Ending ending_of(const Game_ *g) {
   if (g->no_landing) return ENDING_NO_LANDING;
   if (g->chute) return fight.damage ? ENDING_FORCED_OUT : ENDING_EJECTED;
   if (!g->now.ending) return front_enemy_base(g->theatre, base_under(&g->now)) ? ENDING_DEFECTED : ENDING_LANDED;
+  if (g->now.reason == REASON_NUKED) return ENDING_NUKED;
   if (g->now.reason == REASON_OBJECT) return ENDING_COLLIDED;
   if (g->now.reason == REASON_BRAKE || g->now.reason == REASON_OVERSPEED) return ENDING_DAMAGED;
   return g->flown ? ENDING_CRASHED : ENDING_NOT_FLOWN;
@@ -578,6 +579,7 @@ static void load_art(Screen *screen, const Overrides *overrides) {
 // The original's outcome screen.
 static Outcome outcome_of(const Game_ *g) {
   if (g->chute) return OUTCOME_EJECTED;
+  if (g->now.reason == REASON_NUKED) return OUTCOME_NUKED;
   if (g->now.reason == REASON_OBJECT) return OUTCOME_OBJECT;
   return g->now.reason >= REASON_RUNWAY && g->now.reason <= REASON_GEAR ? OUTCOME_CRASHED : OUTCOME_DAMAGED;
 }

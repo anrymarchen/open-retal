@@ -62,6 +62,7 @@ int campaign_outcome_line(const FlightResult *r) {
     case ENDING_LANDED: return 4 + done;
     case ENDING_CRASHED: return 6 + done;
     case ENDING_COLLIDED: return 8 + done;
+    case ENDING_NUKED: return 11;
     case ENDING_DEFECTED: return 12 + done;
     case ENDING_DAMAGED: return 14;
     case ENDING_NOT_FLOWN: return done ? 7 : 15;
@@ -73,7 +74,7 @@ int campaign_outcome_line(const FlightResult *r) {
 int campaign_flight_points(int score) { return score <= 0 ? 0 : (score < 50000 ? score : 50000) / 20; } // F6FC-F711
 
 // What the flight does to the pilot (F4D8-F67B). Not here: capture on the enemy's ground, whose rule is not
-// read yet, and being nuked.
+// read yet.
 static Verdict judge(Progress *p, const FlightResult *r, int rank) {
   Verdict v = { .line = campaign_outcome_line(r) };
   const bool home = r->ending == ENDING_LANDED, air = r->ending == ENDING_NO_LANDING && r->chance >= 0x20;
@@ -86,6 +87,7 @@ static Verdict judge(Progress *p, const FlightResult *r, int rank) {
     if (p->luck < 7) v.killed = v.closed = true;
     else p->luck -= 7, v.spared = true;
   }
+  if (r->ending == ENDING_NUKED) v.killed = v.closed = true; // F5AA: costs 100 of a luck of at most 21
   if (r->ending == ENDING_DEFECTED) v.closed = true;
   if (!v.closed) {
     if (r->score < 0) cost += 5 + rank / 2, v.warned = true;

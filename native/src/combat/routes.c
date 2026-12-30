@@ -27,7 +27,8 @@ static int read_route(Bytes img, size_t at, RouteOp *ops) {
     else if (op == 0x0e) { ops[n++] = (RouteOp){ .step = STEP_REPEAT, .times = at8(img, p + 1) }; p += 2; }
     else if (op == 0x10) { ops[n++] = (RouteOp){ .step = STEP_NEXT }; p += 1; }
     else if (op == 0x14 || op == 0x16) { ops[n++] = (RouteOp){ .step = STEP_FIGHT, .against = op == 0x14 ? TANK : TANK_TOO }; p += 1; }
-    else if (op == 0x12 || op == 0x18) p += 1; // all of them begin again together; a sound: both left out
+    else if (op == 0x18) { ops[n++] = (RouteOp){ .step = STEP_STRIKE }; p += 1; } // 4849: ending 0Ch
+    else if (op == 0x12) p += 1; // all of them begin again together: left out
     else if (op == 0x00) { ops[n++] = (RouteOp){ .to = { 0, 0 } }; break; } // home, then from the top
     else break;
   }
@@ -87,6 +88,7 @@ int vehicle_advance(Vehicle *v, const RouteOp *ops, int count, int dt) {
     if (op->step == STEP_REPEAT) { v->times = op->times; v->loop = next; v->op = next; continue; }
     if (op->step == STEP_NEXT) { v->op = --v->times > 0 ? v->loop : next; continue; }
     if (op->step == STEP_FIGHT) { v->op = next; return op->against; }
+    if (op->step == STEP_STRIKE) { v->op = next; return STRUCK; }
     if (op->step == STEP_RUN) {
       if (!v->left) v->left = op->ticks > 0 ? op->ticks : 1;
       const int part = v->left < dt ? v->left : dt;

@@ -57,8 +57,9 @@ Strike combat_strike(int hp, int damage, int points, bool has_wreck, int wreck, 
 enum { ROUTE_OPS = 64, ROUTES_PER_MISSION = 32, FACES = 32 };
 // STEP_GO: a speed, a place, or `to` from the start. STEP_RUN: straight on at `speed` (STAND: not
 // at all) for `ticks`. STEP_TURN: by `turn`, 2048 a circle. STEP_REPEAT: the steps up to STEP_NEXT
-// `times` times. STEP_FIGHT: two sides' tanks meet (against: the type code that shoots).
-typedef enum { STEP_GO, STEP_RUN, STEP_TURN, STEP_REPEAT, STEP_NEXT, STEP_FIGHT } RouteStep;
+// `times` times. STEP_STRIKE: a cruise missile has reached its target. STEP_FIGHT: two sides' tanks meet (against: the type code that shoots).
+typedef enum { STEP_GO, STEP_RUN, STEP_TURN, STEP_REPEAT, STEP_NEXT, STEP_FIGHT, STEP_STRIKE } RouteStep;
+enum { STRUCK = -1 }; // from vehicle_advance, at STEP_STRIKE; at STEP_FIGHT the code that shoots, else 0
 enum { STAND = -128, TANK = 0x54, TANK_TOO = 0x55 };
 typedef struct { bool is_speed, is_place; int speed, to[2]; bool has_height; int height; RouteStep step; int ticks, turn, times, against; } RouteOp;
 typedef struct { int code, count; bool chosen; RouteOp ops[ROUTE_OPS]; } Route; // chosen: one of several for its type
@@ -83,6 +84,7 @@ typedef struct {
   bool aircraft;    // enemy aircraft fly
   bool placed;      // from where the group puts them
   int planes[MAX_PLANES][3], plane_count;
+  int before[MAX_PLANES];   // the original's memory taken by the group's other units before each, see squadron
   bool bombers[MAX_PLANES]; // which of them are the other kind, type code 53h
   Moving moving[MAX_UNITS];
   int moving_count;
@@ -141,6 +143,7 @@ typedef struct {
   int target;                   // -1: none
   bool near, launch_ready, threat, crashed, gutted;
   bool repaired; // in this step
+  bool nuked;    // the cruise missile got through
   bool ecm, stealth; // E and S: jammer on, own radar off
   int level;         // how hard the enemy fights (EDC5): the pilot's rank, 1 in the quick mission
   bool far_theatre;  // Middle East or Europe: aircraft attack from farther off (378B)
@@ -211,7 +214,7 @@ enum { DAMAGE_CANNON_ONLY = 0x02, DAMAGE_NO_TARGET_INFO = 0x04, DAMAGE_ENGINE = 
 enum { DISPLAY_RADAR = 1, DISPLAY_WEAPONS = 2, DISPLAY_MAP = 4 };
 enum { AIRCRAFT_MISSILES = 2 }; // at level 1
 // Sets the enemy's level, 0 to 4, at the start of a flight.
-void combat_level(CombatState *s, int level);
+void combat_level(const Combat *c, CombatState *s, int level);
 // The plane as the enemy sees it.
 typedef struct { int32_t x, y, z; int flight_pitch, flight_heading, pitch, heading, bank, v[3], speed; bool outside; } Plane3;
 typedef void (*Explode)(CombatState *s, int32_t x, int32_t y, int32_t z);
@@ -260,6 +263,7 @@ typedef enum {
   ENDING_LANDED, ENDING_CRASHED, ENDING_EJECTED,
   ENDING_FORCED_OUT, // ejected from a damaged plane
   ENDING_COLLIDED, ENDING_DAMAGED,
+  ENDING_NUKED,      // the cruise missile got through
   ENDING_NOT_FLOWN,  // crashed before leaving the ground
   ENDING_DEFECTED,   // landed on a base of the enemy's
   ENDING_NO_LANDING  // ended in the air, with the mission done

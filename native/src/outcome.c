@@ -22,7 +22,7 @@ void picture_outcome(const ClassicData *data, Outcome outcome, int score, int ki
   memset(pixels, 0, SCREEN_PIXELS);
   // Our own words for the endings whose original line is not read; the crash line is the game's.
   const char *how = outcome == OUTCOME_DAMAGED ? "YOUR PLANE WAS DAMAGED" : outcome == OUTCOME_OBJECT ? "YOU FLEW INTO AN OBJECT"
-    : outcome == OUTCOME_EJECTED ? data->text.ejected : data->text.crashed;
+    : outcome == OUTCOME_NUKED ? "THE CRUISE MISSILE GOT THROUGH" : outcome == OUTCOME_EJECTED ? data->text.ejected : data->text.crashed;
   char number[16];
   write_wide(pixels, &data->font, data->text.outcome, 16, 23, RED);
   write_wide(pixels, &data->font, how, 16, 32, GREEN);
