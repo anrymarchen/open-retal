@@ -104,6 +104,21 @@ int main(int argc, char **argv) {
   CHECK_INT(press(flight_start(&tables, true, 2, -1), both, 2).devices, 0x0202);
 
   const FlightState air = flight_start(&tables, false, 2, -1);
+  // The F-29 has less drag at speed and a stronger brake; nothing else differs.
+  const FlightEvent full[] = { { EVENT_FULL, 0 } };
+  FlightState planes[2] = { air, air };
+  planes[PLANE_F29].plane = PLANE_F29;
+  for (int i = 0; i < 2; i++) planes[i] = run(press(planes[i], full, 1), 3000, none);
+  CHECK_INT(planes[PLANE_F29].speed > planes[PLANE_F22].speed && planes[PLANE_F29].plane == PLANE_F29, 1);
+  for (int i = 0; i < 2; i++) {
+    planes[i] = air;
+    planes[i].plane = i;
+    planes[i].speed = 800; // the drag is all but the same here
+    planes[i].modes |= 2;
+    planes[i] = run(planes[i], 60, none);
+  }
+  CHECK_INT(planes[PLANE_F29].speed < planes[PLANE_F22].speed, 1);
+
   const Pose a = flight_pose(&air);
   CHECK_INT((long long)a.x, 0);
   CHECK_INT((long long)a.z, -2533);

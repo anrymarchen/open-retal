@@ -37,6 +37,7 @@ typedef struct {
   Object plane_gear[GEAR_STEPS]; // the same with the landing gear out, a step at a time
   Sprite explosions[EXPLOSION_SIZES][EXPLOSION_FRAMES];
   // Our own shadows, for the enhanced looks: models in the air, to throw one, and flat ones.
+  struct { Object plane, gear[GEAR_STEPS]; int shadow; } own[2]; // what classic_choose_plane picks from
   int plane_shadow, canopy_air, canopy_ground, pilot_air, pilot_ground;
   Names names;
   Texts text;
@@ -52,6 +53,7 @@ typedef struct {
 
 // Fails through ort_fail.
 void load_classic(ClassicData *data, const Game *game);
+void classic_choose_plane(ClassicData *data, int plane); // 0 the F-22, as loaded; 1 the F-29
 // The same with a plain message instead.
 bool load_classic_checked(ClassicData *data, const Game *game, char *error, size_t error_size);
 

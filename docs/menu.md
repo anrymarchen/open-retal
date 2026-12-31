@@ -73,7 +73,7 @@ always starts at 176 (shown as 1760). Read from the code, not yet watched in the
 
 - Mouse clicks are ours; whether the original takes a mouse here is not checked.
 - Missions, goals and progress: docs/missions.md. No two players.
-- The plane chosen changes only the menu picture; both fly the same. Fuel tanks do nothing yet.
+- The plane chosen has its own model, shadow and flight numbers (EEEDh, docs/flight.md). Fuel tanks do nothing yet.
 - "Flight: original" steps at 40 a second (as DOSBox ran), turns once a step, and does not
   blend pictures. The arithmetic is the same.
 - The options screen (O on the main menu) is a proposal of ours.

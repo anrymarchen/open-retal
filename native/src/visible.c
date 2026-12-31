@@ -229,7 +229,7 @@ void visible_build(Visible *out, const ClassicData *data, const Scene *scene, co
       if (p->gone) continue;
       double rows[3][3];
       frame_of(0, p->m.heading, 0, rows);
-      cast(&k, data->plane_shadow, p->m.x / 65536.0, p->m.z / 65536.0, 0, rows, false, range);
+      cast(&k, data->own[0].shadow, p->m.x / 65536.0, p->m.z / 65536.0, 0, rows, false, range);
     }
   }
   // The player's own plane, seen by the free camera.

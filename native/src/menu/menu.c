@@ -246,7 +246,7 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
       if (n == 3) TO(SCREEN_PLANE);
       if (n == 4) TO(SCREEN_ARM);
       if (n == 5) TO(SCREEN_TOP);
-      if (n == 6) return (Fly){ .fly = true, .theatre = s->theatre, .base = s->base };
+      if (n == 6) return (Fly){ .fly = true, .theatre = s->theatre, .base = s->base, .plane = s->plane };
       if (n == 7) { to_control(s); return fly; }
       return fly;
     case SCREEN_THEATRE:
@@ -302,7 +302,7 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
       if (back) TO(SCREEN_CONTROL);
       // A mission's units are the group of its place among the theatre's numbers; groups count from 1,
       // as mission_open has them, and 0 is the quick mission.
-      fly = (Fly){ .fly = true, .runway = true, .theatre = s->theatre, .base = s->base,
+      fly = (Fly){ .fly = true, .runway = true, .theatre = s->theatre, .base = s->base, .plane = s->plane,
         .group = s->mission - menu->campaign.theatres[s->theatre].stages[0].from + 1, .mission = s->mission };
       if (war_day(menu, s)) memcpy(fly.battle, menu->battles[s->theatre][war_front(s)], sizeof fly.battle); // 76C6
       for (int w = 0; w < 9; w++) fly.stores[w] = s->load.counts[w];

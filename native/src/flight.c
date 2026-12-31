@@ -263,12 +263,14 @@ FlightState flight_step(const FlightTables *tables, const FlightState *p, const 
   s.heading = heading;
 
   // airspeed: thrust against drag
-  const int d = ((63 - (s.alt >> 8)) & 0xff) + (((((p->speed >= 0x1220 ? p->speed + 0x50 : p->speed) >> 1) * 6) >> 8) & 0xff);
+  // The F-29's numbers are set at EEEC: less drag with the speed, a stronger brake.
+  const bool f29 = s.plane == PLANE_F29;
+  const int d = ((63 - (s.alt >> 8)) & 0xff) + (((((p->speed >= 0x1220 ? p->speed + 0x50 : p->speed) >> 1) * (f29 ? 5 : 6)) >> 8) & 0xff);
   int a = div_((int64_t)max_(s.throttle - 135, 0) * 8, max_(abs_(s8(s.g)), 10));
   a -= 2 * s8(u16(SIN(pitch_off)) >> 8);
   a -= d + (d >> 2);
   if (s.alt <= 20) a -= 50;
-  if (s.modes & 2) a -= 153;
+  if (s.modes & 2) a -= f29 ? 159 : 153;
   if (flaps_out) a -= 15;
   int64_t sp = (int64_t)u16(p->speed) * 65536 + p->speedFrac + (int64_t)s16(u16((int64_t)a * 4)) * dt88 * 2;
   sp = ((sp % 4294967296LL) + 4294967296LL) % 4294967296LL;
@@ -356,7 +358,8 @@ FlightState flight_advance(const FlightTables *tables, const FlightState *state,
   const FlightFrame frame = { dt, keys, controls->shift ? 4 : 0, turn_rate, apply_events, NULL, (void *)controls };
   FlightState s = flight_step(tables, state, &frame);
   s.tick = state->tick + dt;
-  s.options = (s.tick >> 6) != (state->tick >> 6) ? 0x40 : 0;  // speed hold decides every 64 ticks
+  const int often = s.plane == PLANE_F29 ? 5 : 6;
+  s.options = (s.tick >> often) != (state->tick >> often) ? 0x40 : 0;  // speed hold decides every 64 ticks, the F-29's every 32
   if (s.alt <= 20) {
     s.reason = ground_test(tables, &s, !(state->auto_ & LANDED));
     if (s.reason) s.ending = s.reason == REASON_BRAKE || s.reason == REASON_OVERSPEED ? DAMAGED : CRASHED;

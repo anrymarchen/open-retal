@@ -45,7 +45,11 @@ int main(void) {
   other();
   digit(8); // two players is not offered
   CHECK(S.screen == SCREEN_MAIN);
+  digit(3); digit(2);
+  CHECK(digit(6).plane == 1);
+  digit(3); digit(1);
   const Fly quick = digit(6);
+  CHECK(!quick.plane);
   CHECK(quick.fly && !quick.runway && !quick.mission && S.screen == SCREEN_MAIN);
 
   digit(4);

@@ -296,6 +296,12 @@ static void load_explosions(ClassicData *data, const Game *game) {
   }
 }
 
+void classic_choose_plane(ClassicData *data, int plane) {
+  data->plane = data->own[plane].plane;
+  memcpy(data->plane_gear, data->own[plane].gear, sizeof data->plane_gear);
+  data->plane_shadow = data->own[plane].shadow;
+}
+
 void load_classic(ClassicData *data, const Game *game) {
   memset(data, 0, sizeof *data);
   world_load(&data->world, game);
@@ -304,7 +310,7 @@ void load_classic(ClassicData *data, const Game *game) {
   const Library player = world_parse_library(retal_resource(game, 1, 8), "RETAL.01 #8");
   const Library wrecks = world_parse_library(retal_resource(game, 1, 11), "RETAL.01 #11");
   if (player.count < 18) ort_fail("the player's library has only %d objects", player.count);
-  data->model_cap = OBJECT_LEVELS * (w->scenery.count + w->units.count + wrecks.count + player.count + 4 + GEAR_STEPS);
+  data->model_cap = OBJECT_LEVELS * (w->scenery.count + w->units.count + wrecks.count + player.count + 4 + 2 * GEAR_STEPS);
   data->models = ort_alloc((size_t)data->model_cap * sizeof *data->models);
   data->scenery = objects(data, w->scenery.objects, w->scenery.count);
   data->cloud = object(data, &player.objects[4]);
@@ -324,6 +330,15 @@ void load_classic(ClassicData *data, const Game *game) {
   data->aircraft = data->units.items[enemy];
   data->bomber = data->aircraft;
   for (int i = 0; i < w->units.count; i++) if (w->units.objects[i].code == 0x53) data->bomber = data->units.items[i];
+
+  // EF0B: the F-22 is objects 0 and 1, itself and its shadow, the F-29 2 and 3.
+  data->own[0].plane = data->plane;
+  memcpy(data->own[0].gear, data->plane_gear, sizeof data->plane_gear);
+  data->own[0].shadow = data->plane_shadow;
+  data->own[1].plane = object(data, &player.objects[2]);
+  for (int i = 0; i < GEAR_STEPS; i++) data->own[1].gear[i] = with_gear(data, &data->own[1].plane, i + 1);
+  data->own[1].shadow = object(data, &player.objects[3]).levels[OBJECT_LEVELS - 1].model;
+  if (data->own[1].shadow < 0 || data->own[1].plane.levels[OBJECT_LEVELS - 1].model < 0) ort_fail("the second plane has no model");
 
   find_names(game->img, &data->names);
   text_load(game->img, &data->text);

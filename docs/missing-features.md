@@ -53,7 +53,8 @@ Bits are given as masks (hex values), not as bit numbers.
   code (F1C4-F222, only the war zone's edge, FC96 bit 0), so not added. To try in the running game.
 - [x] Enemies fight harder with the rank (EDC5); the quick mission stays at level 1.
 - [ ] Aircraft in missions fly our patrol, not their own routes (bombers, attacks on a place).
-- [ ] Both planes fly the same; external fuel tanks add nothing. What the original does is not checked.
+- [x] The two planes differ in model, shadow, drag, brake and speed hold (EEECh).
+- [ ] External fuel tanks add nothing. What the original does is not checked.
 - [ ] Promotion may exist (87F8h raises the rank); medals follow the manual, the Purple Heart by a guess.
 - [ ] Not checked: that every mission can be won from start to landing.
 

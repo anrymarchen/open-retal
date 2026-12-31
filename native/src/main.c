@@ -224,7 +224,10 @@ static void restart(Game_ *g) {
   g->event_count = 0;
   g->waiting = 0;
   draw_look(g);
-  g->now = g->before = flight_start(&tables, g->runway, g->theatre, g->fly.runway ? g->fly.base : -1);
+  classic_choose_plane(&data, g->fly.plane);
+  g->now = flight_start(&tables, g->runway, g->theatre, g->fly.runway ? g->fly.base : -1);
+  g->now.plane = g->fly.plane;
+  g->before = g->now;
   memset(g->presses, 0, sizeof g->presses);
   memset(g->page, 0, sizeof g->page);
   g->trigger = 0;

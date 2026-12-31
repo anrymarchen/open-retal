@@ -242,3 +242,16 @@ F1 front, F2 rear, F3 left, F4 right, F5 front over the whole screen, nothing of
 north, F8 from the north facing south, F9 straight down. F6-F8 stand 180 units off and 16 above (PgUp/PgDn:
 steps of 20, 140 to under 1000), F9 is 1792 above (steps of 160, 600 to under 6000). The angles are in
 2048ths of a circle. Side views swap the plane's pitch and roll. Cockpit window heights: A803.
+
+## The two planes (read from code, 2026-12-31)
+
+EEEDh holds the choice of the menu: 0 the F-22, 4 the F-29. The start of a flight (EEECh) sets from it:
+
+| | F-22 | F-29 | where |
+|---|---|---|---|
+| model, shadow (player library) | objects 0, 1 | objects 2, 3 | EF0Bh |
+| drag with the speed | 6 | 5 | 5362h |
+| speed brake | 99h | 9Fh | 53C6h |
+| speed hold decides every | 64 ticks | 32 ticks | mask at 5013h |
+
+So the F-29 is the faster one and brakes harder. The JavaScript version flies the F-22 only.

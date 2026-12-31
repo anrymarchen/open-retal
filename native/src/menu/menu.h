@@ -117,7 +117,7 @@ typedef struct {
   bool remove; // Ctrl, Shift or the right button: take a weapon off
 } MenuKey;
 
-typedef struct { bool fly, runway, quit; int theatre, base, group, mission; int stores[9], battle[2]; } Fly; // group and battle: as mission_open's
+typedef struct { bool fly, runway, quit; int theatre, base, plane, group, mission; int stores[9], battle[2]; } Fly; // group and battle: as mission_open's
 
 void menu_initial(const MenuData *menu, MenuState *s);
 Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key);
