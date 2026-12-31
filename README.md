@@ -20,7 +20,7 @@ studying how the DOS original really behaves. No emulator. Bring your own copy o
 
 ## Fly in one minute
 
-1. Get the 0.7.5 package for your system, or build it (below), and unpack it.
+1. Get the package for your system, or build it (below), and unpack it: 0.7.5 for Windows, 0.7.4 for macOS and Linux.
 2. Copy `X.EXE`, `RETAL.00` and `RETAL.01` from your own DOS copy of F-29 Retaliator into the `game` folder.
 3. Start `openretal`.
 
@@ -29,7 +29,7 @@ studying how the DOS original really behaves. No emulator. Bring your own copy o
 | | |
 |---|---|
 | Windows | Played and tested. Has the launcher with all the settings. |
-| macOS, Linux | Experimental: nobody has flown them yet. No launcher, but the game starts with the same settings; see [From the terminal](#from-the-terminal). |
+| macOS, Linux | Experimental: nobody has flown them yet. The next packages come with 0.8; until then, 0.7.4 or your own build. No launcher, but the game starts with the same settings; see [From the terminal](#from-the-terminal). |
 
 ## Which game files to use
 
