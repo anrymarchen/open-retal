@@ -256,7 +256,7 @@ So the F-29 is the faster one and brakes harder. The JavaScript version flies th
 
 ## The advanced model (ours, optional)
 
-Not the original's: `native/src/flight_advanced.c`, chosen with `flight-model 1` (launcher, Gameplay; also the menu bar in
+Not the original's: `native/src/flight_advanced.c`, chosen with `flight-model 1` (launcher, Gameplay, Flight model: Classic or Advanced; also the menu bar in
 flight). Built so far: inertia and banking. Still the original's step: everything on the ground, take-off and landing rules. Not
 built: sprung wheels, turbulence. Enemies and missiles do not know which model flies.
 
@@ -285,6 +285,11 @@ stall speed; its lift falls with the cosine of the bank. It looks held because a
 
 **To tune:** the constants at the top of the file: times of roll, pull and path, the share of height given back, up to which bank,
 how far the nose sinks, how firmly it levels.
+
+**Input.** Besides the arrows it takes a stick, `FlightControls.roll` and `pitch` from -1 to 1. The response is in proportion: half
+the stick, half the rate, for the turn too; all the way is the same as an arrow held, to the bit. A dead zone or a curve belongs to
+the joystick code, not here. On the ground, still the original's step, a stick counts as an arrow from half way on. The classic model
+knows only arrows.
 
 **State.** `FlightState.air` holds what whole numbers cannot: the rates, the fractions of the three angles and the movement. All
 zeros mean settled, so whoever sets the plane down somewhere (start, god mode, the ground) clears it. All other fields keep the

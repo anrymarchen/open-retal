@@ -15,10 +15,10 @@ Status: the faithful port and the enhanced looks are playable from start to end;
 | 5 | **Noise on the target display**, like the lines of a rewinding VHS tape | Nothing. A failing display has its own noise, the original's | A picture to approve. Proposed: a switch of its own, off in the original look. It must not look like damage |
 | 6 | **PC speaker effects** | The player's own driver knows the speaker, and the March 1991 files already play through it | A choice "PC speaker" in the Sound tab |
 | 7 | **MT-32 music and effects** | The driver has the MT-32 path; the launcher shows it as not built | A new library, Munt (LGPL), to approve. The player needs the MT-32's two ROM files: they are Roland's and never ship with us |
-| 8 | **Advanced flight model**, optional | Step 1, inertia and banking, is built and waits for the owner to fly it (docs/flight.md). The original's stays the default | The proposal below. Probably the biggest item; enemies and autopilot go by the original's flight |
+| 8 | **Advanced flight model**, optional | Step 1, inertia and banking, is built and waits for the owner to fly it (docs/flight.md). "Classic", the original's, stays the default | The proposal below. Probably the biggest item; enemies and autopilot go by the original's flight |
 | 9 | **Packages for macOS and Linux** | The workflow, started by hand; the repo is public, so its standard machines are free | The owner's word at the release |
 
-If 0.8 grows too long, 8 is the one to move to 0.9: nothing else waits for it.
+8 stays in 0.8 (owner, 2026-12-31): flying with a joystick is more fun with a physically correct flight model. Its input is ready for one.
 
 ### Advanced flight model
 
