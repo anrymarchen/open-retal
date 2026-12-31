@@ -1,6 +1,24 @@
 # OpenRetal: roadmap
 
-Status: steps 0 to 2 done, step 3 (first flight) built. A headless flight core in `src/flight/` repeats 14 recorded flights of the original exactly; the owner likes how it flies. The high-resolution mode with original graphics (part of step 7) is built early. Next: step 4, combat. Low priority. Last updated 2026-12-28.
+Status: the faithful port and the enhanced looks are playable from start to end; 0.7.5 is released. Next: version 0.8, below. Last updated 2026-12-31.
+
+## Version 0.8 (the owner's list, 2026-12-31; planned, nothing built)
+
+0.7.5 is out (Windows, 2026-12-31). The order is a proposal: what others lean on comes first.
+
+| # | What | What is there already | To settle first |
+|---|---|---|---|
+| 1 | **Keys that can be changed** | Keys are fixed in `native/src/main.c`; the launcher has a Controls tab | One list of actions that keys, stick and mouse all use, so do it before 2 |
+| 2 | **Joystick** | A design in docs/sdl3-port.md; flying already takes one set of actions, whatever it comes from | The owner's approval of that design; a stick to test with |
+| 3 | **Views**: fly-by camera; a free view around the plane with mouse look; a view of the target | A free camera (drag, number pad), F9 satellite. The original has views of a locked target on 0 and F12, not ported | Which keys. The target view starts from the original's |
+| 4 | **Target display**, a visual option: from the missile (classic, the default) or of the target | Both are built, the second parked behind `--target-camera` | Only the setting is missing |
+| 5 | **Noise on the target display**, like the lines of a rewinding VHS tape | Nothing. A failing display has its own noise, the original's | A picture to approve. Proposed: a switch of its own, off in the original look. It must not look like damage |
+| 6 | **PC speaker effects** | The player's own driver knows the speaker, and the March 1991 files already play through it | A choice "PC speaker" in the Sound tab |
+| 7 | **MT-32 music and effects** | The driver has the MT-32 path; the launcher shows it as not built | A new library, Munt (LGPL), to approve. The player needs the MT-32's two ROM files: they are Roland's and never ship with us |
+| 8 | **Advanced flight model**, optional | The launcher shows it as not built. The original's stays the default | What "advanced" means: stalls, energy, weight of weapons and fuel. Probably the biggest item; enemies and autopilot go by the original's flight |
+| 9 | **Packages for macOS and Linux** | The workflow, started by hand; the repo is public, so its standard machines are free | The owner's word at the release |
+
+If 0.8 grows too long, 8 is the one to move to 0.9: nothing else waits for it.
 
 ## Goal
 
