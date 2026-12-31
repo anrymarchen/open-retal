@@ -64,16 +64,17 @@ static void dot(Stream *s, const View *view, const double p[3], const double col
   push(s, p, colour, b, -h, -h, seen); push(s, p, colour, b, h, h, seen); push(s, p, colour, b, -h, h, seen);
 }
 
-// A dot of the fading ground clutter is one original pixel, and shrinks past the distance where the
-// original's appear.
-static double grid_size(double depth) { return fmax(0.4, fmin(1, GRID_REACH / fmax(depth, 1))); }
+// The fading ground clutter. A dot `away` over the ground is whole and one original pixel big up to
+// `from`; past it both follow its place on the screen, which goes with 1 / distance. Even steps of
+// distance would squeeze the whole change into a strip under the horizon, where it looks like an edge.
+static double grid_size(double away, double from) { return away <= from ? 1 : pow(from / away, 0.6); }
 
-// How solid it is: wholly up to half as far as the original has dots, then evenly less. Three of four are gone at `reach`, the
-// others go on for half as far again, so that the distance does not fill up with dots.
-static double grid_opacity(double x, double z, const Body *eye, double near, double reach) {
+// Three of four are gone at `reach`, the others go on for half as far again, so that the distance does
+// not fill up with dots. Round about the eye: in a square whole rows would come at once.
+static double grid_opacity(double x, double z, double away, double from, double reach) {
   const bool lasts = !((int)(x / GRID) & 1) && !((int)(z / GRID) & 1);
-  const double end = lasts ? 1.5 * reach : reach, away = fmax(fabs(x - eye->x), fabs(z - eye->z));
-  return fmax(0, fmin(1, (end - away) / (end - near / 2)));
+  const double end = lasts ? 1.5 * reach : reach;
+  return away <= from ? 1 : fmax(0, (1 / away - 1 / end) / (1 / from - 1 / end));
 }
 
 // At 320x200 a dot fills one whole pixel: between two it would come and go with every small move.
@@ -266,11 +267,16 @@ void scene_build(Built *out, const ClassicData *data, const Scene *scene, const 
     for (double z = ceil((s->z - reach) / GRID) * GRID; z < s->z + reach; z += GRID) {
       const double p[3] = { x, 0, -z };
       if (options->line_pixel >= 1) { whole_dot(stream, &out->view, b.cy, p, grid); continue; }
-      const double opacity = fading ? grid_opacity(x, z, s, near, options->clutter_reach) : 1;
-      if (opacity <= 0) continue;
-      double v[3];
-      to_view(&out->view, p, v);
-      dot(stream, &out->view, p, grid, fading ? grid_size(v[2]) : 1, 0, opacity);
+      double size = 1, opacity = 1;
+      if (fading) {
+        const double away = js_hypot2(x - s->x, z - s->z), least = 2 * options->line_pixel;
+        opacity = grid_opacity(x, z, away, near / 2, options->clutter_reach);
+        if (opacity <= 0) continue;
+        size = grid_size(away, near / 2);
+        // Under two pixels of the screen it would flicker: it stays that big and gets fainter instead.
+        if (size < least) { opacity *= size * size / (least * least); size = least; }
+      }
+      dot(stream, &out->view, p, grid, size, 0, opacity);
     }
   }
   out->clutter = (Range){ 0, end_of(stream) };

@@ -461,11 +461,13 @@ static void render(Gfx *g, const ClassicData *data, const Scene *scene, const Gf
   g->FrontFace(GL_CW);
   if (look) {
     blend_on(g); // what fades is blended over what lies behind it
-    kind(g, look, &faded, KIND_CLUTTER);
-    draw(g, built.clutter);
     kind(g, look, &faded, KIND_FLAT);
     if (soften) u1(g, objects, "textured", 0);
+    // Marked, for the dots that lie under it.
+    g->Enable(GL_STENCIL_TEST); g->StencilMask(0xff);
+    g->StencilFunc(GL_ALWAYS, 1, 1); g->StencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
     draw(g, (Range){ built.clutter.count, built.flat.count - built.clutter.count });
+    g->Disable(GL_STENCIL_TEST);
     if (soften) {
       g->Disable(GL_BLEND); g->Disable(GL_CULL_FACE);
       resolve(g); // the ground so far, to blur over itself
@@ -483,7 +485,14 @@ static void render(Gfx *g, const ClassicData *data, const Scene *scene, const Gf
       g->BindVertexArray(g->array);
       g->Enable(GL_CULL_FACE);
       u1(g, objects, "textured", look->texture);
+      blend_on(g);
     }
+    // After the softening, which knows the ground by its colour and would paint over faint dots.
+    kind(g, look, &faded, KIND_CLUTTER);
+    g->Enable(GL_STENCIL_TEST); g->StencilFunc(GL_EQUAL, 0, 1); g->StencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+    draw(g, built.clutter);
+    g->Disable(GL_STENCIL_TEST);
+    g->Clear(GL_STENCIL_BUFFER_BIT);
   } else draw(g, built.flat);
   g->Disable(GL_BLEND);
   if (look && o->tinted_shadows) { // the colours before any shadow, for the shadows to take
