@@ -97,11 +97,11 @@ static void systems(FlightState *s) {
   if (empty && s->throttle > 0 && (s->tick & 1)) s->throttle--;
 }
 
-// One tick in the air. turns: the original's frames in a tick, for the turn that a bank makes.
-static void fly(const FlightTables *tables, FlightState *s, int keys, int shift, double turns) {
+// One tick in the air. right, back: the stick, -1 to 1. turns: the original's frames in a tick, for the turn that a bank makes.
+static void fly(const FlightTables *tables, FlightState *s, int keys, bool more, double right, double back, double turns) {
   FlightAir *air = &s->air;
   // The original's own commands go on beside ours: the wheels take them over on the ground.
-  const FlightInput in = flight_input(s, 256, keys, shift);
+  const FlightInput in = flight_input(s, 256, keys, more ? 4 : 0);
   const bool stalled = (s->flags & STALL) != 0, dead = s->state == 12 || stalled;
   s->rollTarget = in.roll_target; s->rollSlew = in.roll_slew; s->rollCmd = in.roll_cmd;
   s->pitchTarget = in.pitch_target; s->pitchSlew = in.pitch_slew; s->pitchCmd = in.pitch_cmd;
@@ -109,8 +109,8 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, int shift,
 
   double pitch = angle_of(s->pitch, air->pitch_rest), bank = angle_of(s->bank, air->bank_rest);
   // The rates the original would have, and ours on their way to them.
-  double roll = dead ? 0 : s16(in.roll_target) / 32.0, nod = stalled ? -64 : 0;
-  const double pull = dead ? 0 : s16(in.pitch_target) / 2.0;
+  double roll = dead ? 0 : -right * (more ? 304 : 152), nod = stalled ? -64 : 0;
+  const double pull = dead ? 0 : back * (more ? 0xc00 : 0x800);
   if (s->auto_ & LEVEL) {
     nod += limit(-pitch * LEVELLING * TICK, 32);
     // Wings and nose together. The original does the nose first, and stalls in a steep bank while it waits.
@@ -202,6 +202,11 @@ FlightState flight_advance_advanced(const FlightTables *tables, const FlightStat
   FlightControls c = *controls;
   int left = ticks < 1 ? 1 : ticks > 25 ? 25 : ticks;
   const double turns = turn_rate ? turn_rate * TICK : 1.0 / left;
+  const double right = c.stick ? limit(c.roll, 1) : c.right - c.left, back = c.stick ? limit(c.pitch, 1) : c.down - c.up;
+  if (c.stick) { // the wheels know only arrows: from half way on one is held
+    c.right = right >= 0.5; c.left = right <= -0.5;
+    c.down = back >= 0.5; c.up = back <= -0.5;
+  }
   const int keys = (c.left ? KEY_LEFT : 0) | (c.right ? KEY_RIGHT : 0) | (c.up ? KEY_UP : 0) | (c.down ? KEY_DOWN : 0);
   while (left > 0 && !s.ending) {
     if (s.alt <= GROUND) { // the original's wheels, for what is left of the frame
@@ -210,7 +215,7 @@ FlightState flight_advance_advanced(const FlightTables *tables, const FlightStat
     }
     for (int i = 0; i < c.event_count; i++) flight_apply(&s, c.events[i]);
     c.event_count = 0;
-    fly(tables, &s, keys, c.shift ? 4 : 0, turns);
+    fly(tables, &s, keys, c.shift, right, back, turns);
     left--;
   }
   return s;

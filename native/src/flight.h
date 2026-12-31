@@ -68,7 +68,9 @@ void flight_touch(const FlightTables *tables, FlightState *s);
 void flight_apply(FlightState *s, FlightEvent event);
 // 'air': as the quick mission starts. 'runway': stopped, gear down and flaps up, on a theatre's first runway.
 FlightState flight_start(const FlightTables *tables, bool runway, int theatre, int base); // base -1: the theatre's own; the plane is the F-22 until set
-typedef struct { bool left, right, up, down, shift; const FlightEvent *events; int event_count; } FlightControls;
+// The original's flight takes the arrows: held or not. The advanced one can take a stick instead (stick is set): how far
+// it is moved, -1 to 1, roll to the right and pitch pulled back (nose up); 1 is what a held arrow gives.
+typedef struct { bool left, right, up, down, shift; const FlightEvent *events; int event_count; bool stick; double roll, pitch; } FlightControls;
 // One frame of `ticks` hundredths of a second (at most 25, as the original).
 FlightState flight_advance(const FlightTables *tables, const FlightState *state, const FlightControls *controls, int ticks, int turn_rate);
 

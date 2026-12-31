@@ -24,6 +24,11 @@ static FlightState start(int plane, int knots, int alt) {
   s.x = s.z = s.xExt = s.zExt = 0;
   return s;
 }
+static FlightState on_wheels(void) {
+  FlightState s = flight_start(&tables, true, 2, -1);
+  s.speed = 800; s.modes = 0;
+  return s;
+}
 static FlightState step(int m, FlightState s, FlightControls c) { return MODEL[m](&tables, &s, &c, STEP, TURN); }
 
 // old, new: a line of the table, and whether they agree to within so many percent or so much.
@@ -129,6 +134,29 @@ int main(int argc, char **argv) {
     snprintf(name, sizeof name, "turn at bank %d, pulling", b);
     SAME(name, 3, 0, rate(m, TURNING, 0, 400, b, UP));
   }
+  // A stick: the response goes with how far it is moved, and all the way is an arrow, to the bit.
+  puts("\nstick moved so far: roll, nose up at 400 kt, turn at bank 30 with that pull (degrees a second)");
+  const double rest = rate(1, TURNING, 0, 400, 30, NONE), full[3] = { rate(1, ROLLING, 0, 400, 0, LEFT), rate(1, PITCHING, 0, 400, 0, UP), rate(1, TURNING, 0, 400, 30, UP) - rest };
+  static const double parts[] = { 0.02, 0.1, 0.25, 0.5, 0.75, 1 };
+  for (int i = 0; i < 6; i++) for (int way = -1; way <= 1; way += 2) {
+    const double part = way * parts[i];
+    const FlightControls left = { .stick = true, .roll = -part }, back = { .stick = true, .pitch = part };
+    const double got[3] = { rate(1, ROLLING, 0, 400, 0, left), rate(1, PITCHING, 0, 400, 0, back), rate(1, TURNING, 0, 400, 30, back) - rest };
+    printf("  %5.2f: %6.2f %6.2f %6.2f\n", part, got[0], got[1], got[2] + rest);
+    for (int k = 0; k < 3; k++) holds("part of the stick gives that part of the response", fabs(got[k] - part * full[k]) < 0.02 * fabs(full[k]));
+  }
+  FlightState arrow = start(0, 450, 3000), stick = arrow;
+  for (int i = 0; i < 10 * SECOND; i++) {
+    const bool l = i / 40 % 4 == 1, r = i / 40 % 5 == 3, u = i / 40 % 7 == 6, d = i / 40 % 3 == 1;
+    arrow = step(1, arrow, (FlightControls){ .left = l, .right = r, .up = u, .down = d, .shift = i > 300 });
+    stick = step(1, stick, (FlightControls){ .stick = true, .roll = r - l, .pitch = d - u, .shift = i > 300 });
+  }
+  holds("a stick all the way is an arrow", !memcmp(&arrow, &stick, sizeof stick));
+  FlightState wheels[2] = { on_wheels(), on_wheels() };
+  for (int i = 0; i < SECOND; i++) for (int k = 0; k < 2; k++) wheels[k] = step(1, wheels[k], (FlightControls){ .stick = true, .roll = k ? 0.6 : 0.2 });
+  holds("on the ground a stick steers from half way on", degrees(wheels[0].heading - 32768) == 0 && wheels[1].heading != 32768);
+  puts("");
+
   static const char *const planes[2] = { "F-22", "F-29" };
   for (int p = 0; p < 2; p++) {
 #define NAMED(...) (snprintf(name, sizeof name, __VA_ARGS__), name)

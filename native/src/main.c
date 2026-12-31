@@ -426,9 +426,10 @@ static void simulate(Game_ *g, double ms, Actions act) {
       g->waiting -= step;
       continue;
     }
-    // The original's flight takes keys: held or not.
+    // The classic flight takes keys, held or not; the advanced one how far.
     const FlightControls controls = {
       .left = act.roll < 0, .right = act.roll > 0, .up = act.pitch < 0, .down = act.pitch > 0, .shift = act.more,
+      .stick = true, .roll = act.roll, .pitch = act.pitch,
       .events = g->events, .event_count = g->event_count };
     g->before = g->now;
     if (g->settings.value[SET_MODEL]) g->now = flight_advance_advanced(&tables, &g->now, &controls, ticks, settings_of(g).turn);
@@ -882,8 +883,8 @@ static void show_menu(Screen *screen, Game_ *g, bool print) {
     SWITCH("Picture", "Animated landing gear", from + ADV_GEAR, !card);
   }
 
-  CHOICE("Gameplay", "Flight model: the original's", SET_MODEL, 0, false);
-  CHOICE("Gameplay", "Flight model: advanced", SET_MODEL, 1, false);
+  CHOICE("Gameplay", "Flight model: Classic", SET_MODEL, 0, false);
+  CHOICE("Gameplay", "Flight model: Advanced", SET_MODEL, 1, false);
   LINE("Gameplay");
   CHOICE("Gameplay", "Smooth steps", SET_ORIGINAL_FLIGHT, 0, false);
   CHOICE("Gameplay", "Original steps", SET_ORIGINAL_FLIGHT, 1, false);
@@ -992,8 +993,9 @@ static bool play(Screen *screen, Game_ *g, const char *file) {
         if (g->now.ending) ok = draw(screen, g, STEP_MS); // the outcome waits its time
       }
     } else if (!strncmp(line, "hold ", 5)) { // the stick, as the arrows have it: roll and pitch, -1 to 1, for so many ms
-      int roll = 0, pitch = 0, ms = 0;
-      sscanf(line + 5, "%d %d %d", &roll, &pitch, &ms);
+      double roll = 0, pitch = 0;
+      int ms = 0;
+      sscanf(line + 5, "%lf %lf %d", &roll, &pitch, &ms);
       for (; ms > 0 && !g->in_menu && !g->now.ending; ms -= STEP_MS) simulate(g, STEP_MS, (Actions){ .roll = roll, .pitch = pitch });
       const Pose p = flight_pose(&g->now);
       printf("altitude %.1f, speed %.0f, heading %.1f, pitch %.2f, bank %.2f, g %.1f\n", p.altitude, p.speed, p.heading, p.pitch, p.bank, p.g);
@@ -1159,6 +1161,7 @@ static const char HELP[] =
   "  --god              for testing: nothing damages or crashes the plane\n"
   "  --unlimited-ammo   for testing: weapons, cannon, chaff and flares stay full\n"
   "  --mission N        0 the quick mission (enemy aircraft, default), else a group of ground units\n"
+  "  --set flight-model 1  the Advanced flight model; 0, the default, is Classic, the original's\n"
   "  --original-flight  the original's step and turn rate, not the smooth flight\n"
   "  --picture NAME     original, clear (Enhanced), evening, rich, rich2 or random (the menus' default);\n"
   "                     Tab and Shift+Tab change it in flight\n"

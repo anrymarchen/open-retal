@@ -53,7 +53,7 @@ static const Item ITEMS[] = {
   ADV(ENH, E),
   ADV(PLUS, P),
   { C_BUTTON, PAGE_PICTURE, ANY, true, "Defaults for this look", ID_DEFAULTS, 0, NULL },
-  { C_COMBO, PAGE_FLIGHT, ANY, false, "Flight model", SET_MODEL, 0, "The original's|Advanced" },
+  { C_COMBO, PAGE_FLIGHT, ANY, false, "Flight model", SET_MODEL, 0, "Classic|Advanced" },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Steps", SET_ORIGINAL_FLIGHT, 0, "Smooth|Original steps" },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Turn speed", SET_TURN, 0, "40 frames a second|20 frames a second|12 frames a second|Once a frame" },
   { C_NOTE, PAGE_FLIGHT, ANY, false, "Turn speed has no effect with the original steps.", 0, 0, NULL },
