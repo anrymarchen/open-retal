@@ -16,7 +16,8 @@ Status: the faithful port and the enhanced looks are playable from start to end;
 | 6 | **PC speaker effects** | The player's own driver knows the speaker, and the March 1991 files already play through it | A choice "PC speaker" in the Sound tab |
 | 7 | **MT-32 music and effects** | The driver has the MT-32 path; the launcher shows it as not built | A new library, Munt (LGPL), to approve. The player needs the MT-32's two ROM files: they are Roland's and never ship with us |
 | 8 | **Advanced flight model**, optional | Step 1, inertia and banking, is built and waits for the owner to fly it (docs/flight.md). "Classic", the original's, stays the default | The proposal below. Probably the biggest item; enemies and autopilot go by the original's flight |
-| 9 | **Packages for macOS and Linux** | The workflow, started by hand; the repo is public, so its standard machines are free | The owner's word at the release |
+| 9 | **Advanced sound engine** with Doppler (added 2026-12-31): outside sounds have a place in 3D, arrive late from far off, and change pitch as something passes | A design in docs/sound.md; the launcher has the choice, shown as not built | The new engine and explosion sounds: ours or freely licensed, the owner to pick by ear. Best after the fly-by camera (3), where a passing jet is heard at its best |
+| 10 | **Packages for macOS and Linux** | The workflow, started by hand; the repo is public, so its standard machines are free | The owner's word at the release |
 
 8 stays in 0.8 (owner, 2026-12-31): flying with a joystick is more fun with a physically correct flight model. Its input is ready for one.
 
