@@ -29,6 +29,7 @@ typedef struct {
   float path[3];                              // the plane's movement in map units a tick: east, up, north
   float calm;                                 // 1 while the autopilot flies, on its way there and back between
   int32_t moving;                             // path holds something
+  int32_t fallen;                             // out of a climb too steep and slow, and not flying again yet
 } FlightAir;
 typedef struct {
 #define FIELD(name) int32_t name;

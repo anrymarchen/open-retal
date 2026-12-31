@@ -15,13 +15,18 @@ static const double
   HELD_TO = 60,       // degrees of bank up to which it gives that much; from there to 90 ever less
   NOSE_SINKS = 1.5,   // degrees the nose drops by itself on the way to a bank of 90; half of it by 60
   // Loops and other steep flying: the nose far from level, or the plane on its back. Level flight and turns know none of it.
-  NOSE_FALLS = 0.6,   // how much of its weight turns the nose to the ground, on its back or steep and slow; 1 is all
-  CARRIES = 330,      // knots: below this the wings no longer carry it all when steep
-  PULL_COSTS = 0.3,  // what a full pull takes from the speed, in weights of the plane
-  STEEP_FOLLOWS = 0.5, // PATH_FOLLOWS there, at BITES knots; slower wings need longer to bend the way of the plane, faster
+  HEAVIER = 1.4,      // its weight there, against the original's: more speed lost going up and won coming down
+  NOSE_FALLS = 0.8,   // how much of its weight turns the nose to the ground, on its back or steep and slow; 1 is all
+  CARRIES = 480,      // knots: below this the wings no longer carry it all when steep
+  PULL_COSTS = 0.5,  // what a full pull takes from the speed, in weights of the plane
+  STEEP_FOLLOWS = 0.6, // PATH_FOLLOWS there, at BITES knots; slower wings need longer to bend the way of the plane, faster
   BITES = 450,         // ones less. So after a pull the nose can be up and the plane still go down.
   LONGEST = 1.4,
-  DROOPS = 1.0,        // how much of its weight bends the way of the plane there
+  DROOPS = 0.9,        // how much of its weight bends the way of the plane there
+  FALLS_OUT = 150,     // knots: climbing steeply and slower than this it has had enough: the nose drops, whatever the stick
+  FLIES_AGAIN = 230,   // says, until it is this fast again
+  // A bank alone turns the plane this much of what it does in the original; a full pull makes up the rest.
+  BANK_TURNS = 0.35,
   LEVELLING = 2.0;    // how firmly the wings and the nose settle at level, for L and the autopilot; more is firmer
 
 // Rough air (flight_bumps): the most it shakes the plane, in degrees, slow rocking and quick jolts; how often a second.
@@ -135,7 +140,7 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
 
   double pitch = angle_of(s->pitch, air->pitch_rest), bank = angle_of(s->bank, air->bank_rest);
   // The rates the original would have, and ours on their way to them.
-  double roll = dead ? 0 : -right * (more ? 304 : 152), nod = stalled ? -64 : 0;
+  double roll = dead ? 0 : -right * (more ? 304 : 152), nod = stalled || (air->fallen && pitch * 180 / HALF > -35) ? -64 : 0;
   const double pull = dead ? 0 : back * (more ? 0xc00 : 0x800);
   if (s->auto_ & LEVEL) {
     nod += limit(-pitch * LEVELLING * TICK, 32);
@@ -161,8 +166,10 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   const double tilt = fabs(pitch) * 180 / HALF, hanging = pitch > 0 ? ease(10, 20, tilt) * (1 - ease(120, 170, s->speed / 8.0)) : 0;
   const double steeply = fmax(hanging, fmax(ease(20, 45, tilt), ease(0, 0.5, -c)));
   const double wings = fmin(1, pow(s->speed / (CARRIES * 8), 2)), carried = wings * fmax(0, c), grip = 1 - steeply * (1 - wings);
+  if (s->speed >= FLIES_AGAIN * 8 || c < 0 || (s->auto_ & LEVEL)) air->fallen = 0;
+  else if (s->speed < FALLS_OUT * 8 && pitch * 180 / HALF > 25) air->fallen = 1;
   const double falls = NOSE_FALLS * steeply * (1 - carried) * WEIGHT / 32 / fmax(s->speed, 1000) * cosine(pitch) * (HALF / PI);
-  pitch += (double)air->pull * grip * (1 - 0.75 * steep * level) * c * 128 / fmax(s->speed, 2000) + (double)air->nod - falls;
+  pitch += (double)air->pull * grip * (air->fallen ? 0.15 : 1) * (1 - 0.75 * steep * level) * c * 128 / fmax(s->speed, 2000) + (double)air->nod - falls;
   if (stalled && pitch <= -QUARTER + 1) { heading += bank; bank = 0; pitch = -QUARTER + 1; }
   if (fabs(pitch) > QUARTER) { // over the vertical
     pitch = (pitch > 0 ? HALF : -HALF) - pitch;
@@ -172,7 +179,8 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   }
   // The turn: by the bank, and by the pull in it.
   const double lean = fabs(bank) > QUARTER ? (bank > 0 ? HALF : -HALF) - bank : bank;
-  heading += lean * cosine(pitch) / 64 * turns + (double)air->pull * sine(bank) / 64 * level;
+  const double held = BANK_TURNS + (1 - BANK_TURNS) * fmin(1, fmax(0, (double)air->pull) / 2048);
+  heading += lean * cosine(pitch) / 64 * turns * held + (double)air->pull * sine(bank) / 64 * level;
   const double rolled = bank + (double)air->roll;
   pitch = limit(pitch - (sunk_nose(rolled) - sunk_nose(bank)), QUARTER);
   bank = rolled;
@@ -231,6 +239,7 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   int force = thrust * 8 / (load > 10 ? load : 10) - 2 * (int)floor(slope * 127.99) - drag - drag / 4;
   if (s->modes & BRAKE) force -= f29 ? 159 : 153;
   if (flaps) force -= 15;
+  force -= (int)lround((HEAVIER - 1) * WEIGHT * steeply * slope);
   force -= (int)lround(PULL_COSTS * WEIGHT * steeply * grip * fabs((double)air->pull) / 2048);
   int64_t speed = (int64_t)s->speed * 65536 + s->speedFrac + (int64_t)force * 2048;
   if (speed < 0) speed = 0;
