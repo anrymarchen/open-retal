@@ -23,6 +23,7 @@
 #include "views.h"
 #include "sound/watch.h"
 #include "menubar.h"
+#include "pace.h"
 #include "picture.h"
 #include "replaced.h"
 #include "scale.h"
@@ -443,7 +444,7 @@ static void simulate(Game_ *g, double ms, Actions act) {
           g->plane_flying = false;
           g->wrecked = true;
           g->wreck_clock = fight.clock;
-          if (combat.breaks && combat.flight) {
+          if (combat.breaks) {
             left.plane = g->fly.plane == 1 ? PLANE_F29 : PLANE_F22;
             left.alt = 2;
             left.pitch = (int)lround(g->plane.body.pitch * 65536 / 360) & 0xffff;
@@ -670,8 +671,8 @@ static bool draw(Screen *screen, Game_ *g, double ms) {
   static const Palette black;
   // Without the menus there is a plain outcome screen, in the original at 320x200 only.
   const bool over = g->ended_ms > OUTCOME_MS && !g->in_menu && !g->menus && !((screen->gfx) && (g->picture || settings_of(g).full));
-  // The pilot dies at once: black, as in the original, until the outcome (owner, 2026-12-31).
-  const bool dead = g->now.ending && !g->chute && !over && outcome_of(g) != OUTCOME_DAMAGED;
+  // The pilot dies at once: black until the outcome (owner, 2026-12-31), or the picture stands still on the crash.
+  const bool dead = set_of(g, SET_BLACK) && g->now.ending && !g->chute && !over && outcome_of(g) != OUTCOME_DAMAGED;
   const bool blank = ((g->paused && g->blank) || dead) && !g->in_menu, flat = g->in_menu || blank;
   if (g->in_menu) front_draw(pixels, &menu_palette);
   else if (blank) memset(pixels, 0, sizeof pixels), menu_palette = &black;
@@ -970,7 +971,8 @@ static void show_menu(Screen *screen, Game_ *g, bool print) {
   CHOICE("Gameplay", "Flight model: Classic", SET_MODEL, 0, alone);
   CHOICE("Gameplay", "Flight model: Advanced", SET_MODEL, 1, alone);
   SWITCH("Gameplay", "Advanced for all planes", SET_ALL_PLANES, !now[SET_MODEL]);
-  SWITCH("Gameplay", "Plane damage and debris", SET_DAMAGE, !now[SET_MODEL] || !now[SET_ALL_PLANES]);
+  SWITCH("Gameplay", "Plane damage and debris", SET_DAMAGE, alone);
+  SWITCH("Gameplay", "Black screen after a crash", SET_BLACK, alone);
   LINE("Gameplay");
   SWITCH("Gameplay", "Mission hints\tO", SET_HINTS, alone);
 
@@ -1105,6 +1107,7 @@ static bool run(Screen *screen, Game_ *g, const char *shot) {
   bool menu_click = false; // a press that nothing else took: let go in place, it shows the menu bar
   float click_x = 0, click_y = 0;
   set_title(screen->window, g);
+  Pace pace = { 0 };
   for (;;) {
     SDL_Event e;
     bool changed = false;
@@ -1135,7 +1138,8 @@ static bool run(Screen *screen, Game_ *g, const char *shot) {
     if (choice) { menu_choice(g, screen, choice, false); changed = true; }
     if (g->quit) return true;
     const Uint64 now = SDL_GetTicksNS();
-    const double ms = fmin(CATCH_UP_MS, (double)(now - last) / 1e6);
+    const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(screen->window));
+    const double ms = pace_step(&pace, fmin(CATCH_UP_MS, (double)(now - last) / 1e6), mode && mode->refresh_rate > 0 ? 1000.0 / (double)mode->refresh_rate : 0);
     camera_move(g, ms); // paused or not
     last = now;
     const bool hidden = (SDL_GetWindowFlags(screen->window) & SDL_WINDOW_MINIMIZED) != 0;
@@ -1239,7 +1243,7 @@ static const char HELP[] =
   "  --mission N        0 the quick mission (enemy aircraft, default), else a group of ground units\n"
   "  --set advanced-flight 0  the Classic flight model, the original's; 1, the default, is Advanced\n"
   "  --set flight-all-planes 0  with Advanced: the enemy's planes still fly as in the original\n"
-  "  --set plane-damage 0  with both: they lose no wings and leave no debris\n"
+  "  --set plane-damage 0  planes lose no wings and leave no debris, in either flight model\n"
   "  --original-flight  the original's step and turn rate, not the smooth flight\n"
   "  --picture NAME     original, clear (Enhanced), evening, rich, rich2 or random (the menus' default);\n"
   "                     Tab and Shift+Tab change it in flight\n"

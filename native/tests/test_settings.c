@@ -48,7 +48,7 @@ int main(void) {
   t.value[SET_VANILLA] = 1, t.value[SET_LOOK] = LOOK_PLUS;
   CHECK(settings_value(&t, SET_MODEL) == 1); // the other pictures are not touched by it
   settings_defaults(&t);
-  CHECK(t.value[SET_VANILLA] && !t.value[SET_GROUND]);
+  CHECK(t.value[SET_VANILLA] && !t.value[SET_GROUND] && t.value[SET_BLACK]);
   settings_restore(&t, "volume.engine 40\nvolume.all 500\nmusic 2");
   CHECK(t.value[SET_VOLUME_SOUND + 2] == 40 && t.value[SET_VOLUME_ALL] == 100 && t.value[SET_MUSIC] == DEVICE_ADLIB);
   CHECK(t.value[SET_LAST_SOUND] == 100);

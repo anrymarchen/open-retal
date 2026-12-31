@@ -386,6 +386,42 @@ static int flown_on(int seconds) {
   return planes;
 }
 
+// Wing to wing with an aircraft: the original's flies on, the player's plane being a point. With the planes' damage
+// on it is broken by it, once, and the player's plane is damaged; whichever model flies it.
+static void ramming(void) {
+  for (int way = 0; way < 4; way++) { // flown by the advanced model: 1; breaking: 2
+    combat_arm(&combat, &state, &tables, &mission, 1, NULL);
+    combat.flight = way & 1 ? &flight : NULL;
+    combat.breaks = way >> 1;
+    const FlightState far = { .theatre = mission.theatre, .alt = 20000, .x = 100, .z = 100 };
+    combat_advance(&combat, &state, &far, NULL, 2);
+    const Aircraft *a = &state.aircraft[0];
+    int hurt = 0, before = state.damage;
+    for (int k = 0; k < 40; k++) {
+      const int x = (int)((uint32_t)a->m.x >> 16), z = (int)((uint32_t)a->m.z >> 16);
+      const FlightState by = { .theatre = mission.theatre, .x = (x + 50) & 0xffff, .z = z, .xExt = x & 0x8000 ? 255 : 0, .zExt = z & 0x8000 ? 255 : 0, .alt = -(a->m.y >> 16), .speed = 3200 };
+      state.has_last = false;
+      combat_advance(&combat, &state, &by, NULL, 2);
+      state.incoming_count = 0;
+      hurt += state.damage != before;
+      before = state.damage;
+      if (a->gone) break;
+    }
+    CHECK_INT(a->falling || a->gone, way >> 1);
+    CHECK_INT(hurt > 0, way >> 1);
+    CHECK(hurt < 4);
+    // As it comes down it leaves its patch and pieces, in both.
+    combat.breaks = true;
+    Aircraft *b = &state.aircraft[1];
+    b->hp = 1;
+    b->falling = true;
+    for (int k = 0; k < 6000 && !b->gone; k++) combat_advance(&combat, &state, &far, NULL, 2);
+    CHECK(b->gone && b->scar.set);
+    combat_free(&combat);
+  }
+  combat.breaks = false;
+}
+
 int main(int argc, char **argv) {
   char error[700];
   if (argc != 2 || !files_open_game(argv[1], &game, &notes, error, sizeof error)) { puts("skipped: no game files"); return 0; }
@@ -440,6 +476,9 @@ int main(int argc, char **argv) {
   int others = flown_on(30);
   mission_close(&mission);
   breaking();
+  mission_open(&mission, &data, 2, 0, &game.img, NULL);
+  ramming();
+  mission_close(&mission);
   mission_open(&mission, &data, 2, 0, &game.img, NULL);
   mission_close(&mission);
   int flown = 0, goals = 0, wrong_before = 0, trains = 0, missiles = 0;

@@ -386,11 +386,11 @@ Zulu Alert stays winnable (owner). A simple flown-by-program player against all 
 plane shot down: original's rules 1.65, these pilots 0.7 to 0.85, and 0.14 with the original's rules steering planes with weight.
 
 ### Planes that break (ours, optional)
-"Plane damage and debris" (`plane-damage`, on by default; owner, 2026-12-31), for the enemy's planes that the advanced model flies.
+"Plane damage and debris" (`plane-damage`, on by default; owner, 2026-12-31), in either flight model: the two choices have nothing to do with each other.
 `native/src/combat/breakup.c` has the rules, `native/src/breaks.c` cuts the shapes from the player's own models as they load. The player's
 plane never explodes or breaks in the air. Left by its pilot it leaves the same patch and pieces where it comes down (`breakup_player`), and
-burns. With the pilot in it the picture goes black at once, in every picture and flight model, until the outcome: instant death, as in the
-original (owner, 2026-12-31; a view of the crash from outside was tried and taken out).
+burns. With the pilot in it the picture goes black at once, in every picture and flight model, until the outcome: instant death ("Black screen after a crash", `crash-black`, Gameplay, Enhancements; off, the picture
+stands still on the crash; owner, 2026-12-31; a view of the crash from outside was tried and taken out).
 - A missile blows a plane to pieces in the air 10 times in 100 on its first hit, 45 on its second, 80 from the third on, also when it is
   already going down. Otherwise a wing or half the tail comes off with a torn edge. The cannon's rounds may do that too.
 - Each hit of the cannon also knocks two or three small bits off the skin, which fly for a second or two and are gone (`chip`).
@@ -404,6 +404,9 @@ original (owner, 2026-12-31; a view of the crash from outside was tried and take
   original picture has no see-through colours: there it loses its pixels one by one.
 - The lock stays on a plane that falls, until it blows up, comes down or leaves the picture; T lets go of it (owner, 2026-12-31). So for all
   planes that the advanced model flies. The original lets go at the hit.
+- **Midair collisions.** An enemy plane is met by the player's wings too, not only by the middle of the
+  plane as in the original, and also while it falls. It mostly blows up, else loses a wing, and counts as shot down. The player's plane is damaged as the original
+  has it (`threat_rammed`). With "Plane damage and debris" off nothing happens to the other plane, as in the original (owner, 2026-12-31).
 - The pieces hit nothing and score nothing, and have random numbers of their own.
 
 With Classic, or "For all planes" off, they move as the original's do, its faults included.

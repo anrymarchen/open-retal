@@ -134,6 +134,7 @@ typedef struct {
   FlightState flight;
   // What is broken (breakup.c): LOST_ bits, how many missiles have hit it, and where it came down and when.
   int lost, hits;
+  int rammed; // flown into by the player: not again before this
   Scar scar;
 } Aircraft;
 typedef struct { bool set, removed, has_y; int shape, hp, y; } Changed;

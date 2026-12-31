@@ -65,7 +65,8 @@ static const Item ITEMS[] = {
   { C_NOTE, PAGE_FLIGHT, ANY, false, "\nEnhancements", 0, 0, NULL }, // what changes play; what only changes the picture is in its Advanced settings
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Flight model", SET_MODEL, 0, "Classic|Advanced" },
   { C_CHECK, PAGE_FLIGHT, ANY, false, "For all planes", SET_ALL_PLANES, 0, NULL, SET_MODEL },
-  { C_CHECK, PAGE_FLIGHT, ANY, false, "Plane damage and debris", SET_DAMAGE, 0, NULL, SET_ALL_PLANES },
+  { C_CHECK, PAGE_FLIGHT, ANY, false, "Plane damage and debris", SET_DAMAGE, 0, NULL },
+  { C_CHECK, PAGE_FLIGHT, ANY, false, "Black screen after a crash", SET_BLACK, 0, NULL },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Mission hints (O)", SET_HINTS, 0, "Classic (none)|Enabled" },
   { C_COMBO, PAGE_CONTROLS, ANY, false, "Device", SET_DEVICE, 0, "Keyboard|Joystick (not built yet)" },
   { C_NOTE, PAGE_CONTROLS, ANY, false, "Default keys:\n"
@@ -120,7 +121,6 @@ static HWND make(Launcher *l, const wchar_t *kind, const char *text, DWORD style
 
 static bool shown(const Launcher *l, const Item *i, int page) {
   if (i->key == SET_FINALE && l->s->value[SET_PHASE] < 6) return false;
-  if (i->key == SET_DAMAGE && !settings_value(l->s, SET_MODEL)) return false;
   return i->page == page && (!i->when || settings_value(l->s, i->when)) && (i->looks & (1 << l->s->value[SET_LOOK])) && (!i->advanced || l->advanced);
 }
 

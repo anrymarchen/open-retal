@@ -301,7 +301,7 @@ static void fly(const Combat *c, CombatState *s, int dt, const Plane3 *player) {
       else combat_steer(c->t, &a->m, dt, a->fall, 4, NULL);
       if (a->m.y < 0) continue;
       explode(s, a->m.x, 0, a->m.z, BLAST_HIT);
-      if (a->flown && c->breaks) breakup_crashed(c, s, a);
+      if (c->breaks) breakup_crashed(c, s, a);
       s->kills++;
       s->splash = s->clock + SPLASH_TIME;
       a->gone = true;
@@ -327,8 +327,8 @@ static void fell(Aircraft *a) {
   a->fall[2] = s16(ahead[1] + ((int32_t)(uint32_t)vz >> 16));
 }
 
-// A hit on one that the advanced model flies: pieces come off, and it may be blown up at once (breakup.c).
-static void hit_flown(const Combat *c, CombatState *s, int i, int weapon) {
+// A hit with the planes' damage on: pieces come off, and it may be blown up at once (breakup.c).
+static void hit_breaking(const Combat *c, CombatState *s, int i, int weapon) {
   Aircraft *a = &s->aircraft[i - c->object_count];
   const int points = (a->bomber ? c->m->data.bomber : c->m->data.aircraft).points;
   const bool was = a->falling;
@@ -341,6 +341,7 @@ static void hit_flown(const Combat *c, CombatState *s, int i, int weapon) {
   const Broken broken = breakup_hit(c, s, a, weapon != WEAPON_CANNON, down);
   if (broken == BREAK_NONE) return;
   if (!was) { s->score += points; fell(a); } // he is counted once
+  if (!a->flown && s->target == i) s->target = -1;
   if (broken != BREAK_BLOWN) return; // the lock stays on it as it falls
   explode(s, a->m.x, a->m.y, a->m.z, BLAST_HIT);
   s->kills++;
@@ -426,7 +427,7 @@ static void damage_object(const Combat *c, CombatState *s, int i, int weapon) {
   const int damage = c->m->data.weapons.items[weapon].strength;
   if (i >= c->object_count) {
     Aircraft *a = &s->aircraft[i - c->object_count];
-    if (a->flown && c->breaks) { hit_flown(c, s, i, weapon); return; }
+    if (c->breaks) { hit_breaking(c, s, i, weapon); return; }
     if (a->falling) return; // the hit shows, but he is counted once
     const Strike hit = combat_strike(a->hp, damage, (a->bomber ? c->m->data.bomber : c->m->data.aircraft).points, false, 0, false);
     s->score += hit.score;
@@ -523,6 +524,9 @@ static bool passes(const int a[3], const int b[3], const int h[3]) {
 // Flying into an object (97EE): the projectiles' sweep, the box a quarter narrower. An aircraft
 // moves as well, so for it the way of one plane past the other is followed, with its whole box:
 // two fast planes would otherwise step over each other. was: the aircraft's places before.
+// The original takes the player's plane for a point, and nothing happens to the other one. With the planes'
+// damage on it is met by the plane's wings too, also as it falls, and is broken by it (owner, 2026-12-31).
+enum { RAMMED_AGAIN = 200 }; // ticks
 static void collide(const Combat *c, CombatState *s, const FlightState *f, int (*was)[3]) {
   const Plane3 p = plane_of(f);
   const int cur[3] = { word16(p.x), word16(p.y), word16(p.z) };
@@ -534,17 +538,26 @@ static void collide(const Combat *c, CombatState *s, const FlightState *f, int (
   const int total = c->object_count + s->aircraft_count;
   for (int i = 0; i < total && !s->crashed; i++) {
     const Thing o = combat_object(c, s, i);
-    if (o.gone) continue;
+    Aircraft *breaks = c->breaks && i >= c->object_count ? &s->aircraft[i - c->object_count] : NULL;
+    if (o.gone && !(breaks && o.falling)) continue;
+    if (breaks && s->clock < breaks->rammed) continue;
     const int *size = c->shapes[o.shape]->size;
     if (size[1] == 0 && o.code != 0x2a) continue;
     const int at[3] = { o.x, o.y, o.z };
     if (i >= c->object_count) {
       const int *before = was[i - c->object_count];
-      int a[3], b[3];
+      int a[3], b[3], room[3];
+      for (int k = 0; k < 3; k++) room[k] = size[k] + (breaks ? c->shapes[c->air_shape]->size[k] / 2 : 0); // the player's is as large as a fighter
       for (int k = 0; k < 3; k++) { a[k] = s16(prev[k] - before[k]); b[k] = s16(cur[k] - at[k]); }
-      if (passes(a, b, size)) {
+      if (passes(a, b, room)) {
         explode(s, p.x, p.y, p.z, BLAST_HIT);
         threat_rammed(s);
+        if (breaks) {
+          breaks->rammed = s->clock + RAMMED_AGAIN;
+          breaks->hp = 1;
+          if (breaks->hits < 2) breaks->hits = 2; // it mostly blows up, as on its third missile
+          damage_object(c, s, i, 0);
+        }
       }
       continue;
     }

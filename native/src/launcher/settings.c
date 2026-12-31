@@ -21,7 +21,7 @@ static const Key KEYS[SET_COUNT] = {
   { "effects", DEVICE_ADLIB, DEVICE_MT32 }, { "advanced-sounds", 1, 1 }, VOLUME("all"), VOLUME("effects"), VOLUME("music"), VOLUME("replaced"),
   VOLUME("wind"), VOLUME("engine-outside"), VOLUME("engine"), VOLUME("warning"), VOLUME("explosion-far"), VOLUME("explosion-middle"), VOLUME("explosion"), VOLUME("beep"), VOLUME("view"), VOLUME("lock"), VOLUME("cannon"), VOLUME("decoy"), VOLUME("missile"), VOLUME("rolling"), VOLUME("damage"), VOLUME("crash"), VOLUME("eject"), VOLUME("landed"),
   { "unlock-missions", 0, 1 }, { "zulu-random", 0, 1 }, { "zulu-enemies", 22, 63 }, { "zulu-ammo", 1, 1 }, { "hints", 0, 1 }, { "phase", 0, PHASES - 1 }, { "finale", 0, 2 },
-  { "flight-all-planes", 1, 1 }, { "plane-damage", 1, 1 }, { "original.vanilla", 1, 1 }, { "zulu-ground", 0, 1 },
+  { "flight-all-planes", 1, 1 }, { "plane-damage", 1, 1 }, { "original.vanilla", 1, 1 }, { "zulu-ground", 0, 1 }, { "crash-black", 1, 1 },
 };
 
 const struct SoundName SOUND_NAMES[SOUNDS] = {
@@ -33,7 +33,7 @@ int settings_original(int key) {
   switch (key) {
     case SET_ORIGINAL_FULL: case SET_PLANE_SHADOWS: case SET_ORIGINAL_GEAR: return 0;
     case SET_MODEL: case SET_ALL_PLANES: case SET_DAMAGE: case SET_SCATTER: case SET_HINTS: case SET_REPLACE_EFFECTS: case SET_ENGINE: case SET_TURN: return 0;
-    case SET_ORIGINAL_CLUTTER: case SET_ORIGINAL_FLIGHT: return 1;
+    case SET_ORIGINAL_CLUTTER: case SET_ORIGINAL_FLIGHT: case SET_BLACK: return 1;
     default: return -1;
   }
 }

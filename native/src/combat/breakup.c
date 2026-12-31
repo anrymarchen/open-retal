@@ -88,8 +88,14 @@ typedef struct { int kind, lost; double at[3], v[3], frame[3][3]; } Whole;
 
 static Whole whole_of(CombatState *s, const Aircraft *a) {
   Whole w = { .kind = a->bomber, .lost = a->lost, .at = { a->m.x / 65536.0, -a->m.y / 65536.0, a->m.z / 65536.0 } };
-  for (int i = 0; i < 3; i++) w.v[i] = (double)a->flight.air.path[i] * 100;
-  frame_of_plane(&a->flight, w.frame);
+  if (a->flown) {
+    for (int i = 0; i < 3; i++) w.v[i] = (double)a->flight.air.path[i] * 100;
+    frame_of_plane(&a->flight, w.frame);
+  } else { // one that moves by the original's rules: its record says how it lies and goes
+    const FlightState f = { .pitch = (0x7fe - a->m.pitch) << 5 & 0xffff, .heading = (0x7fe - a->m.heading) << 5 & 0xffff, .bank = a->m.bank << 5 & 0xffff };
+    for (int i = 0; i < 3; i++) w.v[i] = (i == 1 ? -1 : 1) * a->m.v[i] / 32768.0 * a->m.speed * 100 / 512;
+    frame_of_plane(&f, w.frame);
+  }
   if (!s->chips) s->chips = 1 + s->clock % 60000;
   return w;
 }
