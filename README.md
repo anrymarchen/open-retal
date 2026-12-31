@@ -59,8 +59,9 @@ Three things now pull at the plane at once. The stick turns the nose, the engine
 
 The variety matters even more for the network mode I want to add next: no two fights should go the same way.
 
-Both are on by default. If you want the game exactly as it was, it is always there: the Original picture, with "100%
-vanilla experience" ticked.
+Both are on by default, and each can be turned off on its own: in the launcher's Gameplay tab, under Enhancements, untick
+"Plane damage and debris" or set the flight model back to Classic. And if you want the game exactly as it was, it is always
+there: the Original picture, with "100% vanilla experience" ticked.
 
 ## Which game files to use
 
