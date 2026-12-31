@@ -26,7 +26,7 @@ Bits are given as masks (hex values), not as bit numbers.
   Left: radar, attitude, approach radar; all noise under stealth. Middle: weapons, systems report,
   missile camera. Right: map, artificial horizon, plain map.
 - [ ] Cockpit screens, not the original's yet: the target dot's scale and the horizon ball's pitch
-  scale are our guesses; the radar page's rotating sweep line (B95A) is not drawn.
+  scale are our guesses.
 - [ ] The parked target view (`--target-camera`): the owner may want it as an option.
 - [x] E: ECM and its lamp: weaker enemy missiles, but aircraft hear it from farther off.
 - [x] S: stealth and its lamp: the left display shows the game's noise pictures, aircraft attack from nearer.

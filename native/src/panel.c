@@ -212,6 +212,12 @@ static bool target_offset(const Scene *scene, double *right, double *ahead, doub
   return true;
 }
 
+// Left display, page 1 (B95A): a beam round the plane, once in 512 ticks, under the contacts.
+static void draw_beam(int clock, uint8_t *px) {
+  const double turn = ((clock >> 3) & 63) * JS_PI / 32;
+  line(px, 64, 172, 64 + (int)floor(22 * js_sin(turn)), 172 - (int)floor(22 * js_cos(turn)), GREEN);
+}
+
 // Left display, page 3: a sector 45 degrees each way with a sweeping line and the contacts in it.
 static bool draw_approach(const Scene *scene, int clock, uint8_t *px) {
   const CombatView *combat = scene->combat;
@@ -347,6 +353,7 @@ void picture_panel(const ClassicData *data, const Scene *scene, uint8_t *px) {
     threat |= draw_approach(scene, clock, px);
   } else {
     draw_blit(px, data->screens, 32, 144, 0, 206, 54);
+    draw_beam(clock, px);
     if (combat && !away) threat |= picture_contacts(scene, combat->contacts, combat->contact_count, combat->range, px) > 0;
     snprintf(text, sizeof text, "%d", combat ? combat->range : 20);
     draw_text(px, font, text, 36, 191, RED);

@@ -263,8 +263,8 @@ destroyed launcher could still warn and fire. `test_missions.c` destroys every u
   2F20. Rotated by the plane's heading; `px = right >> BACC`, `py = forward >> BACC` around the
   centre (64, 173); shown inside radius 20 px. The products' high words are half the real ones (sines go
   to 32766), so a pixel is 1024 units on "20m": checked against the aircraft records in memory. Colour 13 if the
-  object is lower than the plane, else 15. The sweep is decoration: angle steps every 8 ticks,
-  32 steps (-45 to +45 degrees), no effect on contacts.
+  object is lower than the plane, else 15. The sweep is decoration (B95A): from (64, 172), 22 pixels
+  long, colour 5, a step every 8 ticks, 64 to a full turn, no effect on contacts.
 - A second drawing (B9B7, plot BB2B) is a forward wedge at radius 70; which screen state selects
   it was not found.
 - The warning receiver, the round scope top right (AAD1-AB30, plot BAFC): 512 units a pixel, radius 11,
