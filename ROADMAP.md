@@ -31,7 +31,7 @@ rate, stay the same. It is as easy to fly as the original, or easier because mor
   plane gets there and what happens in between. Tests fly both models side by side and compare these numbers.
 - Inertia: roll and pitch build up and die away, and the plane's path follows its nose a moment later.
 - Bank: lift tilts with the wings, so the nose sinks a little in a turn and a light pull holds it. The original holds the height by itself;
-  a helper keeps most of that, so that it stays easy.
+  here the game does so mostly, but not completely (owner, 2026-12-31): a small sink is left for the player to feel and correct.
 - Turbulence: small, stronger low down and near clouds, none on the ground. It shakes the view and the wings, never the aim or the course for long.
 - Landing: wheels on springs. Soft touch: a squat. Too fast a descent: a bounce, then damage at the original's limits.
 - Fixed small time steps, so that it flies the same at any frame rate.
