@@ -36,10 +36,10 @@ int main(void) {
   settings_restore(&t, "look 9\nscenery -1\nturn x\nnonsense\ngod 1\nammo 1\nunlock-missions 1\nzulu-ammo 1\nphase 3\nhints 1");
   CHECK(t.value[SET_LOOK] == LOOK_PLUS && !t.value[SET_SCENERY] && !t.value[SET_TURN] && !t.value[SET_GOD] && !t.value[SET_AMMO] && !t.value[SET_UNLOCK] && t.value[SET_ZULU_AMMO]); // off at every start, but Zulu Alert's own ammunition is no extra
   CHECK(t.value[SET_PHASE] == 3 && t.value[SET_HINTS] == 1);
-  CHECK(t.value[SET_DAMAGE] == 1);
+  CHECK(t.value[SET_DAMAGE] == 1 && t.value[SET_MODEL] == 1); // on unless turned off (owner); 0.7.5 wrote "flight-model 0" for everybody
   CHECK(t.value[SET_ALL_PLANES] == 1); // goes with the advanced model unless turned off
   // The original picture, vanilla: nothing of ours counts, and every choice is kept.
-  settings_restore(&t, "look 0\nflight-model 1\nhints 1\nzulu-random 1\noriginal.resolution 1\noriginal.clutter 0\nvolume.all 50");
+  settings_restore(&t, "look 0\nflight-model 0\nhints 1\nzulu-random 1\noriginal.resolution 1\noriginal.clutter 0\nvolume.all 50");
   CHECK(!settings_value(&t, SET_MODEL) && !settings_value(&t, SET_HINTS) && !settings_value(&t, SET_SCATTER));
   CHECK(settings_value(&t, SET_ORIGINAL_FLIGHT) == 1 && settings_value(&t, SET_VOLUME_ALL) == 50 && t.value[SET_MODEL] == 1);
   CHECK(!settings_look(&t, 0).full && settings_look(&t, 0).clutter == 1 && settings_look(&t, 1).full);

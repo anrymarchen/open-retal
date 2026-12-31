@@ -1237,7 +1237,7 @@ static const char HELP[] =
   "  --god              for testing: nothing damages or crashes the plane\n"
   "  --unlimited-ammo   for testing: weapons, cannon, chaff and flares stay full\n"
   "  --mission N        0 the quick mission (enemy aircraft, default), else a group of ground units\n"
-  "  --set flight-model 1  the Advanced flight model; 0, the default, is Classic, the original's\n"
+  "  --set advanced-flight 0  the Classic flight model, the original's; 1, the default, is Advanced\n"
   "  --set flight-all-planes 0  with Advanced: the enemy's planes still fly as in the original\n"
   "  --set plane-damage 0  with both: they lose no wings and leave no debris\n"
   "  --original-flight  the original's step and turn rate, not the smooth flight\n"

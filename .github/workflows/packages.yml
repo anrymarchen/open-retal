@@ -35,7 +35,7 @@ jobs:
           ctest --test-dir build/release --output-on-failure
       - name: Pack
         run: |
-          to="openretal-0.7.5-${{ matrix.name }}"
+          to="openretal-0.7.6-${{ matrix.name }}"
           mkdir "$to"
           cp build/release/openretal README.md LICENSE "$to/"
           mkdir -p "$to/docs" && cp -r docs/images "$to/docs/"
@@ -44,5 +44,5 @@ jobs:
           tar czf "$to.tar.gz" "$to"
       - uses: actions/upload-artifact@v4
         with:
-          name: openretal-0.7.5-${{ matrix.name }}
-          path: openretal-0.7.5-${{ matrix.name }}.tar.gz
+          name: openretal-0.7.6-${{ matrix.name }}
+          path: openretal-0.7.6-${{ matrix.name }}.tar.gz

@@ -267,7 +267,7 @@ So the F-29 is the faster one and brakes harder. The JavaScript version flies th
 
 ## The advanced model (ours, optional)
 
-Not the original's: `native/src/flight_advanced.c`, chosen with `flight-model 1` (launcher, Gameplay, Flight model: Classic or
+Not the original's: `native/src/flight_advanced.c`, the default (owner, 2026-12-31; `advanced-flight 0` is Classic; launcher, Gameplay, Flight model: Classic or
 Advanced; also the menu bar in flight). As close to the original's feel as real flight allows (owner, 2026-12-31). Still the
 original's step: everything on the ground, take-off and landing rules. Not built: sprung wheels. The
 enemy's planes fly by the same laws, each kind with its own numbers (table `PLANE`), unless "For all planes" is off

@@ -11,6 +11,10 @@ studying how the DOS original really behaves. No emulator. Bring your own copy o
 
 - **The game as you remember it.** Two planes, four theatres, the campaign and its war, Zulu Alert, all the cockpit displays, the original
   menus and the intro with its music.
+- **Planes with weight, planes that break.** New in 0.7.6 and on by default: a physics-based flight model, wings that
+  come off, debris and crash sites. [Why I made it](#why-i-changed-the-flying-and-the-damage).
+- **The 1991 game, untouched.** Choose the Original picture in the launcher: with "100% vanilla experience" ticked, all our
+  enhancements are off.
 - **Two looks, one key.** It starts in sharp full resolution with lit clouds, shadows and sunsets. Press **Tab** in
   flight to reach the chunky 320x200 original.
 - **The real soundtrack.** The original music and sound effects are played from your own files.
@@ -30,6 +34,25 @@ studying how the DOS original really behaves. No emulator. Bring your own copy o
 |---|---|
 | Windows | Played and tested. Has the launcher with all the settings. |
 | macOS, Linux | Experimental: nobody has flown them yet. The next packages come with 0.8; until then, 0.7.4 or your own build. No launcher, but the game starts with the same settings; see [From the terminal](#from-the-terminal). |
+
+The new flight model and damage come with 0.7.6, which has no package yet: until then, build it yourself.
+
+## Why I changed the flying and the damage
+
+*A personal note.*
+
+Crashed planes were my very first thought when I played this game for the first time. I always wished it had them: debris
+falling out of the sky, and a crash site left on the ground. So now it does.
+
+The flight model came from something else. As much as I love this game, it gets rather repetitive without more physics in
+it. The hard part was making a model that feels and flies pretty much like the original, yet is based on physics, so that
+a greater variety of things can happen. A lot of effort went into working out what makes it feel like the original, and
+there were versions that simply felt wrong before this one felt right.
+
+That variety matters even more for the network mode I want to add next: no two fights should go the same way.
+
+Both are on by default. If you want the game exactly as it was, it is always there: the Original picture, with "100%
+vanilla experience" ticked.
 
 ## Which game files to use
 
@@ -91,6 +114,7 @@ have no launcher, this is how to reach the rest. Run it in the game's folder; on
 ./openretal --set scenery 2                        # enhanced+ weather: 0 random, 1 misty morning, 2 sunset, 3 clear
 ./openretal --set fullscreen 1                     # or press Alt+Enter in the game
 ./openretal --set hints 1                          # mission hints on O
+./openretal --set advanced-flight 0                # the original's flight model
 ./openretal --set volume.music 50                  # also volume.all, volume.effects
 ./openretal --set zulu-random 1 --set zulu-enemies 29   # Zulu Alert with 30 random enemies: this counts from 0
 ```

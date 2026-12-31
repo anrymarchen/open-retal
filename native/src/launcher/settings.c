@@ -17,7 +17,7 @@ static const Key KEYS[SET_COUNT] = {
   { "look", LOOK_PLUS, LOOK_GROUPS - 1 }, { "scenery", 0, 3 }, { "fullscreen", 0, 1 }, { "original.resolution", 0, 1 },
   { "original.plane-shadows", 0, 1 }, { "original.clutter", 1, 1 }, { "original.gear", 0, 1 }, ADVANCED("enhanced.", 0, 0), ADVANCED("plus.", 1, 1),
   { "original-flight", 0, 1 }, { "turn", 0, 3 }, { "music", DEVICE_ADLIB, DEVICE_MT32 }, { "engine", 0, 1 },
-  { "replacement-sounds", 0, 1 }, { "god", 0, 1 }, { "ammo", 0, 1 }, { "flight-model", 0, 1 }, { "device", 0, 1 },
+  { "replacement-sounds", 0, 1 }, { "god", 0, 1 }, { "ammo", 0, 1 }, { "advanced-flight", 1, 1 }, { "device", 0, 1 },
   { "effects", DEVICE_ADLIB, DEVICE_MT32 }, { "advanced-sounds", 1, 1 }, VOLUME("all"), VOLUME("effects"), VOLUME("music"), VOLUME("replaced"),
   VOLUME("wind"), VOLUME("engine-outside"), VOLUME("engine"), VOLUME("warning"), VOLUME("explosion-far"), VOLUME("explosion-middle"), VOLUME("explosion"), VOLUME("beep"), VOLUME("view"), VOLUME("lock"), VOLUME("cannon"), VOLUME("decoy"), VOLUME("missile"), VOLUME("rolling"), VOLUME("damage"), VOLUME("crash"), VOLUME("eject"), VOLUME("landed"),
   { "unlock-missions", 0, 1 }, { "zulu-random", 0, 1 }, { "zulu-enemies", 22, 63 }, { "zulu-ammo", 1, 1 }, { "hints", 0, 1 }, { "phase", 0, PHASES - 1 }, { "finale", 0, 2 },

@@ -1,6 +1,6 @@
 # OpenRetal: roadmap
 
-Status: the faithful port and the enhanced looks are playable from start to end; 0.7.5 is released. Next: version 0.8, below. Last updated 2026-12-31.
+Status: the faithful port and the enhanced looks are playable from start to end; 0.7.5 is released, 0.7.6 is built and waits for its release. Next: version 0.8, below. Last updated 2026-12-31.
 
 ## Version 0.8 (the owner's list, 2026-12-31; planned, nothing built)
 
@@ -15,7 +15,7 @@ Status: the faithful port and the enhanced looks are playable from start to end;
 | 5 | **Noise on the target display**, like the lines of a rewinding VHS tape | Nothing. A failing display has its own noise, the original's | A picture to approve. Proposed: a switch of its own, off in the original look. It must not look like damage |
 | 6 | **PC speaker effects** | The player's own driver knows the speaker, and the March 1991 files already play through it | A choice "PC speaker" in the Sound tab |
 | 7 | **MT-32 music and effects** | The driver has the MT-32 path; the launcher shows it as not built | A new library, Munt (LGPL), to approve. The player needs the MT-32's two ROM files: they are Roland's and never ship with us |
-| 8 | **Advanced flight model**, optional | Step 1, inertia and banking, is built and waits for the owner to fly it (docs/flight.md). "Classic", the original's, stays the default | The proposal below. Probably the biggest item; enemies and autopilot go by the original's flight |
+| 8 | **Advanced flight model**, optional | Step 1, inertia and banking, with loops, rough air, the enemy's planes and planes that break up, is in 0.7.6 (docs/flight.md), on by default (owner, 2026-12-31) | The proposal below. Probably the biggest item; enemies and autopilot go by the original's flight |
 | 9 | **Advanced sound engine** with Doppler (added 2026-12-31): outside sounds have a place in 3D, arrive late from far off, and change pitch as something passes | A design in docs/sound.md; the launcher has the choice, shown as not built | The new engine and explosion sounds: ours or freely licensed, the owner to pick by ear. Best after the fly-by camera (3), where a passing jet is heard at its best |
 | 10 | **Packages for macOS and Linux** | The workflow, started by hand; the repo is public, so its standard machines are free | The owner's word at the release |
 
