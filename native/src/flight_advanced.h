@@ -1,0 +1,12 @@
+// The "Advanced" flight model (docs/flight.md, "The advanced model"): ours, optional. The original's numbers, reached
+// the way a plane in the air reaches them. It reads and writes the same FlightState, so that all else goes on as it is;
+// what it needs besides (rates, fractions, the path) is in FlightState.air, where all zeros mean "settled".
+#ifndef ORT_FLIGHT_ADVANCED_H
+#define ORT_FLIGHT_ADVANCED_H
+#include "flight.h"
+
+// As flight_advance, and in its place. In the air it goes by single ticks (1/100 s) whatever `ticks` is; on the ground
+// it is still the original's step.
+FlightState flight_advance_advanced(const FlightTables *tables, const FlightState *state, const FlightControls *controls, int ticks, int turn_rate);
+
+#endif

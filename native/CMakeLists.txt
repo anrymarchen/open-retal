@@ -19,7 +19,7 @@ endif()
 
 # The game's rules and file reading. No SDL here: tests run it without a window.
 add_library(openretal_core STATIC
-  src/scale.c src/util.c src/jsmath.c src/retal.c src/world.c src/mesh.c src/files.c src/load.c src/text.c src/flight.c
+  src/scale.c src/util.c src/jsmath.c src/retal.c src/world.c src/mesh.c src/files.c src/load.c src/text.c src/flight.c src/flight_advanced.c
   src/visible.c src/combat/rules.c src/combat/threat.c src/combat/routes.c src/combat/core.c src/combat/mission.c src/combat/campaign.c src/menu/menu.c src/menu/art.c src/launcher/settings.c src/outcome.c src/assist.c src/highres/scene.c src/highres/clouds.c src/view.c src/draw.c src/hint.c src/hud.c src/views.c src/panel.c src/camera.c src/frame.c
   src/sound/logic.c src/sound/watch.c src/sound/driver.c src/sound/i8086.c src/sound/opl.c)
 target_include_directories(openretal_core PUBLIC src)
@@ -91,6 +91,9 @@ add_test(NAME files COMMAND test_files)
 add_executable(test_flight tests/test_flight.c)
 target_link_libraries(test_flight PRIVATE openretal_core warnings)
 add_test(NAME flight COMMAND test_flight ${CMAKE_CURRENT_SOURCE_DIR}/..)
+add_executable(test_flight_advanced tests/test_flight_advanced.c)
+target_link_libraries(test_flight_advanced PRIVATE openretal_core warnings)
+add_test(NAME flight_advanced COMMAND test_flight_advanced ${CMAKE_CURRENT_SOURCE_DIR}/..)
 add_executable(test_missions tests/test_missions.c)
 target_link_libraries(test_missions PRIVATE openretal_core warnings)
 add_test(NAME missions COMMAND test_missions ${CMAKE_CURRENT_SOURCE_DIR}/..)

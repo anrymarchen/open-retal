@@ -9,6 +9,7 @@ void assist_flight(FlightState *now, const FlightState *before) {
   now->reason = REASON_NONE;
   if (now->alt < SAFE_ALTITUDE) { now->alt = SAFE_ALTITUDE; now->altFrac = 0; }
   now->pitch = now->bank = 0;
+  now->air = (FlightAir){ 0 }; // no speed downwards is left
 }
 
 void assist_fight(CombatState *s, bool god, bool ammo) {

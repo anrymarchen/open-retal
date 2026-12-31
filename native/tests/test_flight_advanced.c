@@ -1,0 +1,291 @@
+// Flies the original's flight model and the advanced one side by side and compares the numbers that must stay the
+// same (within the tolerances given here), then what must be different: inertia, the path, the sink in a bank.
+// Prints the table. Needs the player's game files; without them it passes and says so.
+//   test_flight_advanced <project folder>
+#include <math.h>
+#include <string.h>
+
+#include "check.h"
+#include "files.h"
+#include "flight.h"
+#include "flight_advanced.h"
+
+typedef FlightState Advance(const FlightTables *, const FlightState *, const FlightControls *, int, int);
+static Advance *const MODEL[2] = { flight_advance, flight_advance_advanced };
+static FlightTables tables;
+enum { TURN = 40, STEP = 2, SECOND = 100 / STEP };
+static const FlightControls NONE = { 0 }, LEFT = { .left = true }, UP = { .down = true }; // down pulls up
+
+static double signed16(int32_t v) { return (int16_t)(uint16_t)v; }
+static double degrees(int32_t v) { return signed16(v) * 180 / 32768; }
+static FlightState start(int plane, int knots, int alt) {
+  FlightState s = flight_start(&tables, false, 2, -1);
+  s.plane = plane; s.speed = knots * 8; s.alt = alt;
+  s.x = s.z = s.xExt = s.zExt = 0;
+  return s;
+}
+static FlightState step(int m, FlightState s, FlightControls c) { return MODEL[m](&tables, &s, &c, STEP, TURN); }
+
+// old, new: a line of the table, and whether they agree to within so many percent or so much.
+static void same(const char *what, double old, double new_, double percent, double least) {
+  const double off = fabs(new_ - old), most = fmax(fabs(old) * percent / 100, least);
+  printf("%-52s %9.2f %9.2f   (%g%% or %g)%s\n", what, old, new_, percent, least, off <= most ? "" : "  WRONG");
+  if (off > most) failures++;
+}
+static void holds(const char *what, bool ok) { if (!ok) { printf("WRONG: %s\n", what); failures++; } }
+
+// Degrees a second once it is steady. Kept at its height, speed and (for a turn) bank.
+enum { ROLLING, PITCHING, TURNING };
+static double rate(int m, int kind, int plane, int knots, double bank, FlightControls c) {
+  FlightState s = start(plane, knots, 3000);
+  double sum = 0;
+  for (int i = 0; i < 3 * SECOND; i++) {
+    s.bank = (int32_t)lround(bank * 32768 / 180) & 0xffff; // for the roll too: at a bank of 90 both may stall
+    if (kind == TURNING || i % 25 == 0) s.pitch = 0; // not over the top
+    const FlightState b = s;
+    s = step(m, s, c);
+    if (i >= 2 * SECOND) sum += kind == ROLLING ? degrees(s.bank - b.bank) : kind == PITCHING ? degrees(s.pitch - b.pitch) : degrees(s.heading - b.heading);
+    s.speed = knots * 8; s.alt = 3000;
+  }
+  return sum;
+}
+
+// Level at this height, for so long: the speed at the end.
+static double speed_after(int m, int plane, int from, int alt, int throttle, bool brake, int seconds) {
+  FlightState s = start(plane, from, alt);
+  s.throttle = throttle; s.modes = brake ? 2 : 0;
+  for (int i = 0; i < seconds * SECOND; i++) { s = step(m, s, NONE); s.alt = alt; s.altFrac = 0; s.pitch = 0; s.fuel = 8000; }
+  return s.speed / 8.0;
+}
+// Units a second up at this pitch and speed.
+static double climb(int m, int plane, int knots, double pitch) {
+  FlightState s = start(plane, knots, 3000);
+  double up = 0;
+  for (int i = 0; i < 4 * SECOND; i++) {
+    s.pitch = (int32_t)lround(pitch * 32768 / 180) & 0xffff; s.speed = knots * 8;
+    s = step(m, s, NONE);
+    if (i >= 2 * SECOND) up += s.alt - 3000 + s.altFrac / 65536.0;
+    s.alt = 3000; s.altFrac = 0;
+  }
+  return up / 2;
+}
+static double climbed(int m, int plane) { // full throttle and the nose at 20 degrees: units in 20 s
+  FlightState s = start(plane, 500, 1000);
+  for (int i = 0; i < 20 * SECOND; i++) { s.pitch = 3641; s = step(m, s, NONE); }
+  return s.alt - 1000;
+}
+static double stall_speed(int m, int plane, int alt, bool flaps) {
+  FlightState s = start(plane, 300, alt);
+  s.throttle = 0; s.devices = flaps ? 2 : 0;
+  while (!(s.flags & 8) && s.speed > 0) { s.pitch = 0; s.alt = alt; s = step(m, s, NONE); }
+  return s.speed / 8.0;
+}
+static double fuel_used(int m) {
+  FlightState s = start(PLANE_F22, 400, 3000);
+  for (int i = 0; i < 60 * SECOND; i++) { s = step(m, s, NONE); s.pitch = 0; s.alt = 3000; }
+  return FUEL_START - (s.fuel + s.fuelLo / 65536.0);
+}
+
+// Flown with the arrow only: rolls to this bank, lets go, and tells how fast the height then changes. hold: a light
+// pull, an arrow for that many steps.
+enum { HERE = 2200 }; // so that it stays within one row of the tables, as in climb()
+static double sink(int m, int knots, int bank, int pull, double *nose) {
+  FlightState best = { 0 };
+  double off = 1e9;
+  for (int n = 0; n < 60; n++) {
+    FlightState s = start(PLANE_F22, knots, HERE);
+    for (int i = 0; i < 2 * SECOND; i++) { s = step(m, s, i < n ? LEFT : NONE); s.speed = knots * 8; s.alt = HERE; }
+    if (fabs(degrees(s.bank) - bank) < off) { off = fabs(degrees(s.bank) - bank); best = s; }
+  }
+  if (nose) *nose = degrees(best.pitch);
+  for (int i = 0; i < pull; i++) best = step(m, best, UP);
+  for (int i = 0; i < SECOND; i++) { best = step(m, best, NONE); best.speed = knots * 8; }
+  const double from = best.alt + best.altFrac / 65536.0;
+  for (int i = 0; i < SECOND; i++) { best = step(m, best, NONE); best.speed = knots * 8; }
+  return best.alt + best.altFrac / 65536.0 - from;
+}
+
+int main(int argc, char **argv) {
+  static Game game;
+  static Notes notes;
+  char error[700], name[80];
+  if (argc != 2 || !files_open_game(argv[1], &game, &notes, error, sizeof error)) { puts("skipped: no game files"); return 0; }
+  flight_load_tables(&tables, game.exe);
+  FlightControls hard = LEFT, both = UP;
+  hard.shift = both.shift = true;
+
+  printf("%-52s %9s %9s   (tolerance)\n", "", "original", "advanced");
+#define SAME(what, percent, least, ...) do { double v_[2]; for (int m = 0; m < 2; m++) v_[m] = __VA_ARGS__; same(what, v_[0], v_[1], percent, least); } while (0)
+  SAME("roll, degrees a second", 2, 0, rate(m, ROLLING, 0, 400, 0, LEFT));
+  SAME("roll with Ctrl", 2, 0, rate(m, ROLLING, 0, 400, 0, hard));
+  for (int v = 300; v <= 700; v += 200) {
+    snprintf(name, sizeof name, "nose up at %d kt, degrees a second", v);
+    SAME(name, 2, 0, rate(m, PITCHING, 0, v, 0, UP));
+  }
+  SAME("nose up at 400 kt with Ctrl", 2, 0, rate(m, PITCHING, 0, 400, 0, both));
+  for (int b = -75; b <= 75; b += 15) if (abs(b) > 15) {
+    snprintf(name, sizeof name, "turn at bank %d, degrees a second", b);
+    SAME(name, 3, 0, rate(m, TURNING, 0, 400, b, NONE));
+    snprintf(name, sizeof name, "turn at bank %d, pulling", b);
+    SAME(name, 3, 0, rate(m, TURNING, 0, 400, b, UP));
+  }
+  static const char *const planes[2] = { "F-22", "F-29" };
+  for (int p = 0; p < 2; p++) {
+#define NAMED(...) (snprintf(name, sizeof name, __VA_ARGS__), name)
+    for (int alt = 1000; alt <= 15000; alt = alt == 1000 ? 3000 : alt + 6000)
+      SAME(NAMED("%s: top speed at %d units, kt", planes[p], alt), 1, 0, speed_after(m, p, 500, alt, 500, false, 120));
+    SAME(NAMED("%s: from 300 kt, 3 s of full throttle", planes[p]), 1, 0, speed_after(m, p, 300, 3000, 500, false, 3));
+    SAME(NAMED("%s: from 500 kt, 3 s of brake, no throttle", planes[p]), 1, 0, speed_after(m, p, 500, 3000, 0, true, 3));
+    SAME(NAMED("%s: units climbed in 20 s, nose at 20 degrees", planes[p]), 3, 0, climbed(m, p));
+    SAME(NAMED("%s: stall speed at 1000 units, kt", planes[p]), 1, 1, stall_speed(m, p, 1000, false));
+    SAME(NAMED("%s: the same with flaps", planes[p]), 1, 1, stall_speed(m, p, 1000, true));
+    SAME(NAMED("%s: stall speed at 9000 units", planes[p]), 1, 1, stall_speed(m, p, 9000, false));
+  }
+  for (int v = 300; v <= 700; v += 200) {
+    SAME(NAMED("height, wings and nose level at %d kt, units/s", v), 3, 6, climb(m, 0, v, 0));
+    SAME(NAMED("height, nose at 10 degrees at %d kt", v), 5, 6, climb(m, 0, v, 10));
+    SAME(NAMED("height, nose at -10 degrees at %d kt", v), 5, 6, climb(m, 0, v, -10));
+  }
+  SAME("fuel in a minute", 1, 0, fuel_used(m));
+
+  // The bank: not the same. The original's loss of height against ours, from what it does with the wings level.
+  puts("\nheight lost in a bank against wings level, units a second (nose in the bank, degrees; after a pull of 0.1 s)");
+  for (int v = 400; v <= 800; v += 200) for (int b = 30; b <= 75; b += 15) {
+    double nose[2], lost[2];
+    for (int m = 0; m < 2; m++) lost[m] = climb(m, 0, v, 0) - sink(m, v, b, 0, &nose[m]);
+    const double pulled = climb(1, 0, v, 0) - sink(1, v, b, 5, NULL);
+    printf("  %d kt, bank %d: original %6.1f (%.2f), advanced %6.1f (%.2f; %.1f)\n", v, b, lost[0], nose[0], lost[1], nose[1], pulled);
+    holds("some height is lost, less than in the original", lost[1] > 2 && lost[1] < lost[0]);
+  }
+
+  // Inertia: the roll builds up and dies away, and nothing swings back.
+  FlightState s = start(0, 400, 3000);
+  puts("\nroll, degrees: arrow held 0.5 s, then let go; original, advanced");
+  FlightState o = s;
+  double let_go[2] = { 0 };
+  for (int i = 0; i < 2 * SECOND; i++) {
+    const FlightState was = s;
+    o = step(0, o, i < SECOND / 2 ? LEFT : NONE);
+    s = step(1, s, i < SECOND / 2 ? LEFT : NONE);
+    holds("the bank never swings back", signed16(s.bank - was.bank) >= 0);
+    if (i == SECOND / 2 - 1) { let_go[0] = degrees(o.bank); let_go[1] = degrees(s.bank); }
+    if (i % 5 == 4 && i < 60) printf("  %.1f s: %6.1f %6.1f\n", (i + 1) / (double)SECOND, degrees(o.bank), degrees(s.bank));
+  }
+  printf("  goes on after letting go: original %.1f, advanced %.1f\n", degrees(o.bank) - let_go[0], degrees(s.bank) - let_go[1]);
+  holds("the roll goes on for a little", degrees(s.bank) - let_go[1] > 3 && degrees(s.bank) - let_go[1] < 20);
+  holds("and has stopped", fabs((double)s.air.roll) < 1);
+
+  // The path is behind the nose while it moves and with it soon after.
+  s = start(0, 400, 3000);
+  s = step(1, s, NONE);
+  const double forward = hypot((double)s.air.path[0], (double)s.air.path[2]), before = (double)s.air.path[1];
+  for (int i = 0; i < SECOND / 2; i++) s = step(1, s, UP);
+  const double behind = degrees(s.pitch) - atan(((double)s.air.path[1] - before) / forward) * 180 / 3.14159265;
+  printf("\nafter a pull of 0.5 s the nose is at %.1f degrees, the path %.1f behind it\n", degrees(s.pitch), behind);
+  holds("the path follows a moment later", behind > 2 && behind < 15);
+
+  // The same flight however time is cut, to the bit.
+  FlightState cut[3];
+  static const int cuts[3] = { 1, 2, 5 };
+  for (int k = 0; k < 3; k++) {
+    cut[k] = start(1, 450, 3000);
+    for (int t = 0; t < 1000; t += cuts[k]) {
+      const FlightControls c = { .left = t / 100 % 4 == 1, .right = t / 100 % 5 == 3, .down = t / 100 % 3 == 1, .up = t / 100 % 7 == 6 };
+      cut[k] = flight_advance_advanced(&tables, &cut[k], &c, cuts[k], TURN);
+    }
+  }
+  for (int k = 1; k < 3; k++) holds("the same at any frame rate", !memcmp(&cut[k], &cut[0], sizeof cut[0]));
+
+  // Loops, rolls, dives and stalls: always whole numbers in their ranges, and the path never faster than the plane can be.
+  s = start(0, 500, 9000);
+  unsigned seed = 1;
+  FlightControls any = NONE;
+  for (int i = 0; i < 200000; i++) {
+    if (i % 40 == 0) {
+      seed = seed * 1103515245u + 12345u;
+      const unsigned r = seed >> 16;
+      any = (FlightControls){ .left = r & 1, .right = r & 2, .up = r & 4, .down = r & 8, .shift = r & 16 };
+      s.throttle = (int)(r >> 5 & 511) > 500 ? 500 : (int)(r >> 5 & 511);
+    }
+    const FlightState was = s;
+    s = step(1, s, any);
+    if (s.alt < 2000) s.alt = 9000;
+    s.fuel = 8000;
+    const double moved = hypot(hypot(flight_pose(&s).x - flight_pose(&was).x, flight_pose(&s).z - flight_pose(&was).z), 0);
+    if (s.ending || fabs(signed16(s.pitch)) > 16384 || s.speed < 0 || s.speed > 0x1fff || moved > 33 || s.x >> 16 || s.z >> 16) {
+      printf("WRONG: step %d of the wild flight\n", i);
+      failures++;
+      break;
+    }
+  }
+
+  // The autopilot levels, then holds the speed with the brake.
+  s = start(0, 400, 3000);
+  s.bank = 9000; s.pitch = 3000; s.throttle = 300;
+  const FlightEvent autopilot = { EVENT_AUTOPILOT, 0 };
+  FlightControls c = NONE;
+  c.events = &autopilot; c.event_count = 1;
+  o = step(0, s, c);
+  s = step(1, s, c);
+  int levelled = 0;
+  double other_side = 0;
+  for (int i = 0; i < 20 * SECOND; i++) {
+    o = step(0, o, NONE);
+    s = step(1, s, NONE);
+    other_side = fmin(other_side, degrees(s.bank));
+    if (!levelled && !(s.auto_ & 0x20)) levelled = i + 1;
+  }
+  printf("autopilot: level from bank 49, nose 16 in %.1f s, past level by %.1f; %d kt after 20 s\n", levelled / (double)SECOND, -other_side, s.speed >> 3);
+  holds("the autopilot levels", levelled && !s.bank && !s.pitch && other_side > -3);
+  same("speed after 20 s of autopilot, kt", o.speed / 8.0, s.speed / 8.0, 2, 0);
+
+  // From any attitude and speed it saves the plane about as well as the original's: whether it stays up, how soon it is level.
+  int starts = 0, lost[2] = { 0 }, only = 0;
+  double lower = 0, sum[2] = { 0 };
+  for (int v = 130; v <= 600; v += 47) for (int p = -60; p <= 60; p += 15) for (int b = 0; b <= 180; b += 30) {
+    double low[2], time[2];
+    bool down[2];
+    for (int m = 0; m < 2; m++) {
+      FlightState a = start(0, v, 2500);
+      a.pitch = (p * 32768 / 180) & 0xffff; a.bank = (b * 32768 / 180) & 0xffff; a.throttle = 400;
+      flight_apply(&a, autopilot);
+      low[m] = a.alt; time[m] = 30;
+      for (int i = 0; i < 30 * SECOND && !a.ending; i++) {
+        a = step(m, a, NONE);
+        low[m] = fmin(low[m], a.alt);
+        if (time[m] > 29.9 && !(a.auto_ & 0x20)) time[m] = i / (double)SECOND;
+      }
+      down[m] = a.ending != 0;
+      lost[m] += down[m];
+      sum[m] += time[m];
+    }
+    starts++;
+    only += down[1] && !down[0];
+    lower = fmax(lower, low[0] - low[1]);
+  }
+  printf("autopilot from %d attitudes at 2500 units: lost %d and %d (%d only ours), level after %.1f and %.1f s on average; ours at most %.0f units lower\n", starts, lost[0], lost[1], only, sum[0] / starts, sum[1] / starts, lower);
+  holds("the autopilot saves whatever the original's saves", !only && lower < 450);
+
+  // Take-off, and a landing braked to a stop: the original's rules.
+  const FlightEvent go[] = { { EVENT_BRAKE, 0 }, { EVENT_FULL, 0 } };
+  s = flight_start(&tables, true, 2, -1);
+  c.events = go; c.event_count = 2;
+  s = step(1, s, c);
+  for (int i = 0; i < 1500 && s.speed < 2200; i++) s = step(1, s, NONE);
+  for (int i = 0; i < SECOND; i++) s = step(1, s, UP);
+  for (int i = 0; i < 3 * SECOND; i++) s = step(1, s, NONE);
+  holds("it takes off", !s.ending && s.alt > 200);
+  s = flight_start(&tables, true, 2, -1);
+  s.alt = 60; s.speed = 1500; s.pitch = 0x10000 - 700; s.auto_ = 1; s.modes = 0;
+  for (int i = 0; i < 10 * SECOND && s.alt > 20; i++) s = step(1, s, NONE);
+  holds("it lands", s.alt == 20 && !s.ending);
+  c.event_count = 1;
+  s = step(1, s, c);
+  for (int i = 0; i < 20 * SECOND; i++) s = step(1, s, NONE);
+  holds("it stops", s.alt == 20 && !s.speed && !s.ending);
+  s = start(0, 400, 200);
+  s.pitch = 0x10000 - 5000;
+  for (int i = 0; i < 10 * SECOND && !s.ending; i++) s = step(1, s, NONE);
+  holds("the ground ends it", s.ending == 7);
+  return failures != 0;
+}

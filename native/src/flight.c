@@ -102,7 +102,7 @@ FlightInput flight_input(const FlightState *s, int dt88, int keys, int shift) {
   };
 }
 
-static int g_target(int c, int cmd, int limit) {
+int flight_g_target(int c, int cmd, int limit) {
   int a = s16(cmd) >> 1;
   a = max_(-0x2cff, min_(0x2cff, a));
   const int cu = u16(c);
@@ -193,7 +193,7 @@ FlightState flight_step(const FlightTables *tables, const FlightState *p, const 
   // load factor
   const int alt_hi = p->alt >> 8, spd = p->speed >> 9;
   const int limit = spd >= 10 ? 15 : tables->limit[((alt_hi & 0x38) >> 3) * 10 + spd];
-  int want = g_target(COS(bank_off), s.pitchCmd, limit);
+  int want = flight_g_target(COS(bank_off), s.pitchCmd, limit);
   if (p->alt <= 20 && p->speed < 0x230) want = 10;
   const int g = s8(p->g), far = abs_(s8((want - g) & 0xff));
   s.g = u16(far <= dt ? want : s8((want - g) & 0xff) < 0 ? g - dt : g + dt) & 0xff;
@@ -346,6 +346,14 @@ FlightState flight_start(const FlightTables *tables, bool runway, int theatre, i
   return s;
 }
 
+void flight_touch(const FlightTables *tables, FlightState *s) {
+  if (s->alt <= 20) {
+    s->reason = ground_test(tables, s, !(s->auto_ & LANDED));
+    if (s->reason) s->ending = s->reason == REASON_BRAKE || s->reason == REASON_OVERSPEED ? DAMAGED : CRASHED;
+    else s->auto_ |= LANDED;
+  } else s->auto_ &= ~LANDED;
+}
+
 static void apply_events(FlightState *s, void *context) {
   const FlightControls *c = context;
   for (int i = 0; i < c->event_count; i++) flight_apply(s, c->events[i]);
@@ -360,11 +368,7 @@ FlightState flight_advance(const FlightTables *tables, const FlightState *state,
   s.tick = state->tick + dt;
   const int often = s.plane == PLANE_F29 ? 5 : 6;
   s.options = (s.tick >> often) != (state->tick >> often) ? 0x40 : 0;  // speed hold decides every 64 ticks, the F-29's every 32
-  if (s.alt <= 20) {
-    s.reason = ground_test(tables, &s, !(state->auto_ & LANDED));
-    if (s.reason) s.ending = s.reason == REASON_BRAKE || s.reason == REASON_OVERSPEED ? DAMAGED : CRASHED;
-    else s.auto_ |= LANDED;
-  } else s.auto_ &= ~LANDED;
+  flight_touch(tables, &s);
   return s;
 }
 

@@ -22,11 +22,19 @@ typedef enum { REASON_NONE, REASON_RUNWAY, REASON_BANK, REASON_PITCH, REASON_SLO
   X(rollCmd) X(pitchCmd) X(rollTarget) X(pitchTarget) X(rollSlew) X(pitchSlew) X(throttle) X(fuel) X(fuelLo) X(ceiling) \
   X(devices) X(modes) X(auto_) X(pilot) X(autoSpeed) X(options) X(engine) X(state) X(flags) X(tick) X(turnCarry) X(groundBank) \
   X(ending) X(reason)
+// Of the advanced model only (flight_advanced.c); all zeros: settled, the path along the nose. No padding: states are compared whole.
+typedef struct {
+  float roll, pull, nod;                      // rates: 16-bit angle a tick; the pull in units of pitchCmd
+  float bank_rest, pitch_rest, heading_rest;  // fractions of the angles
+  float path[3];                              // the plane's movement in map units a tick: east, up, north
+  int32_t moving;                             // path holds something
+} FlightAir;
 typedef struct {
 #define FIELD(name) int32_t name;
   FLIGHT_FIELDS(FIELD)
 #undef FIELD
   int plane; // PLANE_F22 or PLANE_F29, not in the JavaScript
+  FlightAir air;
 } FlightState;
 enum { PLANE_F22, PLANE_F29 }; // in the order of the menu
 
@@ -51,6 +59,11 @@ typedef struct {
 } FlightFrame;
 // One frame of the flight step. p: the state after the previous frame (not changed).
 FlightState flight_step(const FlightTables *tables, const FlightState *p, const FlightFrame *frame);
+
+// Parts of the step that the advanced model shares: the load factor the plane goes for (cosine of the bank in Q15,
+// pitchCmd, the table's limit), and after a step what the ground says: landed, crashed, or in the air.
+int flight_g_target(int cosine, int cmd, int limit);
+void flight_touch(const FlightTables *tables, FlightState *s);
 
 void flight_apply(FlightState *s, FlightEvent event);
 // 'air': as the quick mission starts. 'runway': stopped, gear down and flaps up, on a theatre's first runway.
