@@ -24,12 +24,12 @@ typedef enum { REASON_NONE, REASON_RUNWAY, REASON_BANK, REASON_PITCH, REASON_SLO
   X(ending) X(reason)
 // Of the advanced model only (flight_advanced.c); all zeros: settled, the path along the nose. No padding: states are compared whole.
 typedef struct {
-  float roll, pull, nod;                      // rates: 16-bit angle a tick; the pull in units of pitchCmd
+  float roll, pull;                           // rate, 16-bit angle a tick; the stick's pull, 1 a full arrow
+  float bite;                                 // the lift of the pull so far, in weights
+  float lead;                                 // how far the nose is above the way of the plane, radians
   float bank_rest, pitch_rest, heading_rest;  // fractions of the angles
-  float path[3];                              // the plane's movement in map units a tick: east, up, north
+  float path[3];                              // the plane's last movement in map units a tick: east, up, north; to look at only
   float calm;                                 // 1 while the autopilot flies, on its way there and back between
-  int32_t moving;                             // path holds something
-  int32_t fallen;                             // out of a climb too steep and slow, and not flying again yet
 } FlightAir;
 typedef struct {
 #define FIELD(name) int32_t name;
@@ -88,7 +88,7 @@ Pose flight_pose(const FlightState *s);
 
 // High g darkens the picture, negative g reddens it (docs/flight.md, "Blackout"). Only the picture: both flight models,
 // and nothing in the flight knows of it. All zeros: none.
-typedef struct { int way, depth; } Blackout; // way: -100 dark .. 100 red; depth: 0..100
+typedef struct { int way, depth; double part; } Blackout; // way: -100 dark .. 100 red; depth: 0..100; part: of the next count
 void flight_blackout(Blackout *b, int g, int counts); // g in tenths; the original counts every second tick
 void flight_tint(const Blackout *b, int add[3]);      // what it adds to red, green and blue (0..255 each, cut off there)
 

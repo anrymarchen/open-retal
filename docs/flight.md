@@ -267,63 +267,65 @@ So the F-29 is the faster one and brakes harder. The JavaScript version flies th
 
 ## The advanced model (ours, optional)
 
-Not the original's: `native/src/flight_advanced.c`, chosen with `flight-model 1` (launcher, Gameplay, Flight model: Classic or Advanced; also the menu bar in
-flight). Built so far: inertia and banking, loops, rough air. Still the original's step: everything on the ground, take-off and landing rules. Not
-built: sprung wheels. Enemies and missiles do not know which model flies.
+Not the original's: `native/src/flight_advanced.c`, chosen with `flight-model 1` (launcher, Gameplay, Flight model: Classic or
+Advanced; also the menu bar in flight). As close to the original's feel as real flight allows (owner, 2026-12-31). Still the
+original's step: everything on the ground, take-off and landing rules. Not built: sprung wheels. Enemies and missiles do not know
+which model flies.
 
-**The same as the original:** steady roll and pitch rates, the turn with a full pull, thrust, drag, top speed, stall speed, brake, fuel, damage, speed
-hold and load factor. They come from the same tables and mostly the same whole-number formulas.
-`native/tests/test_flight_advanced.c` flies both and compares; it prints the table. Tolerances 1 to 5 percent.
+**The idea** is that of real flight models, such as JSBSim's F-16, in small (the principle; no code or data of theirs): lift goes with
+the angle of the wings to the air and the square of the speed, up to a limit. It pushes along the plane's own up, whatever the bank;
+the weight always pulls down; the two bend the way of the plane, and the nose is ahead of that by the wings' angle. All else follows:
+- **Weight:** 155 units a second a second, what the original's speeds going up and down come to; 1.6 times that in steep flying.
+- **A pull** adds 3.2 weights (Ctrl 4.8). That is the original's own pull; with this weight its turn at 400 kt comes out by itself. The
+  nose comes up at once, the lift 0.4 s behind.
+- **The wings' limit:** one weight from the stall speed on, more only from 165 kt at sea level, by the square of the speed and less in
+  thin air. So a slow pull does little, costs much speed, and never stalls the plane by itself.
+- **A bank** tilts the lift: it turns the plane, and what is left does not hold it up. Up to 55 degrees the game gives back 80% of
+  that, less from there, nothing at 85. On its side the plane falls: about 480 units in 2 s, the nose 15 to 30 degrees down.
+- **Stall:** below the original's stall speed at 1 g, for lack of lift, and for nothing else. The original raises that speed by its g
+  reading, which is 9 on the side with no pull at all.
+- **The g to read** is the lift's: about 6 for an arrow, 9 with Ctrl, when the wings can. Between them and the blackout: half dark
+  after 2 s of 9 g, black after 10; at 6.5 g 4.5 and 22 (`flight_strain`). Trained pilots pass out after about 10 s of 7 g and more.
 
-**Different:**
+**The same as the original**, in `native/tests/test_flight_advanced.c`, which flies both and prints the table: roll rate, nose rate
+from 500 kt on, turn with a pull at 400 kt (up to 16% less), climb and sink with the wings level, thrust, drag, top speed, stall speed,
+brake, fuel, damage, speed hold. **Not the same, for it would not be real:** its nose rate below 500 kt (at 300 kt it gives 60 degrees a
+second), and a turn that is as quick at any speed. Ours is slower when fast and when slow.
+
+**Loops** from 10,000 feet (2520 units), full throttle, only pulling: from 500 kt 148 kt over the top at 3650 units, out at 1900 with
+524 kt; from 700 kt 244 at 4770, out at 2670. From 400 kt and less the plane does not get round. Out of a dive of 60 degrees at 500 kt it
+takes 1230 units with an arrow and 900 with Ctrl. The original gains speed in a loop, and from 400 kt on ends in the ground.
+
+**Also:**
 - Rates build up and die away exponentially. (The original has a ramp of its own: 0.38 s to full roll, half of that back.)
-- The plane's movement is a vector of its own that follows the nose, or the original's climb and sink, a moment later.
-- In a bank part of the lost height is given back and the nose sinks a little; it comes up again as the wings level.
-- The quarter pull near level in a steep bank comes in smoothly between 40 and 50 degrees, not at once at 45.
-- Self-levelling (L, and the autopilot when it is switched on) eases in and out, and levels wings and nose together. The original
-  does the nose first and often stalls in a steep bank meanwhile: of 693 attitudes and speeds tried at 2500 units, it lost the
-  plane from 214, the advanced model from none.
-
-- A bank alone turns the plane 0.35 of what it does in the original (10 degrees a second at 45, not 28); a full pull makes up the
-  rest, so the hardest turn is the same. (Owner, 2026-12-31. A real jet turns less still: under 3 at 45 degrees and 400 kt.)
-- Steep flying (the nose beyond 20 to 45 degrees, or the plane on its back) has weight, 1.4 times the original's along the way of the
-  plane. A pull costs speed; below 480 kt the wings pull less; the nose is drawn to the ground on the back, or when the speed no longer
-  carries the plane; and the load factor is as high upside down as upright (the original has 0 g there, so full thrust for nothing).
-  Climbing steeply below 150 kt the plane has had enough: the nose drops, and hardly answers until 230 kt.
-- There the plane also goes where its weight takes it: the path bends late, later when slow, and sags; speed is lost and won by where
-  the plane goes, not where the nose points. So after a pull-out the nose is up and the plane still sinks: 0.54 s and 103 units at
-  300 kt, 0.32 s and 41 units at 450, next to none at 600. Not below 180 to 260 kt upright: the stall and the landing are as before.
-  Level flight and steady gentle climbs and dives are as before too.
-- A loop from 10,000 feet (2520 units), full throttle, only pulling: from 600 kt 129 over the top at 4426, out at 2315 with 584 kt; from
-  500 kt it just goes round, 68 kt over the top, out at 2027; from 400 kt the first try fails and the plane falls out of the climb.
-  Ctrl gets round from 400 kt, tighter, for more speed. The original gains speed in a loop, comes down at 850 kt, where its nose turns
-  slowly, and from 400 kt on ends in the ground. In a slow full roll at 500 kt the nose sinks about 15 degrees. The picture turns
-  evenly through the vertical; the views from behind swing round there, as the original's do, for they follow the heading.
+- Self-levelling (L, and the autopilot when it is switched on) turns the nose to level whatever the bank, as the original's does, but
+  the wings with it. The original does the nose first and often stalls in a steep bank meanwhile: of 693 attitudes and speeds tried at
+  2500 units, it lost the plane from 214, the advanced model from none.
+- The picture turns evenly through the vertical; the views from behind swing round there, as the original's do, for they follow the heading.
 - Rough air (`flight_bumps`): slow rocking and quick small jolts, in gusts, all of it low down and a third high up, none on the
   wheels. It shakes the picture only, at most about 1.6 degrees of bank and a third of a degree of the nose: course, aim, autopilot
   and landing never know of it. Up to half as much again in a cloud; it fades while the autopilot flies. `ROUGHNESS` is its strength.
   It comes from the tick count alone, so the same moment always shakes the same.
 
-**The original does not hold the height in a bank.** Its load factor (10/cos) is only a reading that costs thrust and raises the
-stall speed; its lift falls with the cosine of the bank. It looks held because at speed the plane climbs with the nose level: at
-800 kt it still climbs at a bank of 60. Height lost against wings level, units a second (F-22, 2100 to 2400 units up):
+**The original in a bank:** its load factor (10/cos) is only a reading that costs thrust and raises the stall speed; its lift falls with
+the cosine of the bank. It looks held because at speed the plane climbs with the nose level: at 800 kt it still climbs at a bank of 60.
+Height lost against wings level, units a second, after 2 s of the bank (F-22, 2100 to 2400 units up); ours goes on growing:
 
 | Speed, bank | Original | Advanced |
 |---|---|---|
-| 400 kt, 30 / 45 / 60 / 75 | 14 / 31 / 53 / 89 | 9 / 18 / 32 / 74 |
-| 600 kt, 30 / 45 / 60 / 75 | 23 / 53 / 91 / 146 | 14 / 31 / 53 / 119 |
-| 800 kt, 30 / 45 / 60 / 75 | 33 / 75 / 129 / 203 | 20 / 43 / 74 / 164 |
+| 400 kt, 30 / 45 / 60 / 75 | 14 / 31 / 53 / 89 | 26 / 55 / 97 / 277 |
+| 600 kt, 30 / 45 / 60 / 75 | 23 / 53 / 91 / 146 | 37 / 78 / 137 / 340 |
+| 800 kt, 30 / 45 / 60 / 75 | 33 / 75 / 129 / 203 | 47 / 100 / 176 / 399 |
 
-**To tune:** the constants at the top of the file: times of roll, pull and path, the share of height given back, up to which bank,
-how far the nose sinks, how firmly it levels, what weight does in steep flying, the turn of a bank alone, and the size, pace and gusts of the rough air.
+**To tune:** the constants at the top of the file.
 
 **Input.** Besides the arrows it takes a stick, `FlightControls.roll` and `pitch` from -1 to 1. The response is in proportion: half
 the stick, half the rate, for the pull in a turn too; all the way is the same as an arrow held, to the bit. A dead zone or a curve belongs to
 the joystick code, not here. On the ground, still the original's step, a stick counts as an arrow from half way on. The classic model
 knows only arrows.
 
-**State.** `FlightState.air` holds what whole numbers cannot: the rates, the fractions of the three angles and the movement. All
-zeros mean settled, so whoever sets the plane down somewhere (start, god mode, the ground) clears it. All other fields keep the
-original's meaning and stay the truth: the position is added to in 16.16 as ever, and an angle set from outside is taken.
-The step in the air is always 1/100 s, so the flight is the same to the bit however the frames cut the time; only the setting
-"Turn speed: once a frame" depends on the frames, as it says.
+**State.** `FlightState.air` holds what whole numbers cannot: roll rate, pull, lift, the nose's lead over the way of the plane, and the
+fractions of the three angles. All zeros mean settled, so whoever sets the plane down somewhere (start, god mode, the ground) clears it.
+All other fields keep the original's meaning and stay the truth: the position is added to in 16.16 as ever, and an angle set from outside is taken.
+The step in the air is always 1/100 s, so the flight is the same to the bit however the frames cut the time.
+The setting "Turn speed" is the original's and does nothing here.

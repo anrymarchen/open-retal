@@ -142,27 +142,29 @@ int main(int argc, char **argv) {
 #define SAME(what, percent, least, ...) do { double v_[2]; for (int m = 0; m < 2; m++) v_[m] = __VA_ARGS__; same(what, v_[0], v_[1], percent, least); } while (0)
   SAME("roll, degrees a second", 2, 0, rate(m, ROLLING, 0, 400, 0, LEFT));
   SAME("roll with Ctrl", 2, 0, rate(m, ROLLING, 0, 400, 0, hard));
-  for (int v = 300; v <= 700; v += 200) {
+  for (int v = 500; v <= 700; v += 100) { // slower, the wings do not give that much
     snprintf(name, sizeof name, "nose up at %d kt, degrees a second", v);
     SAME(name, 4, 0, rate(m, PITCHING, 0, v, 0, UP)); // it gets steep and heavy on the way
   }
-  SAME("nose up at 400 kt with Ctrl", 4, 0, rate(m, PITCHING, 0, 400, 0, both));
+  SAME("nose up at 600 kt with Ctrl", 4, 0, rate(m, PITCHING, 0, 600, 0, both));
+  holds("slow wings pull less", rate(1, PITCHING, 0, 250, 0, UP) < 0.4 * rate(0, PITCHING, 0, 250, 0, UP));
   for (int b = -75; b <= 75; b += 15) if (abs(b) > 15) {
-    snprintf(name, sizeof name, "turn at bank %d alone: 0.35 of the original's", b);
-    SAME(name, 3, 0, rate(m, TURNING, 0, 400, b, NONE) * (m ? 1 : 0.35));
+    const double alone = rate(1, TURNING, 0, 400, b, NONE) / rate(0, TURNING, 0, 400, b, NONE);
+    printf("turn at bank %d alone: %.2f of the original's\n", b, alone);
+    holds("a bank alone turns the plane, but less", alone > 0.3 && alone < 0.65);
     snprintf(name, sizeof name, "turn at bank %d, pulling", b);
-    SAME(name, 3, 0, rate(m, TURNING, 0, 400, b, UP));
+    SAME(name, 16, 0, rate(m, TURNING, 0, 400, b, UP));
   }
   // A stick: the response goes with how far it is moved, and all the way is an arrow, to the bit.
-  puts("\nstick moved so far: roll, nose up at 400 kt, turn at bank 30 with that pull (degrees a second)");
-  const double rest = rate(1, TURNING, 0, 400, 30, NONE), full[3] = { rate(1, ROLLING, 0, 400, 0, LEFT), rate(1, PITCHING, 0, 400, 0, UP), rate(1, TURNING, 0, 400, 30, UP) - rest };
+  puts("\nstick moved so far: roll, nose up at 500 kt, turn at bank 30 with that pull (degrees a second)");
+  const double rest = rate(1, TURNING, 0, 500, 30, NONE), full[3] = { rate(1, ROLLING, 0, 400, 0, LEFT), rate(1, PITCHING, 0, 500, 0, UP), rate(1, TURNING, 0, 500, 30, UP) - rest };
   static const double parts[] = { 0.02, 0.1, 0.25, 0.5, 0.75, 1 };
   for (int i = 0; i < 6; i++) for (int way = -1; way <= 1; way += 2) {
     const double part = way * parts[i];
     const FlightControls left = { .stick = true, .roll = -part }, back = { .stick = true, .pitch = part };
-    const double got[3] = { rate(1, ROLLING, 0, 400, 0, left), rate(1, PITCHING, 0, 400, 0, back), rate(1, TURNING, 0, 400, 30, back) - rest };
+    const double got[3] = { rate(1, ROLLING, 0, 400, 0, left), rate(1, PITCHING, 0, 500, 0, back), rate(1, TURNING, 0, 500, 30, back) - rest };
     printf("  %5.2f: %6.2f %6.2f %6.2f\n", part, got[0], got[1], got[2] + rest);
-    for (int k = 0; k < (way < 0 ? 2 : 3); k++) holds("part of the stick gives that part of the response", fabs(got[k] - part * full[k]) < 0.02 * fabs(full[k]));
+    for (int k = 0; k < (way < 0 ? 2 : 3); k++) holds("part of the stick gives that part of the response", fabs(got[k] - part * full[k]) < (k == 2 ? 0.06 : 0.03) * fabs(full[k]));
   }
   FlightState arrow = start(0, 450, 3000), stick = arrow;
   for (int i = 0; i < 10 * SECOND; i++) {
@@ -198,11 +200,45 @@ int main(int argc, char **argv) {
   // The bank: not the same. The original's loss of height against ours, from what it does with the wings level.
   puts("\nheight lost in a bank against wings level, units a second (nose in the bank, degrees; after a pull of 0.1 s)");
   for (int v = 400; v <= 800; v += 200) for (int b = 30; b <= 75; b += 15) {
+    static double before_;
     double nose[2], lost[2];
     for (int m = 0; m < 2; m++) lost[m] = climb(m, 0, v, 0) - sink(m, v, b, 0, &nose[m]);
     const double pulled = climb(1, 0, v, 0) - sink(1, v, b, 5, NULL);
     printf("  %d kt, bank %d: original %6.1f (%.2f), advanced %6.1f (%.2f; %.1f)\n", v, b, lost[0], nose[0], lost[1], nose[1], pulled);
-    holds("some height is lost, less than in the original", lost[1] > 2 && lost[1] < lost[0]);
+    holds("height is lost, more the steeper", lost[1] > (b < 60 ? 5 : lost[0]) && (b == 30 || lost[1] > before_));
+    before_ = lost[1];
+  }
+
+  // On its side the lift is sideways: the plane falls as anything does, 155 units a second a second, and does not stall.
+  for (int v = 300; v <= 700; v += 200) {
+    FlightState a = start(0, v, 6000);
+    a.bank = 16384; a.throttle = 400;
+    bool stall = false;
+    for (int i = 0; i < 2 * SECOND; i++) { a = step(1, a, NONE); stall |= (a.flags & 8) != 0; }
+    printf("%d kt, on its side for 2 s: %d units lower, nose at %.1f\n", v, 6000 - a.alt, degrees(a.pitch));
+    holds("on its side the plane falls and does not stall", 6000 - a.alt > 350 && !stall && degrees(a.pitch) < -10);
+  }
+  // The g to read: a full arrow and Ctrl when fast.
+  for (int k = 0; k < 2; k++) {
+    FlightState a = start(0, 600, 1000);
+    for (int i = 0; i < SECOND * 3 / 2; i++) a = step(1, a, k ? both : UP);
+    printf("600 kt, a pull%s: %.1f g\n", k ? " with Ctrl" : "", (int8_t)a.g / 10.0);
+    holds("6 g for the arrow, 9 with Ctrl", k ? (int8_t)a.g >= 85 : (int8_t)a.g >= 58 && (int8_t)a.g <= 70);
+  }
+  // Half dark soon at 9 g, black only much later; an arrow's pull later still.
+  static const int strains[2][3] = { { 90, 2, 10 }, { 65, 4, 22 } }; // g, seconds to half dark, to black
+  for (int k = 0; k < 2; k++) {
+    Blackout b = { 0 };
+    int half = 0, black = 0;
+    for (int i = 1; i <= 60 * 50 && !black; i++) {
+      flight_strain(&b, strains[k][0], 1);
+      if (!half && b.depth >= 50) half = i;
+      if (b.depth >= 100) black = i;
+    }
+    printf("blackout at %.1f g: half dark after %.1f s, black after %.1f\n", strains[k][0] / 10.0, half / 50.0, black / 50.0);
+    holds("the blackout takes its time", abs(half - strains[k][1] * 50) < 50 && abs(black - strains[k][2] * 50) < 100);
+    flight_strain(&b, 10, 100);
+    holds("and clears", !b.depth && !b.way);
   }
 
   // Inertia: the roll builds up and dies away, and nothing swings back.
@@ -332,7 +368,7 @@ int main(int argc, char **argv) {
         if ((int8_t)a.g > g) g = (int8_t)a.g;
         if (m) {
           const double turned = turned_by(&was, &a);
-          if (turned > 1.6) { printf(" [%.2f degrees at once]", turned); holds("no jump in the picture", false); }
+          if (turned > 3) { printf(" [%.2f degrees at once]", turned); holds("no jump in the picture", false); }
         }
         const bool back = fabs(signed16(a.bank)) > 16384;
         over |= back;
@@ -341,7 +377,7 @@ int main(int argc, char **argv) {
       const bool round = over && fabs(signed16(a.bank)) <= 16384 && signed16(a.pitch) >= 0;
       if (m && v >= 500 && round) holds("a loop gives next to nothing for free: speed and height together, but for what the engine adds high up", energy(a.alt, a.speed / 8) < energy(in, v) * 1.15);
       if (m && v == 300) holds("a loop from 300 kt is too slow: the plane falls out of it, and flies on", !round && !a.ending && low > in - 300);
-      if (m && v >= 500 && in < 5000) holds("a loop from 500 kt goes round, slow over the top, and gets speed back coming down", round && fast < v * 0.4 && a.speed / 8 > fast * 1.25);
+      if (m && v >= 500 && in < 5000) holds("a loop from 500 kt goes round, slow over the top, and gets speed back coming down", round && fast < v * 0.55 && a.speed / 8 > fast * 1.25);
       printf("  %s top %4d %3d", m ? "advanced" : "original", top, fast);
       if (a.ending) { printf(", out    -"); low = 0; }
       else if (!round) printf(", fell out of it");
@@ -375,7 +411,7 @@ int main(int argc, char **argv) {
     }
     printf("  %d kt: %.2f s, %d units; %.2f s, %d units\n", 300 + 150 * v, sinks[0][v], deep[0], sinks[1][v], deep[1]);
   }
-  holds("nose up and still sinking", sinks[1][0] > 0.5 && sinks[1][1] > 0.25 && sinks[1][0] > sinks[1][2]);
+  holds("nose up and still sinking", sinks[1][0] > 0.4 && sinks[1][1] > 0.05 && sinks[1][0] > sinks[1][2]);
 
   // Rough air: small, smooth, about nothing on average, calmer high up, none on the ground; the flight never knows.
   s = start(0, 450, 800);

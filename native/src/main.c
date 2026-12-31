@@ -400,7 +400,7 @@ static void simulate(Game_ *g, double ms, Actions act) {
     const int moved = g->classic_gear ? GEAR_TICKS : ticks; // at once in the original
     g->gear_ticks = SDL_clamp(g->gear_ticks + (flight_pose(&g->now).gear ? moved : -moved), 0, GEAR_TICKS);
     // Under the parachute there is 1 g.
-    flight_blackout(&g->blackout, g->chute ? 10 : (int8_t)g->now.g, g->ticks_flown / 2 - (g->ticks_flown - ticks) / 2);
+    (g->settings.value[SET_MODEL] ? flight_strain : flight_blackout)(&g->blackout, g->chute ? 10 : (int8_t)g->now.g, g->ticks_flown / 2 - (g->ticks_flown - ticks) / 2);
     if (g->arming && g->ticks_flown - g->armed_at > ARMED_TICKS) g->arming = false;
     if (g->chute) {
       g->event_count = 0;

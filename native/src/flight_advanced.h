@@ -5,6 +5,10 @@
 #define ORT_FLIGHT_ADVANCED_H
 #include "flight.h"
 
+// The blackout of this model, in place of flight_blackout: a trained pilot in a suit. It gets half dark soon, stays about
+// there for long, and goes black only when the pull goes on.
+void flight_strain(Blackout *b, int g, int counts);
+
 // As flight_advance, and in its place. In the air it goes by single ticks (1/100 s) whatever `ticks` is; on the ground
 // it is still the original's step.
 FlightState flight_advance_advanced(const FlightTables *tables, const FlightState *state, const FlightControls *controls, int ticks, int turn_rate);
