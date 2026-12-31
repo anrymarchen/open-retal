@@ -2,6 +2,7 @@
 // there, and so is all its goals ask for. Needs the player's game files; without them it passes and
 // says so.
 //   test_missions <project folder>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -12,6 +13,7 @@
 #include "hint.h"
 #include "menu/menu.h"
 #include "picture.h"
+#include "visible.h"
 
 static Game game;
 static Notes notes;
@@ -173,10 +175,39 @@ static bool strikes(void) {
   return there;
 }
 
+// The plane on the runway from outside, nothing asked for: how high its shadow and its wheels are.
+// The original's shadow is just under the wheels; an enhanced look has both on the ground.
+static void stand(const ClassicData *data, const VisibleLook *look, double *shadow, double *wheels) {
+  static Scene scene;
+  scene.theatre = 2;
+  scene.external = true;
+  scene.gear_out = GEAR_STEPS;
+  scene.plane = (Body){ .altitude = 20 };
+  scene.eye = (Body){ .z = -180, .altitude = 36 };
+  Visible v;
+  visible_build(&v, data, &scene, look);
+  *shadow = *wheels = INFINITY;
+  const List *lists[] = { &v.mesh.shadows, &v.mesh.solid, &v.mesh.lines };
+  for (int l = 0; l < 3; l++) for (size_t i = 0; i < lists[l]->n; i += 7) {
+    const double *p = lists[l]->v + i;
+    double *low = l ? wheels : shadow;
+    if (fabs(p[0]) < 70 && fabs(p[2]) < 70) *low = fmin(*low, p[1]);
+  }
+  visible_free(&v);
+}
+
 int main(int argc, char **argv) {
   char error[700];
   if (argc != 2 || !files_open_game(argv[1], &game, &notes, error, sizeof error)) { puts("skipped: no game files"); return 0; }
   if (!load_classic_checked(&data, &game, error, sizeof error)) { puts(error); return 1; }
+  const VisibleLook enhanced = { .own_shadows = true };
+  double shadow, wheels;
+  stand(&data, NULL, &shadow, &wheels);
+  printf("runway: shadow %g, wheels %g\n", shadow, wheels);
+  CHECK(shadow >= 7 && shadow <= 8 && wheels >= shadow && wheels < shadow + 3);
+  stand(&data, &enhanced, &shadow, &wheels);
+  printf("enhanced: shadow %g, wheels %g\n", shadow, wheels);
+  CHECK(fabs(shadow) <= 1 && fabs(wheels) <= 1);
   menu_load(&menu, &game, (Bytes){ 0 });
   combat_load_tables(&tables, game.exe);
 

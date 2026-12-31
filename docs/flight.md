@@ -224,8 +224,6 @@ pitch -12, pitch +7 while slow; no crash at bank 3 or pitch -8; "damaged" for br
 - What happens after stopping on the runway (a ground-crew or mission-end branch at speed 0).
 - How damage from enemy fire changes the flight values beyond the flags above.
 - The self-levelling also starts when the byte at 581B is 100; what that is.
-- The speed-hold period: the file tests tick bit 80h, the running game has that byte patched to
-  40h; what patches it.
 - Take-off and landing on the other runways and theatres (same code).
 
 ## Differences from the other release's notes

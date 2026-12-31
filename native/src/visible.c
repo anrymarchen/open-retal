@@ -109,8 +109,17 @@ static bool pick(Picking *k, const Object *object, double rows[3][3], const doub
 static void cast(Picking *k, int model, double x, double z, double height, double rows[3][3], bool thrown, double reach) {
   Object one = { 0 };
   for (int i = 0; i < OBJECT_LEVELS; i++) one.levels[i] = (Level){ 0, model, 0 };
-  const double pos[3] = { x - 32768, thrown ? -height : 0, z - 32768 };
+  const double pos[3] = { x - 32768, -height, z - 32768 };
   if (pick(k, &one, rows, pos, reach, false) && thrown) k->records[k->count - 1].flags |= MESH_SHADOW_ONLY;
+}
+
+// On the runway the plane is at 20 and its wheels end 9 above the ground. The original lays the
+// shadow just under them (34AE). An enhanced look sets the plane down instead: a shadow in the
+// air would show there. The higher the plane, the less it is moved, from 60 on not at all.
+#define SHADOW_HEIGHT 8
+static double settled(const Body *plane, const VisibleLook *look) {
+  if (!look || !look->own_shadows) return plane->altitude;
+  return plane->altitude - 9 * fmax(0, fmin(1, (60 - plane->altitude) / 40));
 }
 
 // Which of the sprite sizes and frames shows an explosion at this depth along the view; false
@@ -198,7 +207,9 @@ void visible_build(Visible *out, const ClassicData *data, const Scene *scene, co
   const int grounded = k.count;
   const Body *a = &scene->abandoned;
   const Body *own_plane = scene->external ? &scene->plane : s; // else the eye is in it
-  if ((look && look->own_shadows) || scene->plane_shadows) {
+  // The original has the plane's shadow in the views from outside (348C); the others are ours.
+  const bool ours = (look && look->own_shadows) || scene->plane_shadows;
+  if (ours || (scene->external && !scene->ejected)) {
     // Where the look throws shadows real shapes in the air throw them, and are not themselves
     // drawn; elsewhere flat ones lie straight below.
     const bool thrown = look && look->throws;
@@ -209,16 +220,17 @@ void visible_build(Visible *out, const ClassicData *data, const Scene *scene, co
       const double east = thrown ? look->sun_fall[0] : 0, north = thrown ? look->sun_fall[1] : 1;
       const double run = js_hypot2(east, north), e = east / run, n = north / run;
       double facing[3][3] = { { n, 0, -e }, { 0, 1, 0 }, { e, 0, n } };
-      cast(&k, thrown ? data->canopy_air : data->canopy_ground, x, z, s->altitude + 4.5, level, thrown, range);
-      cast(&k, thrown ? data->pilot_air : data->pilot_ground, x, z, s->altitude + 0.8, facing, thrown, range);
+      cast(&k, thrown ? data->canopy_air : data->canopy_ground, x, z, thrown ? s->altitude + 4.5 : 0, level, thrown, range);
+      cast(&k, thrown ? data->pilot_air : data->pilot_ground, x, z, thrown ? s->altitude + 0.8 : 0, facing, thrown, range);
     } else if (!(scene->external && thrown)) { // seen from outside, the plane itself throws it
       const Body *p = own_plane;
       double rows[3][3];
       frame_of(thrown ? -(p->pitch * 2048 / 360) : 0, p->heading * 2048 / 360, thrown ? -(p->bank * 2048 / 360) : 0, rows);
-      cast(&k, thrown ? data->plane.levels[OBJECT_LEVELS - 1].model : data->plane_shadow, p->x, p->z, p->altitude, rows, thrown, range);
+      cast(&k, thrown ? data->plane.levels[OBJECT_LEVELS - 1].model : data->plane_shadow, p->x, p->z,
+        thrown ? settled(p, look) : look && look->own_shadows ? 0 : SHADOW_HEIGHT, rows, thrown, range);
     }
     // (A thrown-shadow look shades the falling plane as it does any other.)
-    if (scene->has_abandoned && !thrown) {
+    if (ours && scene->has_abandoned && !thrown) {
       double rows[3][3];
       frame_of(0, a->heading * 2048 / 360, 0, rows);
       cast(&k, data->plane_shadow, a->x, a->z, 0, rows, thrown, range);
@@ -236,7 +248,7 @@ void visible_build(Visible *out, const ClassicData *data, const Scene *scene, co
   if (scene->external) {
     double rows[3][3];
     frame_of(-own_plane->pitch * 2048 / 360, own_plane->heading * 2048 / 360, -(own_plane->bank * 2048 / 360), rows);
-    const double pos[3] = { own_plane->x - 32768, -own_plane->altitude, own_plane->z - 32768 };
+    const double pos[3] = { own_plane->x - 32768, -settled(own_plane, look), own_plane->z - 32768 };
     pick(&k, scene->gear_out ? &data->plane_gear[scene->gear_out - 1] : &data->plane, rows, pos, range, false);
   }
   // The plane left behind, nose first: pose values, degrees. (A pose banks right wing down,
