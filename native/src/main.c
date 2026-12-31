@@ -415,7 +415,7 @@ static Outcome outcome_of(const Game_ *g) {
 }
 
 static void simulate(Game_ *g, double ms, Actions act) {
-  combat.flight = set_of(g, SET_MODEL) && set_of(g, SET_ALL_PLANES) ? &tables : NULL;
+  combat.flight = set_of(g, SET_ALL_PLANES) ? &tables : NULL; // whatever model the player's plane flies by
   combat.breaks = set_of(g, SET_DAMAGE);
   g->waiting += ms;
   while (g->waiting >= STEP_MS && !g->now.ending) {
@@ -970,7 +970,8 @@ static void show_menu(Screen *screen, Game_ *g, bool print) {
   LINE("Gameplay");
   CHOICE("Gameplay", "Flight model: Classic", SET_MODEL, 0, alone);
   CHOICE("Gameplay", "Flight model: Advanced", SET_MODEL, 1, alone);
-  SWITCH("Gameplay", "Advanced for all planes", SET_ALL_PLANES, !now[SET_MODEL]);
+  CHOICE("Gameplay", "Enemy pilots: Classic", SET_ALL_PLANES, 0, alone);
+  CHOICE("Gameplay", "Enemy pilots: Advanced", SET_ALL_PLANES, 1, alone);
   SWITCH("Gameplay", "Plane damage and debris", SET_DAMAGE, alone);
   SWITCH("Gameplay", "Black screen after a crash", SET_BLACK, alone);
   LINE("Gameplay");
@@ -1242,7 +1243,7 @@ static const char HELP[] =
   "  --unlimited-ammo   for testing: weapons, cannon, chaff and flares stay full\n"
   "  --mission N        0 the quick mission (enemy aircraft, default), else a group of ground units\n"
   "  --set advanced-flight 0  the Classic flight model, the original's; 1, the default, is Advanced\n"
-  "  --set flight-all-planes 0  with Advanced: the enemy's planes still fly as in the original\n"
+  "  --set flight-all-planes 0  the enemy's pilots fly and fight as in the original\n"
   "  --set plane-damage 0  planes lose no wings and leave no debris, in either flight model\n"
   "  --original-flight  the original's step and turn rate, not the smooth flight\n"
   "  --picture NAME     original, clear (Enhanced), evening, rich, rich2 or random (the menus' default);\n"

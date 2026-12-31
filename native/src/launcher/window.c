@@ -64,7 +64,7 @@ static const Item ITEMS[] = {
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Start", SET_GROUND, 0, "In the air|On the ground", SET_SCATTER },
   { C_NOTE, PAGE_FLIGHT, ANY, false, "\nEnhancements", 0, 0, NULL }, // what changes play; what only changes the picture is in its Advanced settings
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Flight model", SET_MODEL, 0, "Classic|Advanced" },
-  { C_CHECK, PAGE_FLIGHT, ANY, false, "For all planes", SET_ALL_PLANES, 0, NULL, SET_MODEL },
+  { C_COMBO, PAGE_FLIGHT, ANY, false, "Enemy pilots", SET_ALL_PLANES, 0, "Classic|Advanced" },
   { C_CHECK, PAGE_FLIGHT, ANY, false, "Plane damage and debris", SET_DAMAGE, 0, NULL },
   { C_CHECK, PAGE_FLIGHT, ANY, false, "Black screen after a crash", SET_BLACK, 0, NULL },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Mission hints (O)", SET_HINTS, 0, "Classic (none)|Enabled" },

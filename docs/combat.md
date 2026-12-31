@@ -357,7 +357,7 @@ frame (FA12, F159), so bit 6 is set every 64 ticks and bit 7 every 128. So these
   and not checked against the game's wording.
 
 ### Flown by the advanced model (ours, optional)
-With the Advanced flight model and its "For all planes" (on by default; owner, 2026-12-31) the enemy's planes have weight, lose
+With "Enemy pilots: Advanced" (`flight-all-planes`, on by default, whatever the player's own flight model; owner, 2026-12-31) the enemy's planes have weight, lose
 speed in turns and sink like the player's. They have pilots of their own, `native/src/combat/ai.c`: the original's rules above know
 nothing of weight. A pilot only moves stick and throttle; `flight_advanced.c` does the rest. Nobody cheats.
 
@@ -409,7 +409,7 @@ stands still on the crash; owner, 2026-12-31; a view of the crash from outside w
   has it (`threat_rammed`). With "Plane damage and debris" off nothing happens to the other plane, as in the original (owner, 2026-12-31).
 - The pieces hit nothing and score nothing, and have random numbers of their own.
 
-With Classic, or "For all planes" off, they move as the original's do, its faults included.
+With "Enemy pilots: Classic" they move as the original's do, its faults included.
 
 In the port, not as the original:
 - The quick mission's 23 aircraft appear at the program's fixed places (44A3h, copied in at 448Ah; x, height, z),

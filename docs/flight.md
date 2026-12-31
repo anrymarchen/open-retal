@@ -270,8 +270,8 @@ So the F-29 is the faster one and brakes harder. The JavaScript version flies th
 Not the original's: `native/src/flight_advanced.c`, the default (owner, 2026-12-31; `advanced-flight 0` is Classic; launcher, Gameplay, Flight model: Classic or
 Advanced; also the menu bar in flight). As close to the original's feel as real flight allows (owner, 2026-12-31). Still the
 original's step: everything on the ground, take-off and landing rules. Not built: sprung wheels. The
-enemy's planes fly by the same laws, each kind with its own numbers (table `PLANE`), unless "For all planes" is off
-(`flight-all-planes 0`): docs/combat.md, "Flown by the advanced model" and "Planes that break". Missiles keep the original's motion.
+enemy's planes fly by the same laws, each kind with its own numbers (table `PLANE`), unless "Enemy pilots" is Classic
+(`flight-all-planes 0`), a choice of its own: docs/combat.md, "Flown by the advanced model" and "Planes that break". Missiles keep the original's motion.
 
 **The idea** is that of real flight models, such as JSBSim's F-16, in small (the principle; no code or data of theirs), and the owner's
 words: three vectors, thrust, inertia and gravity.
