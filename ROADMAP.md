@@ -15,7 +15,7 @@ Status: the faithful port and the enhanced looks are playable from start to end;
 | 5 | **Noise on the target display**, like the lines of a rewinding VHS tape | Nothing. A failing display has its own noise, the original's | A picture to approve. Proposed: a switch of its own, off in the original look. It must not look like damage |
 | 6 | **PC speaker effects** | The player's own driver knows the speaker, and the March 1991 files already play through it | A choice "PC speaker" in the Sound tab |
 | 7 | **MT-32 music and effects** | The driver has the MT-32 path; the launcher shows it as not built | A new library, Munt (LGPL), to approve. The player needs the MT-32's two ROM files: they are Roland's and never ship with us |
-| 8 | **Advanced flight model**, optional | The launcher shows it as not built. The original's stays the default | The proposal below. Probably the biggest item; enemies and autopilot go by the original's flight |
+| 8 | **Advanced flight model**, optional | Step 1, inertia and banking, is built and waits for the owner to fly it (docs/flight.md). The original's stays the default | The proposal below. Probably the biggest item; enemies and autopilot go by the original's flight |
 | 9 | **Packages for macOS and Linux** | The workflow, started by hand; the repo is public, so its standard machines are free | The owner's word at the release |
 
 If 0.8 grows too long, 8 is the one to move to 0.9: nothing else waits for it.
@@ -37,7 +37,11 @@ rate, stay the same. It is as easy to fly as the original, or easier because mor
 - Fixed small time steps, so that it flies the same at any frame rate.
 - Enemies, missiles and the autopilot keep the original's rules. Missions must stay winnable with either model.
 
-Order: inertia and bank first, for the owner to fly; then the landing; turbulence last.
+Order, the owner flies each step before the next:
+- [ ] 1. Inertia and bank. Built 2026-12-31, not flown by the owner yet. Measured on the way: the original does lose height in a bank;
+  the advanced model loses less than half as much up to 60 degrees.
+- [ ] 2. The landing.
+- [ ] 3. Turbulence.
 
 ## Version 0.8.5 (the owner's list, 2026-12-31; not complete yet)
 

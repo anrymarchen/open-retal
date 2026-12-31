@@ -113,8 +113,8 @@ scenery or a random one each flight), Gameplay (with Enhancements: only what cha
 changes the picture, such as the moving landing gear, goes to Picture's Advanced settings: owner, 2026-12-31), Controls, Sound (effects and music chosen apart),
 Extras (unlock all missions, god mode, unlimited ammo, and buttons that open the JavaScript viewers in the browser: graphics and
 aircraft model, scenery and objects; not ported, they need `node tools/trial/build.js` once). Kept in `settings.txt` beside `menu.txt` (`ORT_SETTINGS` for checks); `--launcher-shot
-PREFIX` saves a picture of each tab. What is not built is named so in the window: other flight
-models, joystick, changing keys, MT-32, the advanced sound engine. The sound choices
+PREFIX` saves a picture of each tab. What is not built is named so in the window:
+joystick, changing keys, MT-32, the advanced sound engine. The sound choices
 are kept but nothing plays yet.
 
 Not ported yet: sound, joystick.

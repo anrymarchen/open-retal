@@ -131,7 +131,7 @@ Key events (G F B A Z and the throttle keys) land just before or just after step
 
 ### Stall, climb and sink
 
-- Column = `min((|g| - 5, at least 0) / 10, 7)`; row = altitude high byte, 4096 units a step, top
+- Column = `min((|g| - 5, at least 0) / 10, 7)`; row = altitude high byte / 4: 1024 units (4096 feet) a step, top
   row from 9000h. `ref = (table - 23 if flaps down) * 32`; `ceiling = table2 * 32`.
 - `K` = coarse `cos(pitch) * cos(bank)` (high bytes).
 - Speed >= ref: `lift = hi((speed - ref) * 4) * K - 0C00h`.
@@ -253,3 +253,41 @@ EEEDh holds the choice of the menu: 0 the F-22, 4 the F-29. The start of a fligh
 | speed hold decides every | 64 ticks | 32 ticks | mask at 5013h |
 
 So the F-29 is the faster one and brakes harder. The JavaScript version flies the F-22 only.
+
+## The advanced model (ours, optional)
+
+Not the original's: `native/src/flight_advanced.c`, chosen with `flight-model 1` (launcher, Gameplay; also the menu bar in
+flight). Built so far: inertia and banking. Still the original's step: everything on the ground, take-off and landing rules. Not
+built: sprung wheels, turbulence. Enemies and missiles do not know which model flies.
+
+**The same as the original:** steady roll, pitch and turn rates, thrust, drag, top speed, stall speed, brake, fuel, damage, speed
+hold and load factor. They come from the same tables and mostly the same whole-number formulas.
+`native/tests/test_flight_advanced.c` flies both and compares; it prints the table. Tolerances 1 to 5 percent.
+
+**Different:**
+- Rates build up and die away exponentially. (The original has a ramp of its own: 0.38 s to full roll, half of that back.)
+- The plane's movement is a vector of its own that follows the nose, or the original's climb and sink, a moment later.
+- In a bank part of the lost height is given back and the nose sinks a little; it comes up again as the wings level.
+- The quarter pull near level in a steep bank comes in smoothly between 40 and 50 degrees, not at once at 45.
+- Self-levelling (L, and the autopilot when it is switched on) eases in and out, and levels wings and nose together. The original
+  does the nose first and often stalls in a steep bank meanwhile: of 693 attitudes and speeds tried at 2500 units, it lost the
+  plane from 214, the advanced model from none.
+
+**The original does not hold the height in a bank.** Its load factor (10/cos) is only a reading that costs thrust and raises the
+stall speed; its lift falls with the cosine of the bank. It looks held because at speed the plane climbs with the nose level: at
+800 kt it still climbs at a bank of 60. Height lost against wings level, units a second (F-22, 2100 to 2400 units up):
+
+| Speed, bank | Original | Advanced |
+|---|---|---|
+| 400 kt, 30 / 45 / 60 / 75 | 14 / 31 / 53 / 89 | 6 / 14 / 24 / 67 |
+| 600 kt, 30 / 45 / 60 / 75 | 23 / 53 / 91 / 146 | 11 / 23 / 39 / 107 |
+| 800 kt, 30 / 45 / 60 / 75 | 33 / 75 / 129 / 203 | 15 / 32 / 54 / 148 |
+
+**To tune:** the constants at the top of the file: times of roll, pull and path, the share of height given back, up to which bank,
+how far the nose sinks, how firmly it levels.
+
+**State.** `FlightState.air` holds what whole numbers cannot: the rates, the fractions of the three angles and the movement. All
+zeros mean settled, so whoever sets the plane down somewhere (start, god mode, the ground) clears it. All other fields keep the
+original's meaning and stay the truth: the position is added to in 16.16 as ever, and an angle set from outside is taken.
+The step in the air is always 1/100 s, so the flight is the same to the bit however the frames cut the time; only the setting
+"Turn speed: once a frame" depends on the frames, as it says.
