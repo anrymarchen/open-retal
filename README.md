@@ -7,6 +7,21 @@ It's 1989. The jet is from the future. The soundtrack goes far harder than it ha
 OpenRetal is a new engine for a classic DOS combat flight sim, rebuilt from scratch in C with SDL3 by
 studying how the DOS original really behaves. No emulator. Bring your own copy of the game and take off.
 
+## Then and now
+
+The same place at the same moment, both from OpenRetal. Above: the 1991 look in 320x200, with all our enhancements off. Below: the
+remastered look with everything on.
+
+| Arizona, sunset | Pacific, morning |
+|---|---|
+| ![Arizona, sunset, the original look](docs/images/look-desert-original.jpg) | ![Pacific, morning, the original look](docs/images/look-pacific-original.jpg) |
+| ![Arizona, sunset, remastered](docs/images/look-desert-remastered.jpg) | ![Pacific, morning, remastered](docs/images/look-pacific-remastered.jpg) |
+
+| Middle East, sunset | Europe, sunset |
+|---|---|
+| ![Middle East, sunset, the original look](docs/images/look-middle-east-original.jpg) | ![Europe, sunset, the original look](docs/images/look-europe-original.jpg) |
+| ![Middle East, sunset, remastered](docs/images/look-middle-east-remastered.jpg) | ![Europe, sunset, remastered](docs/images/look-europe-remastered.jpg) |
+
 ## What you get
 
 - **The game as you remember it.** Two planes, four theatres, the campaign and its war, Zulu Alert, all the cockpit displays, the original
@@ -24,7 +39,7 @@ studying how the DOS original really behaves. No emulator. Bring your own copy o
 
 ## Fly in one minute
 
-1. Get the package for your system, or build it (below), and unpack it: 0.7.6 for Windows, 0.7.4 for macOS and Linux.
+1. Get the package for your system, or build it (below), and unpack it: 0.7.7 for Windows, 0.7.4 for macOS and Linux.
 2. Copy `X.EXE`, `RETAL.00` and `RETAL.01` from your own DOS copy of F-29 Retaliator into the `game` folder.
 3. Start `openretal`.
 
@@ -35,7 +50,7 @@ studying how the DOS original really behaves. No emulator. Bring your own copy o
 | Windows | Played and tested. Has the launcher with all the settings. |
 | macOS, Linux | Experimental: nobody has flown them yet. The next packages come with 0.8; until then, 0.7.4 or your own build. No launcher, but the game starts with the same settings; see [From the terminal](#from-the-terminal). |
 
-The new flight model and damage are in 0.7.6. On macOS and Linux, build it yourself to get them now.
+The new flight model and damage came with 0.7.6. On macOS and Linux, build it yourself to get them now.
 
 ## Why I changed the flying and the damage
 

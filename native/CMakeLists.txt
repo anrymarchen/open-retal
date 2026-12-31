@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(openretal VERSION 0.7.6 LANGUAGES C)
+project(openretal VERSION 0.7.7 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
