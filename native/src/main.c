@@ -56,6 +56,7 @@ typedef struct {
   int theatre;
   bool runway, original_flight;
   FlightState before, now;
+  Blackout blackout;
   FlightEvent events[16];
   int event_count;
   bool blank; // P pressed again while paused: a black screen
@@ -229,6 +230,7 @@ static void restart(Game_ *g) {
   g->now = flight_start(&tables, g->runway, g->theatre, g->fly.runway ? g->fly.base : -1);
   g->now.plane = g->fly.plane;
   g->before = g->now;
+  g->blackout = (Blackout){ 0 };
   memset(g->presses, 0, sizeof g->presses);
   memset(g->page, 0, sizeof g->page);
   g->trigger = 0;
@@ -397,6 +399,8 @@ static void simulate(Game_ *g, double ms, Actions act) {
     g->ticks_flown += ticks;
     const int moved = g->classic_gear ? GEAR_TICKS : ticks; // at once in the original
     g->gear_ticks = SDL_clamp(g->gear_ticks + (flight_pose(&g->now).gear ? moved : -moved), 0, GEAR_TICKS);
+    // Under the parachute there is 1 g.
+    flight_blackout(&g->blackout, g->chute ? 10 : (int8_t)g->now.g, g->ticks_flown / 2 - (g->ticks_flown - ticks) / 2);
     if (g->arming && g->ticks_flown - g->armed_at > ARMED_TICKS) g->arming = false;
     if (g->chute) {
       g->event_count = 0;
@@ -663,7 +667,7 @@ static bool draw(Screen *screen, Game_ *g, double ms) {
     else if (over) {
       picture_outcome(&mission.data, outcome_of(g), view.score, view.kills, pixels);
       options.flat = pixels;
-    }
+    } else flight_tint(&g->blackout, options.tint);
     if (!gfx_picture(screen->gfx, &mission.data, &scene, &options, &screen->gfx_art, w, h)) return SDL_SetError("the graphics card cannot hold the picture");
     return true;
   }
@@ -671,8 +675,14 @@ static bool draw(Screen *screen, Game_ *g, double ms) {
   else if (!flat) picture_render(&mission.data, &scene, pixels);
   const Palette *palette = flat ? menu_palette : &data.palettes[scene.theatre];
   const bool art = screen->art && !scene.ejected && !scene.external && !scene.bare && !over && !flat;
+  Palette seen = *palette;
+  int tint[3] = { 0 };
+  if (!flat && !over) flight_tint(&g->blackout, tint);
+  for (int i = 0; i < 16; i++) for (int c = 0; c < 3; c++) seen.rgb[i][c] = (uint8_t)SDL_clamp(seen.rgb[i][c] + tint[c], 0, 255);
+  // A replacement cockpit picture is only dimmed: here there is no adding and taking away.
+  if (screen->art) SDL_SetTextureColorMod(screen->art, (uint8_t)(255 + SDL_min(tint[0], 0)), (uint8_t)(255 + tint[1]), (uint8_t)(255 + tint[2]));
   for (int i = 0; i < SCREEN_PIXELS; i++) {
-    const uint8_t *c = palette->rgb[pixels[i] & 15];
+    const uint8_t *c = seen.rgb[pixels[i] & 15];
     colours[i] = art && replaced_shows_art(pixels, data.cockpit.px, i) ? 0 : 0xff000000u | ((uint32_t)c[0] << 16) | ((uint32_t)c[1] << 8) | c[2];
   }
   if (!SDL_UpdateTexture(screen->picture, NULL, colours, SCREEN_W * 4)) return false;
@@ -1018,13 +1028,13 @@ static bool play(Screen *screen, Game_ *g, const char *file) {
         simulate(g, STEP_MS, (Actions){ 0 });
         if (g->now.ending) ok = draw(screen, g, STEP_MS); // the outcome waits its time
       }
-    } else if (!strncmp(line, "hold ", 5)) { // the stick, as the arrows have it: roll and pitch, -1 to 1, for so many ms
+    } else if (!strncmp(line, "hold ", 5)) { // the stick, as the arrows have it: roll and pitch, -1 to 1, for so many ms; then 1 for Ctrl
       double roll = 0, pitch = 0;
-      int ms = 0;
-      sscanf(line + 5, "%lf %lf %d", &roll, &pitch, &ms);
-      for (; ms > 0 && !g->in_menu && !g->now.ending; ms -= STEP_MS) simulate(g, STEP_MS, (Actions){ .roll = roll, .pitch = pitch });
+      int ms = 0, more = 0;
+      sscanf(line + 5, "%lf %lf %d %d", &roll, &pitch, &ms, &more);
+      for (; ms > 0 && !g->in_menu && !g->now.ending; ms -= STEP_MS) simulate(g, STEP_MS, (Actions){ .roll = roll, .pitch = pitch, .more = more != 0 });
       const Pose p = flight_pose(&g->now);
-      printf("altitude %.1f, speed %.0f, heading %.1f, pitch %.2f, bank %.2f, g %.1f\n", p.altitude, p.speed, p.heading, p.pitch, p.bank, p.g);
+      printf("altitude %.1f, speed %.0f, heading %.1f, pitch %.2f, bank %.2f, g %.1f, blackout %d\n", p.altitude, p.speed, p.heading, p.pitch, p.bank, p.g, g->blackout.way);
     } else if (!strncmp(line, "set ", 4)) { // a setting by its number, as the menu bar sets it
       int key = 0, value = 0;
       if (sscanf(line + 4, "%d %d", &key, &value) == 2 && key >= 0 && key < SET_COUNT) settings_match(g), g->settings.value[key] = value, settings_use(g, key);

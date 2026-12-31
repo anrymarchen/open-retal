@@ -86,4 +86,10 @@ typedef struct {
 } Pose;
 Pose flight_pose(const FlightState *s);
 
+// High g darkens the picture, negative g reddens it (docs/flight.md, "Blackout"). Only the picture: both flight models,
+// and nothing in the flight knows of it. All zeros: none.
+typedef struct { int way, depth; } Blackout; // way: -100 dark .. 100 red; depth: 0..100
+void flight_blackout(Blackout *b, int g, int counts); // g in tenths; the original counts every second tick
+void flight_tint(const Blackout *b, int add[3]);      // what it adds to red, green and blue (0..255 each, cut off there)
+
 #endif

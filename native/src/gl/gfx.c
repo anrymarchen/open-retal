@@ -20,7 +20,7 @@ enum { GROUND = 11, SKY = 13 };
 #define GL_FUNCTIONS(X) \
   X(void, ActiveTexture, (GLenum)) X(void, DrawBuffers, (GLsizei, const GLenum *)) X(void, Uniform4fv, (GLint, GLsizei, const GLfloat *)) X(void, AttachShader, (GLuint, GLuint)) X(void, BindBuffer, (GLenum, GLuint)) \
   X(void, BindFramebuffer, (GLenum, GLuint)) X(void, BindRenderbuffer, (GLenum, GLuint)) X(void, BindTexture, (GLenum, GLuint)) \
-  X(void, BindVertexArray, (GLuint)) X(void, BlendFunc, (GLenum, GLenum)) \
+  X(void, BindVertexArray, (GLuint)) X(void, BlendFunc, (GLenum, GLenum)) X(void, BlendEquation, (GLenum)) \
   X(void, BlitFramebuffer, (GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum)) \
   X(void, BufferData, (GLenum, ptrdiff_t, const void *, GLenum)) X(GLenum, CheckFramebufferStatus, (GLenum)) \
   X(void, Clear, (GLbitfield)) X(void, ClearColor, (GLfloat, GLfloat, GLfloat, GLfloat)) X(void, CompileShader, (GLuint)) \
@@ -681,6 +681,21 @@ static void image(Gfx *g, GLuint texture, int x, int y, int w, int h, float part
   g->DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
 
+// Adds so much to red, green and blue of all that is drawn in this place, or takes it away.
+static void tint(Gfx *g, const int add[3], Placement p) {
+  g->BlendFunc(GL_ONE, GL_ONE);
+  for (int way = 1; way >= -1; way -= 2) {
+    uint8_t by[4] = { 0 };
+    for (int i = 0; i < 3; i++) by[i] = (uint8_t)SDL_clamp(way * add[i], 0, 255);
+    if (!by[0] && !by[1] && !by[2]) continue;
+    g->BlendEquation(way > 0 ? GL_FUNC_ADD : GL_FUNC_REVERSE_SUBTRACT);
+    g->BindTexture(GL_TEXTURE_2D, g->overlay); // drawn already, and filled anew for each picture
+    g->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, by);
+    image(g, g->overlay, p.x, p.y, p.w, p.h, 1, false);
+  }
+  g->BlendEquation(GL_FUNC_ADD);
+}
+
 // The panel's camera, drawn as the world is: the middle of a second world, into its display.
 static void camera_picture(Gfx *g, const ClassicData *data, const Scene *look, const GfxOptions *o, Placement p) {
   const double kx = (double)g->world.w / SCREEN_W, ky = (double)g->world.h / WINDOW_ROWS, sx = p.w / (double)SCREEN_W, sy = p.h / (double)SCREEN_H;
@@ -763,6 +778,7 @@ bool gfx_picture(Gfx *g, const ClassicData *data, const Scene *scene, const GfxO
   g->BindTexture(GL_TEXTURE_2D, g->overlay);
   g->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, SCREEN_W, SCREEN_H, 0, GL_RGBA, GL_UNSIGNED_BYTE, g->rgba);
   image(g, g->overlay, p.x, p.y, p.w, p.h, 1, false);
+  tint(g, o->tint, p);
   g->Disable(GL_BLEND);
   return true;
 }

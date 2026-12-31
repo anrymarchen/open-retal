@@ -91,7 +91,7 @@ for a broken one. A runway start has gear down, brakes on and flaps up (code at 
 - Radar sweep and contacts (see combat.md); other screen pages (systems, ILS, missile range).
 - Message box text is drawn only if given; when the game shows which message is unknown.
 - LOK, LCH, side lights (RUN lights up at times), round gauge: states not captured.
-- Blackout at high G; external and side views; mission vehicles and aircraft.
+- External and side views; mission vehicles and aircraft.
 - At height a few far lines and water specks appear that the original omits.
 - Bridge girders and long edges differ by a pixel (the original's rounding).
 - Ladder spacing 5.6 rows a degree (measured); it can be one row off.

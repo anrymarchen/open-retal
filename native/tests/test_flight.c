@@ -125,5 +125,24 @@ int main(int argc, char **argv) {
   CHECK_INT((long long)a.altitude, 3000);
   CHECK_INT((long long)a.heading, 180);
   CHECK_INT((long long)a.speed, 400);
+
+  // Blackout: two seconds of 5 g to the full, and two back; negative g reddens. Nothing in between.
+  Blackout b = { 0 };
+  int add[3];
+  flight_blackout(&b, 49, 50);
+  flight_blackout(&b, -23, 50);
+  CHECK_INT(b.way == 0 && b.depth == 0, 1);
+  flight_blackout(&b, 50, 60);
+  flight_tint(&b, add);
+  CHECK_INT(add[0] == -120 && add[1] == -120 && add[2] == -120, 1);
+  flight_blackout(&b, 90, 100);
+  CHECK_INT(b.way == -100 && b.depth == 100, 1);
+  flight_blackout(&b, 10, 99);
+  CHECK_INT(b.way == -1 && b.depth == 1, 1);
+  flight_blackout(&b, 10, 5);
+  CHECK_INT(b.way == 0 && b.depth == 0, 1);
+  flight_blackout(&b, -24, 200);
+  flight_tint(&b, add);
+  CHECK_INT(add[0] == 200 && add[1] == -200 && add[2] == -200, 1);
   return failures != 0;
 }

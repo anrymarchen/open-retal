@@ -395,3 +395,23 @@ Pose flight_pose(const FlightState *s) {
   p.autopilot = (s->pilot & 2) != 0;
   return p;
 }
+
+// 5819, from the timer.
+void flight_blackout(Blackout *b, int g, int counts) {
+  for (; counts > 0; counts--) {
+    const int to = g <= -24 ? 1 : g >= 50 ? -1 : 0;
+    if (!to) {
+      b->way -= (b->way > 0) - (b->way < 0);
+      if (b->depth > 0) b->depth--;
+      continue;
+    }
+    if (b->way != 100 * to) b->way += to;
+    if (b->depth < 100) b->depth++;
+  }
+}
+
+// 58CD, the VGA palette: red goes up or down, green and blue only down.
+void flight_tint(const Blackout *b, int add[3]) {
+  add[0] = 2 * b->way;
+  add[1] = add[2] = -2 * b->depth;
+}

@@ -123,12 +123,16 @@ Key events (G F B A Z and the throttle keys) land just before or just after step
   Envelope: row = altitude bits 11-13, column = speed >> 9; above column 9 it is 15.
 - G does not drive the pitch rate; it costs thrust and raises the stall speed.
 
-### Blackout (not ported yet)
+### Blackout
 
-Found 2026-12-31 in the original's code (5819h counts, 5858h draws; image addresses), read, not yet seen running. Every frame at 5.0 g
-or more, or at -2.4 g or less, a counter goes up by one, to 100 at most; else down by one. A second one, -100 to 100, says which of the
-two it is. From 1 the palette is a dimmer one, from 50 a darker one, and at 100 of high g all black; at negative g it goes to reds
-instead. It is only the picture: the controls go on working. A plain pull reads 2.1 g and one with Ctrl 2.7, so it takes a steep bank.
+Read in the original's code (5819h counts, 5858h draws; image addresses); not compared with it running. The timer counts, every second
+tick, so 50 times a second. At 5.0 g or more, or at -2.4 g or less, a depth goes up by one, to 100; else down by one. A way goes to
+-100 (high g) or 100 (negative) alike, else back to 0. So it is full after two seconds and gone after two more.
+The VGA palette, all of it, cockpit and HUD too: red + 2 * way, green and blue - 2 * depth, of 0..255, cut off there. The brightest
+white is left at 50. (Another video mode has three fixed palettes instead: from 1, from 50, and all black at 100. Not ported.)
+Only the picture: the controls go on working. A plain pull reads 2.1 g and one with Ctrl 2.7, so it takes a bank beyond about 80 degrees;
+red comes on the back, pushing with Ctrl. Both are the same for both flight models and in every look (`flight_blackout`, `flight_tint`);
+none on the outcome screen, and it fades under a parachute.
 
 ### Heading
 

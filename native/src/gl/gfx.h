@@ -28,6 +28,7 @@ typedef struct {
   bool tinted_shadows; // the things' shadows keep the colour under them (experiment)
   const uint8_t *flat; // a whole 320x200 screen to show instead of the scene, or NULL
   const Palette *flat_palette; // of flat, or NULL: the theatre's
+  int tint[3];         // added to red, green and blue of the whole picture, each -255 to 255 (blackout)
 } GfxOptions;
 
 // A replacement cockpit picture: its panel part is the top rows of the image.
