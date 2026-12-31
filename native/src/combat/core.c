@@ -339,7 +339,7 @@ static void hit_flown(const Combat *c, CombatState *s, int i, int weapon) {
   }
   const Broken broken = breakup_hit(c, s, a, weapon != WEAPON_CANNON, down);
   if (broken == BREAK_NONE) return;
-  if (!was) { s->score += points; fell(a); a->burning = true; } // he is counted once
+  if (!was) { s->score += points; fell(a); } // he is counted once
   if (s->target == i) s->target = -1;
   if (broken != BREAK_BLOWN) return;
   explode(s, a->m.x, a->m.y, a->m.z, BLAST_HIT);

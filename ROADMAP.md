@@ -46,15 +46,17 @@ Order, the owner flies each step before the next:
 
 ## Version 0.8.5 (the owner's list, 2026-12-31; not complete yet)
 
-- **Planes that break up**: debris, explosions in the air, wreckage on the ground.
+- [x] **Planes that break up**: debris, explosions in the air, wreckage on the ground. Built early, 2026-12-31 (owner): with the Advanced flight model
+  one could not tell whether a plane that was hit was going down. "Plane damage and debris" in Gameplay, for the enemy's planes flown by that model, in
+  every picture; docs/combat.md, "Planes that break".
 - **Ground objects that break up**: debris; tanks explode with their turrets flying off.
 - **Network play** for two, on the home network. The decisions so far are under "Network play" below.
 - Wished for earlier, no version yet: moving parts on ground vehicles; collision hitboxes and cannon fire as gameplay options.
 - **Afterburner**, a gameplay option, version not decided: more speed, much easier prey for infrared missiles. Plan: docs/afterburner.md.
 
 Proposed: debris is only to be seen. It hits nothing and scores nothing, so the rules stay the original's and two computers in a network game
-need not agree on every piece. As visual options it goes to Picture, Advanced, and is off in the original look. The debris comes
-first: both kinds share the same flying pieces. Network play is the big one and would be built and tested on its own.
+need not agree on every piece. The ground objects can use the
+flying pieces that the planes have. Network play is the big one and would be built and tested on its own.
 
 ## Goal
 

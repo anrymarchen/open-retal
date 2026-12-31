@@ -130,7 +130,7 @@ typedef struct {
   FlightState flight;
   // What is broken (breakup.c): LOST_ bits, how many missiles have hit it, and where it came down and when.
   int lost, hits;
-  bool scar, wet, burning; // wet: it came down in water; burning: on its way down
+  bool scar, wet; // wet: it came down in water
   int scar_x, scar_z, scar_at;
 } Aircraft;
 typedef struct { bool set, removed, has_y; int shape, hp, y; } Changed;

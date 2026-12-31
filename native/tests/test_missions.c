@@ -218,7 +218,6 @@ static Left shot_down(double x, double z, bool breaks) {
   if (breaks) { // until something comes off
     for (int i = 0; i < 40 && !a->lost; i++) CHECK(breakup_hit(&combat, &state, a, false, true) == BREAK_DOWN);
     CHECK(a->lost);
-    a->burning = true;
   }
   a->falling = true;
   int steps = 0;
