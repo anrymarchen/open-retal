@@ -11,16 +11,16 @@ enum { PHASES = 8 }; // the longest wars, the Middle East's and Europe's, and th
 typedef struct { const char *name; int def, max; } Key;
 #define ADVANCED(p, shadows, ground) \
   { p "resolution", 1, 1 }, { p "distance", 1, 1 }, { p "shadows", shadows, 1 }, { p "shallows", 1, 1 }, { p "ground", ground, 1 }, \
-  { p "clouds", 1, 1 }, { p "cloud-shadows", 1, 1 }, { p "edges", 0, 1 }, { p "ground-dots", 2, 2 }
+  { p "clouds", 1, 1 }, { p "cloud-shadows", 1, 1 }, { p "edges", 0, 1 }, { p "ground-dots", 2, 2 }, { p "gear", 1, 1 }
 #define VOLUME(name) { "volume." name, 100, VOLUME_MAX }
 static const Key KEYS[SET_COUNT] = {
   { "look", LOOK_PLUS, LOOK_GROUPS - 1 }, { "scenery", 0, 3 }, { "fullscreen", 0, 1 }, { "original.resolution", 0, 1 },
-  { "original.plane-shadows", 0, 1 }, { "original.clutter", 1, 1 }, ADVANCED("enhanced.", 0, 0), ADVANCED("plus.", 1, 1),
+  { "original.plane-shadows", 0, 1 }, { "original.clutter", 1, 1 }, { "original.gear", 0, 1 }, ADVANCED("enhanced.", 0, 0), ADVANCED("plus.", 1, 1),
   { "original-flight", 0, 1 }, { "turn", 0, 3 }, { "music", DEVICE_ADLIB, DEVICE_MT32 }, { "engine", 0, 1 },
   { "replacement-sounds", 0, 1 }, { "god", 0, 1 }, { "ammo", 0, 1 }, { "flight-model", 0, 1 }, { "device", 0, 1 },
   { "effects", DEVICE_ADLIB, DEVICE_MT32 }, { "advanced-sounds", 1, 1 }, VOLUME("all"), VOLUME("effects"), VOLUME("music"), VOLUME("replaced"),
   VOLUME("wind"), VOLUME("engine-outside"), VOLUME("engine"), VOLUME("warning"), VOLUME("explosion-far"), VOLUME("explosion-middle"), VOLUME("explosion"), VOLUME("beep"), VOLUME("view"), VOLUME("lock"), VOLUME("cannon"), VOLUME("decoy"), VOLUME("missile"), VOLUME("rolling"), VOLUME("damage"), VOLUME("crash"), VOLUME("eject"), VOLUME("landed"),
-  { "unlock-missions", 0, 1 }, { "zulu-random", 0, 1 }, { "zulu-enemies", 22, 63 }, { "zulu-unlimited-ammo", 1, 1 }, { "hints", 0, 1 }, { "phase", 0, PHASES - 1 }, { "finale", 0, 2 },
+  { "unlock-missions", 0, 1 }, { "zulu-random", 0, 1 }, { "zulu-enemies", 22, 63 }, { "zulu-ammo", 1, 1 }, { "hints", 0, 1 }, { "phase", 0, PHASES - 1 }, { "finale", 0, 2 },
 };
 
 const struct SoundName SOUND_NAMES[SOUNDS] = {
@@ -88,6 +88,7 @@ LookSettings settings_look(const Settings *s, int picture) {
     out.full = s->value[SET_ORIGINAL_FULL];
     out.plane_shadows = s->value[SET_PLANE_SHADOWS];
     out.clutter = s->value[SET_ORIGINAL_CLUTTER];
+    out.gear = s->value[SET_ORIGINAL_GEAR];
     return out;
   }
   const int *a = &s->value[picture == 1 ? SET_ENHANCED : SET_PLUS];
@@ -100,5 +101,6 @@ LookSettings settings_look(const Settings *s, int picture) {
   out.cloud_shadows = a[ADV_CLOUD_SHADOWS] ? -1 : 0;
   out.edges = a[ADV_EDGES];
   out.clutter = a[ADV_CLUTTER];
+  out.gear = a[ADV_GEAR];
   return out;
 }

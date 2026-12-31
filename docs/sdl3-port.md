@@ -109,7 +109,8 @@ players is left out of the menu until the port has it (network play).
 **Launcher** (`native/src/launcher/`, owner 2026-12-29): a plain Windows window before the menus, not
 shown with `--no-launcher` or when started straight into a flight; other systems have none yet. Tabs:
 Picture (the look, at first Enhanced+ with random scenery (owner, 2026-12-30), then Advanced settings with each look's own defaults; Enhanced+ also picks the
-scenery or a random one each flight), Flight, Controls, Sound (effects and music chosen apart),
+scenery or a random one each flight), Gameplay (with Enhancements: only what changes play, such as mission hints; what only
+changes the picture, such as the moving landing gear, goes to Picture's Advanced settings: owner, 2026-12-31), Controls, Sound (effects and music chosen apart),
 Extras (unlock all missions, god mode, unlimited ammo, and buttons that open the JavaScript viewers in the browser: graphics and
 aircraft model, scenery and objects; not ported, they need `node tools/trial/build.js` once). Kept in `settings.txt` beside `menu.txt` (`ORT_SETTINGS` for checks); `--launcher-shot
 PREFIX` saves a picture of each tab. What is not built is named so in the window: other flight

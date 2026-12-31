@@ -93,7 +93,7 @@ typedef struct {
   bool extras;    // one of them was on in this flight: no score
   char hint[200]; // the mission's targets, shown until hint_until in ticks flown
   int hint_until;
-  bool no_clutter, classic_clutter;
+  bool no_clutter, classic_clutter, classic_gear;
   bool edges, plane_shadows, tinted_shadows; // experiments: the edge treatment and plane shadows, from the menu
   int cloud_shadows;         // of the clouds: -1 as the picture has it, or 0 or 1
   int presses[PRESS_KINDS], trigger;
@@ -139,6 +139,7 @@ static void apply_look(Game_ *g) {
   g->plane_shadows = g->asked_plane_shadows || s.plane_shadows;
   g->no_clutter = !s.clutter;
   g->classic_clutter = s.clutter == 1;
+  g->classic_gear = !s.gear;
 }
 
 // Soft shadows of the clouds, part of every enhanced picture but the sunset ride, whose low sun
@@ -299,7 +300,7 @@ static void land(Game_ *g) {
 
 // The cockpit's font has no question mark or comma. Questions are drawn in the picture: over a full screen, Windows' own box can be there unseen, with the keys.
 // What the menu bar's lines and the questions do. A setting's line has the id of the key and the value it would get.
-enum { ID_RESTART = 1, ID_PAUSE, ID_QUIT, ID_FULLSCREEN, ID_SETTING = 1000, ID_VALUES = 100, MENU_ITEMS = 64 };
+enum { ID_RESTART = 1, ID_PAUSE, ID_QUIT, ID_FULLSCREEN, ID_SETTING = 1000, ID_VALUES = 100, MENU_ITEMS = 96 };
 static void ask(Game_ *g, const char *question, int choice) { g->question = question; g->asked_for = choice; }
 
 static void menu_input(Game_ *g, MenuKey key) {
@@ -390,7 +391,8 @@ static void simulate(Game_ *g, double ms, Actions act) {
   while (g->waiting >= STEP_MS && !g->now.ending) {
     const int ticks = g->original_flight ? ((g->odd = !g->odd) ? 3 : 2) : TICKS, step = 10 * ticks;
     g->ticks_flown += ticks;
-    g->gear_ticks = SDL_clamp(g->gear_ticks + (flight_pose(&g->now).gear ? ticks : -ticks), 0, GEAR_TICKS);
+    const int moved = g->classic_gear ? GEAR_TICKS : ticks; // at once in the original
+    g->gear_ticks = SDL_clamp(g->gear_ticks + (flight_pose(&g->now).gear ? moved : -moved), 0, GEAR_TICKS);
     if (g->arming && g->ticks_flown - g->armed_at > ARMED_TICKS) g->arming = false;
     if (g->chute) {
       g->event_count = 0;
@@ -854,6 +856,7 @@ static void show_menu(Screen *screen, Game_ *g, bool print) {
     SWITCH("Picture", "Full resolution\t`", SET_ORIGINAL_FULL, !card);
     SWITCH("Picture", "Plane shadows", SET_PLANE_SHADOWS, false);
     SWITCH("Picture", "Ground clutter", SET_ORIGINAL_CLUTTER, false);
+    SWITCH("Picture", "Animated landing gear", SET_ORIGINAL_GEAR, false);
   } else {
     if (now[SET_LOOK] == LOOK_PLUS) {
       static const char *const scenery[4] = { "Random each sortie", "Misty morning", "Sunset ride", "Clear skies" };
@@ -867,19 +870,21 @@ static void show_menu(Screen *screen, Game_ *g, bool print) {
     LINE("Picture");
     static const char *const clutter[3] = { "No ground clutter", "Classic ground clutter", "Fading ground clutter" };
     for (int i = 0; i < 3; i++) CHOICE("Picture", clutter[i], from + ADV_CLUTTER, i, !card);
+    LINE("Picture");
+    SWITCH("Picture", "Animated landing gear", from + ADV_GEAR, !card);
   }
 
-  CHOICE("Flight", "Smooth steps", SET_ORIGINAL_FLIGHT, 0, false);
-  CHOICE("Flight", "Original steps", SET_ORIGINAL_FLIGHT, 1, false);
-  LINE("Flight");
+  CHOICE("Gameplay", "Smooth steps", SET_ORIGINAL_FLIGHT, 0, false);
+  CHOICE("Gameplay", "Original steps", SET_ORIGINAL_FLIGHT, 1, false);
+  LINE("Gameplay");
   static const char *const turns[4] = { "Turn speed: 40 frames a second", "Turn speed: 20 frames a second", "Turn speed: 12 frames a second", "Turn speed: once a frame" };
-  for (int i = 0; i < 4; i++) CHOICE("Flight", turns[i], SET_TURN, i, g->original_flight);
-  LINE("Flight");
-  CHOICE("Flight", "Zulu Alert: fixed places (original)", SET_SCATTER, 0, false);
-  CHOICE("Flight", "Zulu Alert: random places", SET_SCATTER, 1, false);
-  SWITCH("Flight", "Zulu Alert: unlimited ammunition", SET_ZULU_AMMO, !now[SET_SCATTER]);
-  LINE("Flight");
-  SWITCH("Flight", "Mission hints\tO", SET_HINTS, false);
+  for (int i = 0; i < 4; i++) CHOICE("Gameplay", turns[i], SET_TURN, i, g->original_flight);
+  LINE("Gameplay");
+  CHOICE("Gameplay", "Zulu Alert: fixed places (original)", SET_SCATTER, 0, false);
+  CHOICE("Gameplay", "Zulu Alert: random places", SET_SCATTER, 1, false);
+  SWITCH("Gameplay", "Zulu Alert: unlimited ammunition", SET_ZULU_AMMO, !now[SET_SCATTER]);
+  LINE("Gameplay");
+  SWITCH("Gameplay", "Mission hints\tO", SET_HINTS, false);
 
   SWITCH("Extras", "Unlock all missions", SET_UNLOCK, false);
   if (now[SET_UNLOCK]) {

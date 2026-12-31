@@ -35,6 +35,7 @@ enum { ID_TABS = 90, ID_FIRST = 100, ID_DEFAULTS = 200, ID_FOLDERS = 201, ID_GRA
   { C_CHECK, PAGE_PICTURE, looks, true, "Soft clouds", K(ADV_CLOUDS), 0, NULL }, \
   { C_CHECK, PAGE_PICTURE, looks, true, "Soft cloud shadows", K(ADV_CLOUD_SHADOWS), 0, NULL }, \
   { C_COMBO, PAGE_PICTURE, looks, true, "Ground clutter", K(ADV_CLUTTER), 0, "None|Classic|Fading" }, \
+  { C_COMBO, PAGE_PICTURE, looks, true, "Landing gear", K(ADV_GEAR), 0, "Classic|Animated" }, \
   { C_CHECK, PAGE_PICTURE, looks, true, "Edge treatment (experimental)", K(ADV_EDGES), 0, NULL }
 
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers" // most are never held back
@@ -48,6 +49,7 @@ static const Item ITEMS[] = {
   { C_COMBO, PAGE_PICTURE, ORIG, true, "Resolution", SET_ORIGINAL_FULL, 0, "Original (320 x 200)|Full" },
   { C_CHECK, PAGE_PICTURE, ORIG, true, "Plane shadows", SET_PLANE_SHADOWS, 0, NULL },
   { C_COMBO, PAGE_PICTURE, ORIG, true, "Ground clutter", SET_ORIGINAL_CLUTTER, 0, "None|Classic" },
+  { C_COMBO, PAGE_PICTURE, ORIG, true, "Landing gear", SET_ORIGINAL_GEAR, 0, "Classic|Animated" },
   ADV(ENH, E),
   ADV(PLUS, P),
   { C_BUTTON, PAGE_PICTURE, ANY, true, "Defaults for this look", ID_DEFAULTS, 0, NULL },
@@ -58,7 +60,8 @@ static const Item ITEMS[] = {
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Zulu Alert enemies", SET_SCATTER, 0, "Fixed places (original)|Random places" },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Number of enemies", SET_ENEMIES, 0, "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63|64", SET_SCATTER },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Ammunition", SET_ZULU_AMMO, 0, "Limited|Unlimited", SET_SCATTER },
-  { C_CHECK, PAGE_FLIGHT, ANY, false, "Show mission hints (O)", SET_HINTS, 0, NULL },
+  { C_NOTE, PAGE_FLIGHT, ANY, false, "\nEnhancements", 0, 0, NULL }, // what changes play; what only changes the picture is in its Advanced settings
+  { C_COMBO, PAGE_FLIGHT, ANY, false, "Mission hints (O)", SET_HINTS, 0, "Classic (none)|Enabled" },
   { C_COMBO, PAGE_CONTROLS, ANY, false, "Device", SET_DEVICE, 0, "Keyboard|Joystick (not built yet)" },
   { C_NOTE, PAGE_CONTROLS, ANY, false, "Default keys:\n"
     "Arrows: roll and pitch (Ctrl: harder)\n+ and -: throttle        Z: full throttle\n"
@@ -368,7 +371,7 @@ bool launcher_show(Settings *s, const char *root, const char *shot) {
   if (!l.window) { SetThreadDpiAwarenessContext(before); return true; } // the game starts as saved
   SetWindowLongPtrW(l.window, GWLP_USERDATA, (LONG_PTR)&l);
   l.tabs = make(&l, WC_TABCONTROLW, "", WS_VISIBLE | WS_TABSTOP, ID_TABS);
-  static const wchar_t *const PAGES[PAGE_COUNT] = { L"Picture", L"Flight", L"Controls", L"Sound", L"Extras" };
+  static const wchar_t *const PAGES[PAGE_COUNT] = { L"Picture", L"Gameplay", L"Controls", L"Sound", L"Extras" };
   for (int i = 0; i < PAGE_COUNT; i++) {
     TCITEMW tab = { .mask = TCIF_TEXT, .pszText = (wchar_t *)PAGES[i] };
     SendMessageW(l.tabs, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&tab);

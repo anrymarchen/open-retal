@@ -6,12 +6,12 @@
 
 typedef enum { LOOK_ORIGINAL, LOOK_ENHANCED, LOOK_PLUS, LOOK_GROUPS } LookGroup;
 // The advanced settings of one of the two enhanced looks, in this order.
-enum { ADV_FULL, ADV_FAR, ADV_SHADOWS, ADV_SHALLOWS, ADV_GROUND, ADV_CLOUDS, ADV_CLOUD_SHADOWS, ADV_EDGES, ADV_CLUTTER, ADV_COUNT };
+enum { ADV_FULL, ADV_FAR, ADV_SHADOWS, ADV_SHALLOWS, ADV_GROUND, ADV_CLOUDS, ADV_CLOUD_SHADOWS, ADV_EDGES, ADV_CLUTTER, ADV_GEAR, ADV_COUNT };
 
 enum { SOUNDS = 18 }; // effects with a volume of their own
 
 typedef enum {
-  SET_LOOK, SET_SCENERY, SET_FULLSCREEN, SET_ORIGINAL_FULL, SET_PLANE_SHADOWS, SET_ORIGINAL_CLUTTER,
+  SET_LOOK, SET_SCENERY, SET_FULLSCREEN, SET_ORIGINAL_FULL, SET_PLANE_SHADOWS, SET_ORIGINAL_CLUTTER, SET_ORIGINAL_GEAR,
   SET_ENHANCED,                    // ADV_COUNT of them
   SET_PLUS = SET_ENHANCED + ADV_COUNT,
   SET_ORIGINAL_FLIGHT = SET_PLUS + ADV_COUNT, SET_TURN, SET_MUSIC, SET_ENGINE, SET_REPLACE_EFFECTS, SET_GOD, SET_AMMO, SET_MODEL, SET_DEVICE,
@@ -53,7 +53,7 @@ bool settings_set(Settings *s, const char *name, const char *value);
 size_t settings_names(char *text, size_t room);
 
 // What a picture (an index of PICTURE_IDS) is drawn with. cloud_shadows: -1 as the look has it, or 0.
-typedef struct { int full, unlimited, shadows, shallows, ground, clouds, cloud_shadows, edges, plane_shadows, clutter, turn; } LookSettings;
+typedef struct { int full, unlimited, shadows, shallows, ground, clouds, cloud_shadows, edges, plane_shadows, clutter, gear, turn; } LookSettings;
 int settings_picture(const Settings *s);
 LookSettings settings_look(const Settings *s, int picture);
 

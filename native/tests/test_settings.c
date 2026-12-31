@@ -14,6 +14,7 @@ int main(void) {
   s.value[SET_LOOK] = LOOK_ORIGINAL;
   l = settings_look(&s, settings_picture(&s));
   CHECK(settings_picture(&s) == 0 && !l.full && !l.plane_shadows && l.turn == 40);
+  CHECK(!l.gear && settings_look(&s, 1).gear && settings_look(&s, 3).gear); // the original's gear does not move
   CHECK(l.clutter && settings_look(&s, 1).clutter && settings_look(&s, 3).clutter && !s.value[SET_SCATTER]);
   l = settings_look(&s, 1);
   CHECK(l.full && l.unlimited && !l.shadows && l.shallows && !l.ground && l.clouds && l.cloud_shadows == -1 && !l.edges);
@@ -32,7 +33,7 @@ int main(void) {
   CHECK(!memcmp(&s, &t, sizeof s));
   settings_reset_look(&t, LOOK_PLUS);
   CHECK(t.value[SET_PLUS + ADV_FULL] && !t.value[SET_SCENERY] && t.value[SET_ENHANCED + ADV_EDGES] && t.value[SET_LOOK] == LOOK_PLUS);
-  settings_restore(&t, "look 9\nscenery -1\nturn x\nnonsense\ngod 1\nammo 1\nunlock-missions 1\nzulu-unlimited-ammo 1\nphase 3\nhints 1");
+  settings_restore(&t, "look 9\nscenery -1\nturn x\nnonsense\ngod 1\nammo 1\nunlock-missions 1\nzulu-ammo 1\nphase 3\nhints 1");
   CHECK(t.value[SET_LOOK] == LOOK_PLUS && !t.value[SET_SCENERY] && !t.value[SET_TURN] && !t.value[SET_GOD] && !t.value[SET_AMMO] && !t.value[SET_UNLOCK] && t.value[SET_ZULU_AMMO]); // off at every start, but Zulu Alert's own ammunition is no extra
   CHECK(t.value[SET_PHASE] == 3 && t.value[SET_HINTS] == 1);
   settings_restore(&t, "volume.engine 40\nvolume.all 500\nmusic 2");
