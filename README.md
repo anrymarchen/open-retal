@@ -44,12 +44,20 @@ The new flight model and damage come with 0.7.6, which has no package yet: until
 Crashed planes were my very first thought when I played this game for the first time. I always wished it had them: debris
 falling out of the sky, and a crash site left on the ground. So now it does.
 
+| ![A missile hit tears a wing off an enemy jet](docs/images/damage-midair.jpg) | ![An enemy jet hits the ground and flies apart](docs/images/damage-crash.jpg) | ![The crash site: a burnt patch and the wreckage around it](docs/images/damage-site.jpg) |
+|---|---|---|
+| Hit in the air | Into the ground | What is left |
+
 The flight model came from something else. As much as I love this game, it gets rather repetitive without more physics in
 it. The hard part was making a model that feels and flies pretty much like the original, yet is based on physics, so that
 a greater variety of things can happen. A lot of effort went into working out what makes it feel like the original, and
 there were versions that simply felt wrong before this one felt right.
 
-That variety matters even more for the network mode I want to add next: no two fights should go the same way.
+![The F-29 with its forward-swept wings in a climbing turn, and three arrows: thrust along the nose, momentum where the plane is still going, gravity straight down](docs/images/flight-three-forces.jpg)
+
+Three things now pull at the plane at once. The stick turns the nose, the engine pushes that way, and the plane comes after it.
+
+The variety matters even more for the network mode I want to add next: no two fights should go the same way.
 
 Both are on by default. If you want the game exactly as it was, it is always there: the Original picture, with "100%
 vanilla experience" ticked.
