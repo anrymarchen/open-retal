@@ -22,12 +22,12 @@ const char *hint_name(int code, bool many) {
 
 typedef struct { int code, left; char sector[3]; bool nearest; } Part;
 
-// Where object i of the tally is now, in the game's positions.
+// Where object i of the tally is now, in flight positions, as the plane's.
 static void place_of(const Combat *c, const CombatState *s, int i, double *x, double *z) {
   if (i < c->object_count) {
     const Thing o = combat_object(c, s, i);
-    *x = (int16_t)(uint16_t)(o.x + 32768);
-    *z = (int16_t)(uint16_t)(o.z + 32768);
+    *x = (int16_t)(uint16_t)o.x;
+    *z = (int16_t)(uint16_t)o.z;
   } else {
     *x = s->aircraft[i - c->object_count].m.x / 65536.0;
     *z = s->aircraft[i - c->object_count].m.z / 65536.0;

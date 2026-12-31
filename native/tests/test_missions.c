@@ -220,6 +220,20 @@ int main(int argc, char **argv) {
       CHECK(mission_hint(&combat, &state, text->goals, text->goal_count, 0, -2533, hint, sizeof hint));
       CHECK(strstr(hint, "SECTOR") && !strstr(hint, "OBJECT") && strlen(hint) <= 78);
       if (getenv("HINTS")) printf("%d %s: %s\n", id, text->name, hint);
+      // Right over a target of the first goal, on the ground or flying, it is the nearest: the hint
+      // names the sector the HUD shows there.
+      static Tally tally[MAX_OBJECTS + MAX_AIRCRAFT];
+      const int count = combat_tally(&combat, &state, tally, MAX_OBJECTS + MAX_AIRCRAFT);
+      const Goal *first_goal = &text->goals[0];
+      for (int i = 0; i < count; i++) {
+        if (tally[i].code != first_goal->code || (first_goal->kind == GOAL_AT && (tally[i].x != first_goal->x || tally[i].z != first_goal->z))) continue;
+        const Thing o = combat_object(&combat, &state, i);
+        CHECK(mission_hint(&combat, &state, text->goals, text->goal_count, (int16_t)o.x, (int16_t)o.z, hint, sizeof hint));
+        char shown[3];
+        picture_sector_name((int16_t)o.x, (int16_t)o.z, shown);
+        const char *said = strstr(hint, "SECTOR ");
+        CHECK(said && !strncmp(said + 7, shown, 2));
+      }
       combat_free(&combat);
       destroy(id);
       bool there;
