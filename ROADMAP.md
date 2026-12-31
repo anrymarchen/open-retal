@@ -38,8 +38,8 @@ rate, stay the same. It is as easy to fly as the original, or easier because mor
 - Enemies, missiles and the autopilot keep the original's rules. Missions must stay winnable with either model.
 
 Order, the owner flies each step before the next:
-- [ ] 1. Inertia and bank. Built 2026-12-31, not flown by the owner yet. Measured on the way: the original does lose height in a bank;
-  the advanced model loses less than half as much up to 60 degrees.
+- [ ] 1. Inertia and bank. Built 2026-12-31. The owner, on the first try: hold the height a little less in a turn (given back: 70% to 55%). Measured on the way: the original does lose height in a bank;
+  the advanced model loses about 60% as much, up to 60 degrees.
 - [ ] 2. The landing.
 - [ ] 3. Turbulence.
 

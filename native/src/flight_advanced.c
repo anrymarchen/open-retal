@@ -11,7 +11,7 @@ static const double
   PULL_BUILD = 0.20,  // the same for the nose, up and down
   PULL_FADE = 0.15,
   PATH_FOLLOWS = 0.25, // the way the plane moves turns after its nose
-  HEIGHT_HELD = 0.70, // the share of the lift lost by a bank that the game gives back: 1 is all of it, 0 none
+  HEIGHT_HELD = 0.55, // the share of the lift lost by a bank that the game gives back: 1 is all of it, 0 none
   HELD_TO = 60,       // degrees of bank up to which it gives that much; from there to 90 ever less
   NOSE_SINKS = 1.5,   // degrees the nose drops by itself on the way to a bank of 90; half of it by 60
   LEVELLING = 2.0;    // how firmly the wings and the nose settle at level, for L and the autopilot; more is firmer

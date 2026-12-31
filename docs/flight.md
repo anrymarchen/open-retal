@@ -279,9 +279,9 @@ stall speed; its lift falls with the cosine of the bank. It looks held because a
 
 | Speed, bank | Original | Advanced |
 |---|---|---|
-| 400 kt, 30 / 45 / 60 / 75 | 14 / 31 / 53 / 89 | 6 / 14 / 24 / 67 |
-| 600 kt, 30 / 45 / 60 / 75 | 23 / 53 / 91 / 146 | 11 / 23 / 39 / 107 |
-| 800 kt, 30 / 45 / 60 / 75 | 33 / 75 / 129 / 203 | 15 / 32 / 54 / 148 |
+| 400 kt, 30 / 45 / 60 / 75 | 14 / 31 / 53 / 89 | 9 / 18 / 32 / 74 |
+| 600 kt, 30 / 45 / 60 / 75 | 23 / 53 / 91 / 146 | 14 / 31 / 53 / 119 |
+| 800 kt, 30 / 45 / 60 / 75 | 33 / 75 / 129 / 203 | 20 / 43 / 74 / 164 |
 
 **To tune:** the constants at the top of the file: times of roll, pull and path, the share of height given back, up to which bank,
 how far the nose sinks, how firmly it levels.
