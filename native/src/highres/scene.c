@@ -63,6 +63,21 @@ static void dot(Stream *s, const View *view, const double p[3], const double col
   push(s, p, colour, b, -h, -h, 0); push(s, p, colour, b, h, h, 0); push(s, p, colour, b, -h, h, 0);
 }
 
+// A dot of the fading ground clutter is one original pixel, and shrinks past the distance where the
+// original's appear.
+static double grid_size(double depth) { return fmax(0.4, fmin(1, GRID_REACH / fmax(depth, 1))); }
+
+// At 320x200 a dot fills one whole pixel: between two it would come and go with every small move.
+static void whole_dot(Stream *s, const View *view, double cy, const double p[3], const double colour[3]) {
+  double v[3];
+  to_view(view, p, v);
+  if (v[2] < NEAR) return;
+  const double x = CX + v[0] * FX / v[2], y = cy - v[1] * FY / v[2], b = -MARK_BIAS * v[2];
+  const double l = floor(x) - x, t = floor(y) - y;
+  push(s, p, colour, b, l, t, 0); push(s, p, colour, b, l + 1, t, 0); push(s, p, colour, b, l + 1, t + 1, 0);
+  push(s, p, colour, b, l, t, 0); push(s, p, colour, b, l + 1, t + 1, 0); push(s, p, colour, b, l, t + 1, 0);
+}
+
 static void cut(double p[3], double v[3], const double q[3], const double vq[3]) {
   const double t = (NEAR - v[2]) / (vq[2] - v[2]);
   for (int k = 0; k < 3; k++) {
@@ -232,15 +247,18 @@ void scene_build(Built *out, const ClassicData *data, const Scene *scene, const 
   stream->n = 0;
 
   // Ground dots first, then the ground in its painting order over them.
-  // The looks draw the ground dots further out and fade them.
+  // The looks draw the ground dots further out and fade them, but not at 320x200, where they cannot shrink.
   const Body *s = &scene->eye;
   const double near = scene->unlimited ? GRID_REACH * 1.2 : outside_zone(s->x, s->z) ? 0 : GRID_REACH;
-  const double reach = near && !scene->no_clutter ? fmax(near, scene->classic_clutter ? 0 : options->clutter_reach) : 0;
+  const double reach = near && !scene->no_clutter ? fmax(near, scene->classic_clutter || options->line_pixel >= 1 ? 0 : options->clutter_reach) : 0;
   const double *grid = b.table[PALETTE_FROM + (scene->theatre == 1 ? 15 : GRID_COLOUR)]; // white over the Pacific
   for (double x = ceil((s->x - reach) / GRID) * GRID; x < s->x + reach; x += GRID) {
     for (double z = ceil((s->z - reach) / GRID) * GRID; z < s->z + reach; z += GRID) {
       const double p[3] = { x, 0, -z };
-      dot(stream, &out->view, p, grid, 1, 0);
+      if (options->line_pixel >= 1) { whole_dot(stream, &out->view, b.cy, p, grid); continue; }
+      double v[3];
+      to_view(&out->view, p, v);
+      dot(stream, &out->view, p, grid, options->clutter_reach && !scene->classic_clutter ? grid_size(v[2]) : 1, 0);
     }
   }
   out->clutter = (Range){ 0, end_of(stream) };
@@ -312,7 +330,8 @@ void sun_direction(const double sun[2], double out[3]) {
 }
 
 Fades fades_of(double reach) {
-  Fades f = { .clutter = { (float)(0.5 * CLUTTER_REACH), CLUTTER_REACH, 1 } };
+  // Solid as far as the original's dots go, then fainter and fainter.
+  Fades f = { .clutter = { (float)(reach ? GRID_REACH : GRID_REACH * 1.2), CLUTTER_REACH, 1 } };
   if (reach) {
     const float edge[3] = { (float)(0.75 * reach), (float)reach, 1 };
     memcpy(f.flat, edge, sizeof edge);
