@@ -187,10 +187,20 @@ typedef struct {
   bool original_scoring, counting;
   // The shapes: the mission's scenery, the wrecks, then the aircraft.
   const Object **shapes;
-  bool breaks; // ours, a choice: the aircraft that the advanced model flies lose parts and leave pieces (breakup.c)
-  const FlightTables *flight; // set: the aircraft fly by the advanced model; NULL: as the original's. May change in flight
+  // Three parts that know nothing of each other: how the aircraft move, who flies them, and what breaks. The first two are set
+  // only by combat_crew, which knows what goes together. All may change in flight.
+  const FlightTables *flight; // set: they move by the advanced model; NULL: by the original's rules
+  int pilots;
+  bool breaks; // ours, a choice: they lose parts and leave pieces (breakup.c)
   int shape_count, air_shape, bomber_shape, first_wreck, object_count; // placed objects of the theatre
 } Combat;
+
+// Who flies the aircraft. The original's pilots (threat.c) move the aircraft's record themselves, so they go only with the
+// original's motion. Ours (ai.c) only move stick and throttle, as a player does, so they need a model that takes those.
+enum { PILOTS_ORIGINAL, PILOTS_OURS, PILOTS_FITTING = -1 }; // the last: the ones made for the model
+bool combat_fits(bool advanced, int pilots);
+// The model and the pilots. Two that do not go together: the model stays, with the pilots made for it, and it returns false.
+bool combat_crew(Combat *c, const FlightTables *flight, int pilots);
 
 void combat_init(Combat *c, const CombatTables *t, const Mission *m, bool original_scoring, bool counting);
 void combat_free(Combat *c);
@@ -263,8 +273,12 @@ void threat_fly(const CombatTables *t, CombatState *s, const Plane3 *plane, int 
 void threat_decoyed(CombatState *s, const Decoy *decoy);
 
 // ---- the enemy's aircraft in the advanced model, ai.c and breakup.c -------------------------------
-void ai_takes(const CombatTables *t, CombatState *s, int j); // aircraft j, from the original's motion, as it is now
-void ai_flies(const Combat *c, CombatState *s, int j, const Plane3 *player, int dt); // one frame; falling: down
+enum { LOWEST = 200 }; // units of height (4 feet each) the planes of our pilots go down to
+void ai_begins(CombatState *s, int j); // a pilot of ours takes over aircraft j
+// One frame of a pilot of ours: stick, throttle, brakes and missiles. Falling: nobody has the stick.
+FlightControls ai_decides(const Combat *c, CombatState *s, int j, const Plane3 *player, int dt);
+// One frame of an aircraft with a pilot of ours: he decides, the plane does it (planes.c).
+void planes_fly(const Combat *c, CombatState *s, int j, const Plane3 *player, int dt);
 // A hit on an aircraft that the advanced model flies. What it does to it: nothing to see, something breaks off, or it is
 // blown to pieces in the air. down: it cannot fly any more, by its strength or for what it lost.
 typedef enum { BREAK_NONE, BREAK_DOWN, BREAK_BLOWN } Broken;

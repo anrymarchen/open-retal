@@ -25,7 +25,6 @@ typedef enum {
   SET_HINTS,
   SET_PHASE,  // of the war, less 1, with every mission unlocked
   SET_FINALE, // how the war went, for the last phase: Finale
-  SET_ALL_PLANES, // the enemy's pilots: the original's, or ours, whose planes have weight; whatever the player's flight model
   SET_DAMAGE,     // planes break up, and leave pieces, in either flight model
   SET_VANILLA,    // the original picture: with nothing of ours in the picture, the flight, the fight or the sound
   SET_GROUND,     // Zulu Alert at random places: the plane starts on the ground

@@ -357,7 +357,7 @@ frame (FA12, F159), so bit 6 is set every 64 ticks and bit 7 every 128. So these
   and not checked against the game's wording.
 
 ### Flown by the advanced model (ours, optional)
-With "Enemy pilots: Advanced" (`flight-all-planes`, on by default, whatever the player's own flight model; owner, 2026-12-31) the enemy's planes have weight, lose
+With the Advanced flight model (one choice for all planes; owner, 2026-12-31) the enemy's planes have weight, lose
 speed in turns and sink like the player's. They have pilots of their own, `native/src/combat/ai.c`: the original's rules above know
 nothing of weight. A pilot only moves stick and throttle; `flight_advanced.c` does the rest. Nobody cheats.
 
@@ -385,6 +385,12 @@ In a fight MiGs also have the player's Ctrl, the harder pull, but only a part of
 Zulu Alert stays winnable (owner). A simple flown-by-program player against all 23 at level 1, 24 fights of 8 minutes, hits taken for each
 plane shot down: original's rules 1.65, these pilots 0.7 to 0.85, and 0.14 with the original's rules steering planes with weight.
 
+**Three parts, apart from each other** (owner, 2026-12-31): the flight model (how a plane answers stick and throttle), the pilot (moves only
+those, as a player does: `ai_decides`) and the damage (`breakup.c`). Each has a file: `flight_advanced.c`, `combat/ai.c`,
+`combat/breakup.c`; `combat/planes.c` joins pilot and plane. What goes together is said in one place there, `combat_fits`: the original's
+pilots move the aircraft's record themselves and go only with the original's motion; ours need a model with a stick. Damage goes with
+everything. The menu offers the flight model and the damage; the pilots follow the model.
+
 ### Planes that break (ours, optional)
 "Plane damage and debris" (`plane-damage`, on by default; owner, 2026-12-31), in either flight model: the two choices have nothing to do with each other.
 `native/src/combat/breakup.c` has the rules, `native/src/breaks.c` cuts the shapes from the player's own models as they load. The player's
@@ -409,7 +415,7 @@ stands still on the crash; owner, 2026-12-31; a view of the crash from outside w
   has it (`threat_rammed`). With "Plane damage and debris" off nothing happens to the other plane, as in the original (owner, 2026-12-31).
 - The pieces hit nothing and score nothing, and have random numbers of their own.
 
-With "Enemy pilots: Classic" they move as the original's do, its faults included.
+With Classic they move as the original's do, its faults included.
 
 In the port, not as the original:
 - The quick mission's 23 aircraft appear at the program's fixed places (44A3h, copied in at 448Ah; x, height, z),

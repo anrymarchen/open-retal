@@ -205,7 +205,7 @@ typedef struct { int scars, wet, lying, flying, wings, early; } Left;
 static Left shot_down(double x, double z, bool breaks) {
   Left left = { 0 };
   combat_arm(&combat, &state, &tables, &mission, 0, NULL);
-  combat.flight = &flight;
+  combat_crew(&combat, &flight, PILOTS_FITTING);
   combat.breaks = breaks;
   FlightState player = flight_start(&flight, false, mission.theatre, -1);
   player.alt = 3000;
@@ -236,7 +236,7 @@ static Left shot_down(double x, double z, bool breaks) {
 // How far a plane rolls in the first second and a half of its fall, + to the left.
 static int rolls(int lost) {
   combat_arm(&combat, &state, &tables, &mission, 0, NULL);
-  combat.flight = &flight;
+  combat_crew(&combat, &flight, PILOTS_FITTING);
   FlightState player = flight_start(&flight, false, mission.theatre, -1);
   Aircraft *a = &state.aircraft[0];
   a->m.y = -(3000 << 16);
@@ -250,7 +250,7 @@ static int rolls(int lost) {
 // The lock on a plane that falls, straight ahead: kept until it is down, and T lets go of it.
 static void lock_kept(bool all_planes) {
   combat_arm(&combat, &state, &tables, &mission, 0, NULL);
-  combat.flight = all_planes ? &flight : NULL;
+  combat_crew(&combat, all_planes ? &flight : NULL, PILOTS_FITTING);
   combat.breaks = true;
   FlightState player = flight_start(&flight, false, mission.theatre, -1);
   player.alt = 1500;
@@ -296,7 +296,7 @@ static void own_crash(bool wet) {
 // A hit of the cannon: a few small bits, soon gone, and nothing lies on the ground after it.
 static void chipped(void) {
   combat_arm(&combat, &state, &tables, &mission, 0, NULL);
-  combat.flight = &flight;
+  combat_crew(&combat, &flight, PILOTS_FITTING);
   combat.breaks = true;
   FlightState player = flight_start(&flight, false, mission.theatre, -1);
   Aircraft *a = &state.aircraft[0];
@@ -349,7 +349,7 @@ static void breaking(void) {
 static int flown_on(int seconds) {
   int planes = 0, inside = 0, low = 0;
   combat_arm(&combat, &state, &tables, &mission, 0, NULL);
-  combat.flight = &flight;
+  combat_crew(&combat, &flight, PILOTS_FITTING);
   FlightState f = flight_start(&flight, false, mission.theatre, -1);
   const FlightControls pulling = { .stick = true, .pitch = 0.2 };
   planes = state.aircraft_count;
@@ -374,7 +374,7 @@ static int flown_on(int seconds) {
   // The choice may change in flight: they go on from where they are.
   const Aircraft was = state.aircraft[0];
   for (int back = 0; back < 2; back++) {
-    combat.flight = back ? &flight : NULL;
+    combat_crew(&combat, back ? &flight : NULL, PILOTS_FITTING);
     combat_advance(&combat, &state, &f, NULL, 2);
     const Aircraft *a = &state.aircraft[0];
     CHECK(a->flown == back && abs((int16_t)((a->m.x >> 16) - (was.m.x >> 16))) < 60 && abs((a->m.y >> 16) - (was.m.y >> 16)) < 60);
@@ -391,7 +391,7 @@ static int flown_on(int seconds) {
 static void ramming(void) {
   for (int way = 0; way < 4; way++) { // flown by the advanced model: 1; breaking: 2
     combat_arm(&combat, &state, &tables, &mission, 1, NULL);
-    combat.flight = way & 1 ? &flight : NULL;
+    combat_crew(&combat, way & 1 ? &flight : NULL, PILOTS_FITTING);
     combat.breaks = way >> 1;
     const FlightState far = { .theatre = mission.theatre, .alt = 20000, .x = 100, .z = 100 };
     combat_advance(&combat, &state, &far, NULL, 2);
@@ -476,6 +476,10 @@ int main(int argc, char **argv) {
   int others = flown_on(30);
   mission_close(&mission);
   breaking();
+  // Pilots and flight models that do not go together: the model counts, with the pilots made for it.
+  CHECK(combat_crew(&combat, &flight, PILOTS_OURS) && combat_crew(&combat, NULL, PILOTS_ORIGINAL));
+  CHECK(!combat_crew(&combat, NULL, PILOTS_OURS) && !combat.flight && combat.pilots == PILOTS_ORIGINAL);
+  CHECK(!combat_crew(&combat, &flight, PILOTS_ORIGINAL) && combat.flight && combat.pilots == PILOTS_OURS);
   mission_open(&mission, &data, 2, 0, &game.img, NULL);
   ramming();
   mission_close(&mission);

@@ -17,7 +17,6 @@ static const struct Skill {
   int most;      // missiles in the air at the player at once, by all of them
 } SKILLS[5] = { { 0.5, 110, 1400, 1 }, { 0.65, 90, 1500, 1 }, { 0.8, 52, 850, 2 }, { 0.9, 40, 700, 3 }, { 1.0, 28, 550, 3 } };
 static const double
-  LOWEST = 200,        // units of height (4 feet each) a pilot goes down to
   OVER_FROM = 1500,    // units: lower than this he does not stay on his back
   LOOK_DOWN = 1.3,     // seconds of his dive kept in hand above that, and what rolling upright takes, besides the pull-out
   STEEPEST = 0.5,      // the steepest he dives, as the sine: 30 degrees
@@ -35,7 +34,7 @@ enum { NOT_BEFORE = 200, LOOKS = 64, NEXT_POINT = 128, IR_NEAR = 0x62, BREAKS = 
 static const double FALL = 155;           // units a second a second (flight_advanced.c)
 static const double UNITS = 1.5625 / 8;   // units a second, for each unit of speed
 static const double DEGREE = 3.14159265358979323846 / 180;
-enum { PRESSED = 200, BESIDE = 250, STEPS = 6, IDLE = 135, FULL = 500, SLEW = 6 };
+enum { STEPS = 6, IDLE = 135, FULL = 500, SLEW = 6 };
 
 static double dot(const double a[3], const double b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 static double unit(double a[3]) {
@@ -46,50 +45,12 @@ static double unit(double a[3]) {
 static double limit(double v, double low, double high) { return v < low ? low : v > high ? high : v; }
 static bool beat(const CombatState *s, int dt, int every) { return s->clock / every != (s->clock - dt) / every; }
 
-// The aircraft's record, as the rest of the fight reads it, from its flight.
-static void show(const CombatTables *t, Aircraft *a) {
-  const FlightState *f = &a->flight;
-  Mover *m = &a->m;
-  m->x = (int32_t)((uint32_t)f->x << 16 | (uint32_t)f->xLo);
-  m->y = (int32_t)(0u - (uint32_t)(f->alt * 65536 + f->altFrac));
-  m->z = (int32_t)((uint32_t)f->z << 16 | (uint32_t)f->zLo);
-  m->pitch = ~((f->pitch >> 5) & 0x7fe) & 0x7fe;
-  m->heading = ~((f->heading >> 5) & 0x7fe) & 0x7fe;
-  m->bank = (f->bank >> 5) & 0x7fe;
-  m->ha = m->heading << 5;
-  m->pa = m->ra = 0;
-  m->speed = f->speed;
-  combat_forward(t, m->pitch, m->heading, m->v);
-}
-
-void ai_takes(const CombatTables *t, CombatState *s, int j) {
+void ai_begins(CombatState *s, int j) {
   Aircraft *a = &s->aircraft[j];
-  FlightState f = { 0 };
-  f.plane = a->bomber ? PLANE_BOMBER : PLANE_MIG;
-  f.x = word16(a->m.x) & 0xffff; f.xLo = a->m.x & 0xffff;
-  f.z = word16(a->m.z) & 0xffff; f.zLo = a->m.z & 0xffff;
-  // Many a mission has them begin on the ground: there the wheels would have them.
-  const int32_t height = -a->m.y;
-  f.alt = height >> 16; f.altFrac = height & 0xffff;
-  if (!a->falling && f.alt < LOWEST) { f.alt = (int)LOWEST; f.altFrac = 0; }
-  // Some missions put several on one spot: they line up beside each other instead.
-  for (int k = 0; k < j; k++) {
-    const Mover *o = &s->aircraft[k].m;
-    if (s->aircraft[k].gone || a->falling) continue;
-    if (abs(s16(f.x - word16(o->x))) < BESIDE && abs(s16(f.z - word16(o->z))) < BESIDE && abs(f.alt + s16(word16(o->y))) < BESIDE) { f.x = (f.x + BESIDE) & 0xffff; k = -1; }
-  }
-  f.pitch = (0x7fe - a->m.pitch) << 5 & 0xffff;
-  f.heading = (0x7fe - a->m.heading) << 5 & 0xffff;
-  f.bank = a->m.bank << 5 & 0xffff;
-  f.speed = a->m.speed;
-  f.throttle = 400;
-  a->flight = f;
-  a->flown = true;
   a->evading = a->attacking = a->firing = false;
   a->side = j & 1 ? 1 : -1;
   a->alert = 0;
   a->ready = s->clock;
-  show(t, a);
 }
 
 // ---- keeping apart, and off the ground --------------------------------------------------------------
@@ -252,7 +213,7 @@ static FlightControls steer(FlightState *f, const Sight *w, double want[3], cons
   return stick;
 }
 
-void ai_flies(const Combat *c, CombatState *s, int j, const Plane3 *player, int dt) {
+FlightControls ai_decides(const Combat *c, CombatState *s, int j, const Plane3 *player, int dt) {
   Aircraft *a = &s->aircraft[j];
   FlightState *f = &a->flight;
   const struct Skill *skill = &SKILLS[s->level];
@@ -300,21 +261,5 @@ void ai_flies(const Combat *c, CombatState *s, int j, const Plane3 *player, int 
     if (a->attacking) shoot(c, s, a, &w, skill, near);
     stick = steer(f, &w, want, apart, speed, a->evading || a->attacking ? (a->bomber ? 0 : skill->hard) : 0, dt);
   }
-  *f = flight_advance_advanced(c->flight, f, &stick, dt, 0);
-  // The last resort against flying through another: air pressed between them, up and down.
-  for (int k = 0; !a->falling && k < s->aircraft_count; k++) {
-    const Aircraft *o = &s->aircraft[k];
-    const int east = s16(f->x - word16(o->m.x)), up = f->alt + s16(word16(o->m.y)), north = s16(f->z - word16(o->m.z));
-    if (k == j || o->gone || o->falling || abs(east) > PRESSED || abs(north) > PRESSED || abs(up) > PRESSED / 2) continue;
-    f->alt += (up > 0 || (!up && k < j) || f->alt < LOWEST ? 2 : -2) * dt;
-  }
-  if (!a->falling && (f->ending || f->alt < 40)) { // cannot happen by the rules above; and if, it is no crash
-    f->ending = f->reason = 0;
-    f->alt = 40;
-    f->pitch = 1024;
-    f->bank = 0;
-    f->air = (FlightAir){ 0 };
-  }
-  show(c->t, a);
-  if (a->falling && (f->ending || f->alt <= 20)) a->m.y = 0;
+  return stick;
 }

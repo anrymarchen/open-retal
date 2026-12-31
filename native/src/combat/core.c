@@ -294,10 +294,10 @@ static void fly(const Combat *c, CombatState *s, int dt, const Plane3 *player) {
   for (int j = 0; j < s->aircraft_count; j++) {
     Aircraft *a = &s->aircraft[j];
     if (a->gone) continue;
-    if (!c->flight) a->flown = false;
-    else if (!a->flown) ai_takes(c->t, s, j);
+    const bool ours = c->pilots != PILOTS_ORIGINAL;
+    if (!ours) a->flown = false;
     if (a->falling) {
-      if (a->flown) ai_flies(c, s, j, player, dt);
+      if (ours) planes_fly(c, s, j, player, dt);
       else combat_steer(c->t, &a->m, dt, a->fall, 4, NULL);
       if (a->m.y < 0) continue;
       explode(s, a->m.x, 0, a->m.z, BLAST_HIT);
@@ -308,7 +308,7 @@ static void fly(const Combat *c, CombatState *s, int dt, const Plane3 *player) {
       continue;
     }
     if (a->hunted && beat(s, dt, BEAT)) drop_decoy(c, s, a, j);
-    if (a->flown) { ai_flies(c, s, j, player, dt); continue; }
+    if (ours) { planes_fly(c, s, j, player, dt); continue; }
     if (!threat_attack(c->t, s, a, player, dt, beat(s, dt, ATTACK_BEAT), hard)) continue;
     const int leg = combat_reached(&a->m, a->route[a->leg]) ? (a->leg + 1) % 4 : a->leg;
     a->leg = leg;
