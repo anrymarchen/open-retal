@@ -200,6 +200,16 @@ int main(int argc, char **argv) {
   char error[700];
   if (argc != 2 || !files_open_game(argv[1], &game, &notes, error, sizeof error)) { puts("skipped: no game files"); return 0; }
   if (!load_classic_checked(&data, &game, error, sizeof error)) { puts(error); return 1; }
+  // The F-29's back and sides leave two slivers open; they are closed as it loads, in the side's colour.
+  const MeshModel *f29 = &data.models[data.own[1].plane.levels[OBJECT_LEVELS - 1].model];
+  int closed = 0;
+  for (int f = 0; f < f29->nf; f++) {
+    const MeshFace *at = &f29->faces[f];
+    double high = 0, side = 0;
+    for (int k = 0; at->n == 3 && k < 3; k++) { high += f29->verts[at->v[k]][1]; side += f29->verts[at->v[k]][0]; }
+    closed += at->n == 3 && fabs(side) == 12 && high == -13;
+  }
+  CHECK_INT(closed, 2);
   const VisibleLook enhanced = { .own_shadows = true };
   double shadow, wheels;
   stand(&data, NULL, &shadow, &wheels);

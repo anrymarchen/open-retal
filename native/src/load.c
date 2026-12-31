@@ -296,6 +296,55 @@ static void load_explosions(ClassicData *data, const Game *game) {
   }
 }
 
+// The next surface edge from corner a that no other surface of the body shares; false when there is none.
+static bool open_edge(const MeshModel *m, int a, int *face, int *b) {
+  for (int f = *face + 1; f < m->nf; f++) {
+    const MeshFace *at = &m->faces[f];
+    for (int k = 0; at->n > 2 && k < at->n; k++) {
+      const int to = at->v[(k + 1) % at->n];
+      if (at->v[k] != a) continue;
+      bool shared = false;
+      for (int g = 0; g < m->nf && !shared; g++) {
+        const MeshFace *o = &m->faces[g];
+        for (int j = 0; g != f && o->n > 2 && j < o->n; j++) {
+          const int x = o->v[j], y = o->v[(j + 1) % o->n];
+          if ((x == a && y == to) || (x == to && y == a)) shared = true;
+        }
+      }
+      if (!shared) { *face = f; *b = to; return true; }
+    }
+  }
+  return false;
+}
+
+// The F-29's back runs straight to the tail where its sides bend, which leaves a sliver open on either side. Too thin for 320x200, at
+// full resolution one sees through it. Closes every hole of three edges, in the colour of the surface at the second: for the F-29 that is its side.
+static void close_slivers(ClassicData *data, const Object *plane) {
+  const int at = plane->levels[OBJECT_LEVELS - 1].model;
+  if (at < 0) return;
+  MeshModel *m = &data->models[at];
+  MeshFace added[8];
+  int n = 0;
+  for (int a = 0; a < m->nv; a++) {
+    for (int f = -1, b; n < 8 && open_edge(m, a, &f, &b);) {
+      for (int g = -1, c; n < 8 && open_edge(m, b, &g, &c);) {
+        for (int h = -1, d; n < 8 && open_edge(m, c, &h, &d);) {
+          if (d != a || a > b || a > c || f == g || g == h || f == h) continue; // each hole once, from its lowest corner
+          uint16_t *v = ort_alloc(3 * sizeof *v);
+          v[0] = (uint16_t)a; v[1] = (uint16_t)c; v[2] = (uint16_t)b; // the other way round than its neighbours
+          added[n++] = (MeshFace){ 3, v, m->faces[g].c };
+        }
+      }
+    }
+  }
+  MeshFace *faces = ort_alloc((size_t)(m->nf + n + m->gear) * sizeof *faces);
+  memcpy(faces, m->faces, (size_t)m->nf * sizeof *faces);
+  memcpy(faces + m->nf, added, (size_t)n * sizeof *faces);
+  memcpy(faces + m->nf + n, m->faces + m->nf, (size_t)m->gear * sizeof *faces); // the gear stays last
+  m->faces = faces;
+  m->nf += n;
+}
+
 void classic_choose_plane(ClassicData *data, int plane) {
   data->plane = data->own[plane].plane;
   memcpy(data->plane_gear, data->own[plane].gear, sizeof data->plane_gear);
@@ -336,6 +385,7 @@ void load_classic(ClassicData *data, const Game *game) {
   memcpy(data->own[0].gear, data->plane_gear, sizeof data->plane_gear);
   data->own[0].shadow = data->plane_shadow;
   data->own[1].plane = object(data, &player.objects[2]);
+  close_slivers(data, &data->own[1].plane);
   for (int i = 0; i < GEAR_STEPS; i++) data->own[1].gear[i] = with_gear(data, &data->own[1].plane, i + 1);
   data->own[1].shadow = object(data, &player.objects[3]).levels[OBJECT_LEVELS - 1].model;
   if (data->own[1].shadow < 0 || data->own[1].plane.levels[OBJECT_LEVELS - 1].model < 0) ort_fail("the second plane has no model");
