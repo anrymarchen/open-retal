@@ -356,6 +356,30 @@ frame (FA12, F159), so bit 6 is set every 64 ticks and bit 7 every 128. So these
   The closing and missile messages (slots 14h, 0Ah, 0Ch) are placed on the panel's line
   and not checked against the game's wording.
 
+### Flown by the advanced model (ours, optional)
+With the Advanced flight model and its "For all planes" (on by default; owner, 2026-12-31), `native/src/combat/pilot.c` flies
+them. Where they go, when they attack and what a hit does stay the rules above; a pilot moves stick and throttle, and
+`flight_advanced.c` does the rest, so they have weight, lose speed in turns and sink like the player's plane.
+
+| At 4,000 ft, one arrow's pull | F-22 | MiG (52h) | Bomber (53h) | MiG, original's rules |
+|---|---|---|---|---|
+| turn over 10 s from 400 kt, degrees a second | 48 | 44 | 34 | up to 70, at any speed, losing none |
+| 90 degrees of roll, s | 1.3 | 1.4 | 2.0 | |
+| 250 to 450 kt, s | 2.9 | 2.9 | 3.5 | |
+| top speed, kt (what they ask for: at most 672) | 836 | 836 | 799 | 672 |
+
+They have no Ctrl: the player's hard pull is half as strong again. Different from the original on purpose:
+- **They keep apart.** Two that would pass within 450 units in the next 3 s turn away from each other, and from the player;
+  on patrol their heights are 100 units apart. Those a mission puts on one spot start side by side.
+- **They stay off the ground.** Many a mission places them at height 0, and the original's fly there. Ours start and fly
+  no lower than 200 units (800 ft), and pull out in time; a hard pull-out may touch 480 ft. They
+  let a player go who is below 128 units, as the original's give up below that height.
+- They fire when the nose is on the target in height too (13 degrees) and not being hauled round. So set, four of them fire as many
+  missiles at a turning player as the original's (38, 56, 58 in 16 minutes at rank 0, 2, 4, against 40, 51, 50); about half as many hit.
+- They go from one patrol point to the next at most every 128 ticks. Shot down, the engine is dead and the plane rolls over and falls.
+
+With Classic, or the box off, they move as the original's do, its faults included.
+
 In the port, not as the original:
 - The quick mission's 23 aircraft appear at the program's fixed places (44A3h, copied in at 448Ah; x, height, z),
   heading north, the same in every theatre. The launcher (Flight) offers random places instead, ours, none within

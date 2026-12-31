@@ -25,6 +25,7 @@ typedef enum {
   SET_HINTS,
   SET_PHASE,  // of the war, less 1, with every mission unlocked
   SET_FINALE, // how the war went, for the last phase: Finale
+  SET_ALL_PLANES, // the advanced flight model for the enemy's planes too
   SET_COUNT
 } SettingKey;
 enum { DEVICE_ADLIB, DEVICE_MT32 };

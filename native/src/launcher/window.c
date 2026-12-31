@@ -54,6 +54,7 @@ static const Item ITEMS[] = {
   ADV(PLUS, P),
   { C_BUTTON, PAGE_PICTURE, ANY, true, "Defaults for this look", ID_DEFAULTS, 0, NULL },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Flight model", SET_MODEL, 0, "Classic|Advanced" },
+  { C_CHECK, PAGE_FLIGHT, ANY, false, "For all planes", SET_ALL_PLANES, 0, NULL, SET_MODEL },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Steps", SET_ORIGINAL_FLIGHT, 0, "Smooth|Original steps" },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Turn speed", SET_TURN, 0, "40 frames a second|20 frames a second|12 frames a second|Once a frame" },
   { C_NOTE, PAGE_FLIGHT, ANY, false, "Turn speed has no effect with the original steps.", 0, 0, NULL },
@@ -337,7 +338,7 @@ static LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
     const int chosen = (int)SendMessageW(l->control[k], CB_GETCURSEL, 0, 0);
     if (chosen >= 0 && (!chosen || l->s->value[i->key] == chosen || may_turn_on(l, i->key))) l->s->value[i->key] = chosen;
     else fill(l);
-    if (i->key == SET_ENGINE || i->key == SET_SCATTER || i->key == SET_PHASE) layout(l);
+    if (i->key == SET_ENGINE || i->key == SET_SCATTER || i->key == SET_PHASE || i->key == SET_MODEL) layout(l);
     return 0;
   }
   if (HIWORD(wp) != BN_CLICKED) return 0;
@@ -475,7 +476,8 @@ bool launcher_show(Settings *s, const char *root, const char *shot) {
     snprintf(phases, sizeof phases, "%s-phase.png", shot);
     save_shot(l.window, phases);
     s->value[SET_UNLOCK] = unlock, s->value[SET_PHASE] = phase;
-    s->value[SET_SCATTER] = 1;
+    const int model = s->value[SET_MODEL];
+    s->value[SET_SCATTER] = s->value[SET_MODEL] = 1;
     SendMessageW(l.tabs, TCM_SETCURSEL, PAGE_FLIGHT, 0);
     fill(&l);
     layout(&l);
@@ -484,7 +486,7 @@ bool launcher_show(Settings *s, const char *root, const char *shot) {
     char random[1200];
     snprintf(random, sizeof random, "%s-random.png", shot);
     save_shot(l.window, random);
-    s->value[SET_SCATTER] = scatter;
+    s->value[SET_SCATTER] = scatter, s->value[SET_MODEL] = model;
     // The Sound tab with replacements on, and the volumes of the effects.
     const int engine = s->value[SET_ENGINE], replace = s->value[SET_REPLACE_EFFECTS];
     s->value[SET_ENGINE] = s->value[SET_REPLACE_EFFECTS] = 1;

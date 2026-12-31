@@ -21,6 +21,7 @@ static const Key KEYS[SET_COUNT] = {
   { "effects", DEVICE_ADLIB, DEVICE_MT32 }, { "advanced-sounds", 1, 1 }, VOLUME("all"), VOLUME("effects"), VOLUME("music"), VOLUME("replaced"),
   VOLUME("wind"), VOLUME("engine-outside"), VOLUME("engine"), VOLUME("warning"), VOLUME("explosion-far"), VOLUME("explosion-middle"), VOLUME("explosion"), VOLUME("beep"), VOLUME("view"), VOLUME("lock"), VOLUME("cannon"), VOLUME("decoy"), VOLUME("missile"), VOLUME("rolling"), VOLUME("damage"), VOLUME("crash"), VOLUME("eject"), VOLUME("landed"),
   { "unlock-missions", 0, 1 }, { "zulu-random", 0, 1 }, { "zulu-enemies", 22, 63 }, { "zulu-ammo", 1, 1 }, { "hints", 0, 1 }, { "phase", 0, PHASES - 1 }, { "finale", 0, 2 },
+  { "flight-all-planes", 1, 1 },
 };
 
 const struct SoundName SOUND_NAMES[SOUNDS] = {

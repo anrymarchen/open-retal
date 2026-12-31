@@ -10,6 +10,7 @@
 #define CHECK(ok) CHECK_INT(!!(ok), 1)
 #include "combat/combat.h"
 #include "files.h"
+#include "flight_advanced.h"
 #include "hint.h"
 #include "menu/menu.h"
 #include "picture.h"
@@ -196,6 +197,49 @@ static void stand(const ClassicData *data, const VisibleLook *look, double *shad
   visible_free(&v);
 }
 
+// The enemy's planes flown by the advanced model: in every group, none ever inside another and none near the ground, though
+// many a mission has them begin on it, or several on one spot; hit, each still comes down.
+static FlightTables flight;
+static int flown_on(int seconds) {
+  int planes = 0, inside = 0, low = 0;
+  combat_arm(&combat, &state, &tables, &mission, 0, NULL);
+  combat.flight = &flight;
+  FlightState f = flight_start(&flight, false, mission.theatre, -1);
+  const FlightControls pulling = { .stick = true, .pitch = 0.2 };
+  planes = state.aircraft_count;
+  for (int i = 0; i < seconds * 50; i++) {
+    f.fuel = 9000;
+    if (i % 100 < 50 && f.alt < 6000 && !f.ending) f = flight_advance_advanced(&flight, &f, &pulling, 2, 0);
+    combat_advance(&combat, &state, &f, NULL, 2);
+    state.damage = 0;
+    for (int j = 0; j < planes; j++) {
+      const Mover *a = &state.aircraft[j].m;
+      const int *size = combat.shapes[state.aircraft[j].bomber ? combat.bomber_shape : combat.air_shape]->size;
+      low += -(a->y / 65536) < 100;
+      for (int k = 0; k < j; k++) {
+        const Mover *b = &state.aircraft[k].m;
+        inside += abs((int16_t)((a->x >> 16) - (b->x >> 16))) < 2 * size[0] && abs((a->y >> 16) - (b->y >> 16)) < 2 * size[1]
+          && abs((int16_t)((a->z >> 16) - (b->z >> 16))) < 2 * size[2];
+      }
+    }
+  }
+  CHECK_INT(inside, 0);
+  CHECK_INT(low, 0);
+  // The choice may change in flight: they go on from where they are.
+  const Aircraft was = state.aircraft[0];
+  for (int back = 0; back < 2; back++) {
+    combat.flight = back ? &flight : NULL;
+    combat_advance(&combat, &state, &f, NULL, 2);
+    const Aircraft *a = &state.aircraft[0];
+    CHECK(a->flown == back && abs((int16_t)((a->m.x >> 16) - (was.m.x >> 16))) < 60 && abs((a->m.y >> 16) - (was.m.y >> 16)) < 60);
+  }
+  for (int j = 0; j < planes; j++) state.aircraft[j].falling = true;
+  for (int i = 0; i < 20 * 50 && state.kills < planes; i++) combat_advance(&combat, &state, &f, NULL, 2);
+  CHECK_INT(state.kills, planes);
+  combat_free(&combat);
+  return planes;
+}
+
 int main(int argc, char **argv) {
   char error[700];
   if (argc != 2 || !files_open_game(argv[1], &game, &notes, error, sizeof error)) { puts("skipped: no game files"); return 0; }
@@ -220,6 +264,7 @@ int main(int argc, char **argv) {
   CHECK(fabs(shadow) <= 1 && fabs(wheels) <= 1);
   menu_load(&menu, &game, (Bytes){ 0 });
   combat_load_tables(&tables, game.exe);
+  flight_load_tables(&flight, game.exe);
 
   // The quick mission: the original's places, or others with none near the plane.
   for (int scatter = 0; scatter < 200; scatter++) {
@@ -237,6 +282,9 @@ int main(int argc, char **argv) {
     mission_close(&mission);
   }
 
+  mission_open(&mission, &data, 2, 0, &game.img, NULL);
+  int others = flown_on(30);
+  mission_close(&mission);
   int flown = 0, goals = 0, wrong_before = 0, trains = 0, missiles = 0;
   for (int t = 0; t < THEATRE_COUNT; t++) {
     const Theatre_ *th = &menu.campaign.theatres[t];
@@ -277,6 +325,7 @@ int main(int argc, char **argv) {
       }
       combat_free(&combat);
       destroy(id);
+      if (mission.aircraft) others += flown_on(20);
       bool there;
       if (units_of(0x5f, 0, 0, &there)) { train(id); trains++; }
       if (strikes()) { CHECK(units_of(0x96, 0, 0, &there) == 1); missiles++; }
@@ -292,6 +341,8 @@ int main(int argc, char **argv) {
     }
   }
   printf("%d missions, %d goals; with the units of the one before, %d could not be completed\n", flown, goals, wrong_before);
+  printf("%d planes flown by the advanced model\n", others);
+  CHECK(others > 200);
   CHECK(battles(2) + battles(3) == 10);
   CHECK(missiles == 2 && trains == 3 && flown == MISSIONS - 1 && wrong_before > flown / 4);
   return failures != 0;

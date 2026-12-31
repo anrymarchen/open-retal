@@ -34,10 +34,10 @@ typedef struct {
 #define FIELD(name) int32_t name;
   FLIGHT_FIELDS(FIELD)
 #undef FIELD
-  int plane; // PLANE_F22 or PLANE_F29, not in the JavaScript
+  int plane; // PLANE_F22 or PLANE_F29, not in the JavaScript; the enemy's only in the advanced model
   FlightAir air;
 } FlightState;
-enum { PLANE_F22, PLANE_F29 }; // in the order of the menu
+enum { PLANE_F22, PLANE_F29, PLANE_MIG, PLANE_BOMBER, PLANES }; // the player's two in the order of the menu, then the enemy's
 
 enum { KEY_RIGHT = 4, KEY_LEFT = 16, KEY_UP = 128, KEY_DOWN = 32768 }; // arrows; down pulls up
 enum { FUEL_START = 8340, FUEL_FULL = 8192 };

@@ -45,6 +45,8 @@ bool combat_missile_step(const CombatTables *t, Mover *m, int start, bool homing
 // The hard turn's chance change draws two random numbers, only when the turn is hard.
 typedef struct { int (*random)(void *context); void *context; int level; } Jink;
 void combat_steer(const CombatTables *t, Mover *a, int dt, const int point[3], int lean_shift, const Jink *jink);
+// Whether the point is so far round that it is a hard turn.
+bool combat_hard(const CombatTables *t, const Mover *a, const int point[3]);
 void combat_jink(Mover *a, int low, int high, int level);
 void combat_patrol(int x, int y, int z, int out[4][3]);
 bool combat_reached(const Mover *a, const int p[3]);
@@ -124,6 +126,10 @@ typedef struct {
   bool bomber; // type code 53h, with a shape of its own
   bool hunted, dropped, falling, gone, attacking, firing, infrared;
   int fall[3];
+  // Flown by the advanced model (pilot.c): its flight, the speed it wants, and where it goes.
+  bool flown;
+  int wish, goal[3];
+  FlightState flight;
 } Aircraft;
 typedef struct { bool set, removed, has_y; int shape, hp, y; } Changed;
 typedef struct { bool set; int shape; Vehicle v; } Moved; // shape -1: as placed
@@ -166,6 +172,7 @@ typedef struct {
   bool original_scoring, counting;
   // The shapes: the mission's scenery, the wrecks, then the aircraft.
   const Object **shapes;
+  const FlightTables *flight; // set: the aircraft fly by the advanced model; NULL: as the original's. May change in flight
   int shape_count, air_shape, bomber_shape, first_wreck, object_count; // placed objects of the theatre
 } Combat;
 
@@ -227,6 +234,8 @@ void threat_damaged(CombatState *s);
 void threat_rammed(CombatState *s);   // flown into an aircraft
 bool threat_repaired(CombatState *s); // the plane's check of itself; true when it brought something back
 void threat_burn(CombatState *s, const Plane3 *plane, Explode explode);
+// Towards a point: the original's motion, or for the pilot of the advanced model to fly (pilot.c).
+void threat_steer(const CombatTables *t, Aircraft *a, int dt, const int point[3], const Jink *jink);
 // One frame of an aircraft that attacks or may start to. Returns whether it still has to fly its patrol.
 bool threat_attack(const CombatTables *t, CombatState *s, Aircraft *a, const Plane3 *player, int dt, bool beat, const Jink *jink);
 bool threat_threatened(const CombatState *s, const Plane3 *plane, const Unit *units, int count);
@@ -234,6 +243,11 @@ bool threat_threatened(const CombatState *s, const Plane3 *plane, const Unit *un
 const Unit *threat_launch(const CombatTables *t, CombatState *s, const Plane3 *plane, const Unit *units, int count);
 void threat_fly(const CombatTables *t, CombatState *s, const Plane3 *plane, int dt, Explode explode);
 void threat_decoyed(CombatState *s, const Decoy *decoy);
+
+// ---- the enemy's aircraft in the advanced model, pilot.c ------------------------------------------
+void pilot_takes(const CombatTables *t, CombatState *s, int j); // aircraft j, from the original's motion, as it is now
+// One frame of aircraft j towards its goal (falling: down).
+void pilot_flies(const Combat *c, CombatState *s, int j, const Plane3 *player, int dt);
 
 // ---- outcomes and progress, campaign.c ----------------------------------------------------------
 typedef struct { int code, x, z; bool destroyed; } Tally;

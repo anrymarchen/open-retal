@@ -161,6 +161,11 @@ void combat_steer(const CombatTables *t, Mover *a, int dt, const int point[3], i
   advance(a, dt);
 }
 
+bool combat_hard(const CombatTables *t, const Mover *a, const int point[3]) {
+  const int eh = (combat_atan2(t, s16(point[0] - word16(a->x)), s16(point[2] - word16(a->z))) - a->heading) & 0x7fe, lim = a->limit * 2;
+  return 0x7fe - eh >= lim && eh >= lim;
+}
+
 // The hard turn's chance change (3DAF), from a random word: mostly a new bank limit, sometimes a
 // new speed. level: 1 in the quick mission.
 void combat_jink(Mover *a, int low, int high, int level) {

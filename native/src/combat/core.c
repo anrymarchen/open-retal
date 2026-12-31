@@ -293,8 +293,11 @@ static void fly(const Combat *c, CombatState *s, int dt, const Plane3 *player) {
   for (int j = 0; j < s->aircraft_count; j++) {
     Aircraft *a = &s->aircraft[j];
     if (a->gone) continue;
+    if (!c->flight) a->flown = false;
+    else if (!a->flown) pilot_takes(c->t, s, j);
     if (a->falling) {
-      combat_steer(c->t, &a->m, dt, a->fall, 4, NULL);
+      if (a->flown) pilot_flies(c, s, j, player, dt);
+      else combat_steer(c->t, &a->m, dt, a->fall, 4, NULL);
       if (a->m.y < 0) continue;
       explode(s, a->m.x, 0, a->m.z, BLAST_HIT);
       s->kills++;
@@ -303,10 +306,17 @@ static void fly(const Combat *c, CombatState *s, int dt, const Plane3 *player) {
       continue;
     }
     if (a->hunted && beat(s, dt, BEAT)) drop_decoy(c, s, a, j);
-    if (!threat_attack(c->t, s, a, player, dt, beat(s, dt, ATTACK_BEAT), hard)) continue;
-    const int leg = combat_reached(&a->m, a->route[a->leg]) ? (a->leg + 1) % 4 : a->leg;
-    a->leg = leg;
-    combat_steer(c->t, &a->m, dt, a->route[leg], 0, hard);
+    // The rules below read and set the speed it should have; flown by the advanced model that is only its wish.
+    if (a->flown) a->m.speed = a->wish;
+    if (threat_attack(c->t, s, a, player, dt, beat(s, dt, ATTACK_BEAT), hard)) {
+      // The original goes from point to point every frame while it is near them all; a plane with weight cannot.
+      if ((!a->flown || beat(s, dt, BEAT)) && combat_reached(&a->m, a->route[a->leg])) a->leg = (a->leg + 1) % 4;
+      threat_steer(c->t, a, dt, a->route[a->leg], hard);
+    }
+    if (a->flown) {
+      a->wish = a->m.speed;
+      pilot_flies(c, s, j, player, dt);
+    }
   }
 }
 

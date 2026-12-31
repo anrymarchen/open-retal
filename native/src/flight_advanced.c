@@ -11,7 +11,7 @@ static const double
   PULL_BUILD = 0.30,  // the same for a pull
   PULL_FADE = 0.20,
   // Lift, in weights of the plane. It pushes along the plane's own up, whatever the bank; the weight pulls down.
-  PULLS = 3.2,        // what a full arrow adds; Ctrl half as much again. (From the original's pull; at 400 kt also its turn.)
+  PULLS = 3.2,        // what a full arrow adds (each plane's own share of it: PLANE below); Ctrl half as much again. (From the original's pull; at 400 kt also its turn.)
   WINGS = 165,        // knots, at sea level: the wings carry one weight from the stall speed on, more only from here on,
                       // and then by the square of the speed
   THIN_AIR = 7500,    // units of height over which the air thins to a third; so much faster it must be there (as real air)
@@ -37,6 +37,17 @@ static const double
   WINGS_COST = 1.0,   // what wings at their limit take from the speed, in weights; by the square of the angle
   G_SHOWN = 9.5 / 4.8, // the g to read for each weight a pull adds: 6 to 7 g for an arrow, up to 9 for Ctrl
   LEVELLING = 2.0;    // how firmly the wings and the nose settle at level, for L and the autopilot; more is firmer
+
+// What sets the planes apart: shares of the numbers above, of the roll and of the engine; and the original's own drag,
+// brakes and how often its speed hold looks. The same laws move them all.
+typedef struct { double pulls, wings, tail, roll, engine; int drag, brake, holds; } Plane_;
+static const Plane_ PLANE[PLANES] = {
+  [PLANE_F22] = { 1, 1, 1, 1, 1, 6, 153, 64 },
+  [PLANE_F29] = { 1, 1, 1, 1, 1, 5, 159, 32 },
+  // The enemy's fighter: strong engine, but it turns a little wider, rolls a little slower and tires sooner when slow.
+  [PLANE_MIG] = { 0.9, 1.08, 1.05, 0.9, 1, 6, 153, 64 },
+  [PLANE_BOMBER] = { 0.45, 1.2, 1.1, 0.4, 0.9, 6, 153, 64 },
+};
 
 // Rough air (flight_bumps): the most it shakes the plane, in degrees, slow rocking and quick jolts; how often a second.
 static const struct Shake { double slow, slow_rate, quick, quick_rate; }
@@ -76,6 +87,8 @@ static void follow(float *rate, double want, double build, double fade) {
   *rate = (float)((double)*rate + (want - (double)*rate) * (1 - exp(-TICK / (more ? build : fade))));
 }
 
+// A 16-bit angle and its fraction.
+static double angle_of(int32_t whole, float rest) { return s16(whole) + (double)rest; }
 static double dot(const double a[3], const double b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 static void unit(double a[3]) {
   const double l = sqrt(dot(a, a));
@@ -92,6 +105,10 @@ static void axes_of(double heading, double pitch, double bank, double nose[3], d
   nose[0] = -sine(heading) * cosine(pitch); nose[1] = sine(pitch); nose[2] = cosine(heading) * cosine(pitch);
   for (int i = 0; i < 3; i++) top[i] = up[i] * cosine(bank) - right[i] * sine(bank);
 }
+void flight_axes(const FlightState *s, double nose[3], double top[3]) {
+  axes_of(angle_of(s->heading, s->air.heading_rest), angle_of(s->pitch, s->air.pitch_rest), angle_of(s->bank, s->air.bank_rest), nose, top);
+}
+FlightReach flight_reach(int plane) { return (FlightReach){ PULLS * PLANE[plane].pulls, 152 * PLANE[plane].roll * 180 / HALF / TICK }; }
 static void angles_of(const double nose[3], const double top[3], double *heading, double *pitch, double *bank) {
   double up[3], right[3];
   *pitch = asin(limit(nose[1], 1)) * (HALF / PI);
@@ -120,8 +137,6 @@ static void raise(double nose[3], double top[3], double by) {
   }
 }
 
-// A 16-bit angle and its fraction.
-static double angle_of(int32_t whole, float rest) { return s16(whole) + (double)rest; }
 static void keep_angle(double a, int32_t *whole, float *rest) {
   const double down = floor(a + 1e-6); // level stays level, whatever the last digits
   *whole = (int32_t)((int64_t)down & 0xffff);
@@ -171,6 +186,7 @@ static void systems(FlightState *s) {
 // to a limit that goes with the square of the speed, and that lift is what bends the way round after the nose.
 static void fly(const FlightTables *tables, FlightState *s, int keys, bool more, double right, double back) {
   FlightAir *air = &s->air;
+  const Plane_ *plane = &PLANE[s->plane];
   // The original's own commands go on beside ours: the wheels take them over on the ground.
   const FlightInput in = flight_input(s, 256, keys, more ? 4 : 0);
   const bool stalled = (s->flags & STALL) != 0, dead = s->state == 12 || stalled;
@@ -180,7 +196,7 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   follow(&air->calm, s->pilot & 2 ? 1 : 0, AUTOPILOT_CALMS, AUTOPILOT_CALMS);
 
   double pitch = angle_of(s->pitch, air->pitch_rest), bank = angle_of(s->bank, air->bank_rest), heading = angle_of(s->heading, air->heading_rest);
-  double roll = dead ? 0 : -right * (more ? 304 : 152);
+  double roll = dead ? 0 : -right * (more ? 304 : 152) * plane->roll;
   bool levelling = (s->auto_ & LEVEL) != 0;
   if (levelling) {
     roll += limit(-bank * LEVELLING * TICK, 128);
@@ -215,7 +231,7 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
 
   // The lift: with the stick let go, the weight, and in a bank a share of what that is short of; a pull adds to it.
   // Level, the wings carry one weight down to the stall speed; steep, nothing helps them.
-  const double carries = speed / fmax(stall, 1), gives = pow(knots / WINGS, 2) * thin;
+  const double carries = speed / fmax(stall, 1), gives = pow(knots / (WINGS * plane->wings), 2) * thin;
   const double most = fmax(gives, (carries < 1 ? carries * carries : 1) * (1 - steep));
   const double c = flat > 0.001 ? up[1] / flat : 1; // the bank's cosine
   const double help = HELD * (1 - ease(HELD_TO, GONE_BY, acos(limit(c, 1)) * 180 / PI));
@@ -229,7 +245,7 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   // By the rest it does not: the lift of a pull, the engine along the nose, and the greater weight of steep flying.
   double by[3], with[3];
   const double elsewhere = ease(25, 40, fabs(lead) * 180 / PI);
-  const double thrust = (s->throttle > 135 ? s->throttle - 135 : 0) * (1 - CHOKED * elsewhere), push = thrust * 8 / load / WEIGHT;
+  const double thrust = (s->throttle > 135 ? s->throttle - 135 : 0) * plane->engine * (1 - CHOKED * elsewhere), push = thrust * 8 / load / WEIGHT;
   const double holds = fmin(rest, most) * (1 - apart);
   for (int i = 0; i < 3; i++) {
     with[i] = (up[i] * holds + top[i] * belly - (i == 1)) * FALL * TICK;
@@ -250,7 +266,7 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   unit(went_);
 
   // The nose goes with the way of the plane as far as the tail can hold it there.
-  const double tail = levelling && !stalled ? 1 : fmin(1, pow(knots / TAIL, 2) * thin);
+  const double tail = levelling && !stalled ? 1 : fmin(1, pow(knots / (TAIL * plane->tail), 2) * thin);
   cross(way, along_, axis);
   double by_way = asin(limit(sqrt(dot(axis, axis)), 1));
   if (dot(way, along_) < 0) by_way = PI - by_way;
@@ -265,11 +281,11 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   const double pull = (double)air->pull, furthest = (LIMIT_ANGLE + MUSH_ANGLE * fmin(1, fabs(pull))) * (PI / 180);
   const double much = 1 - exp(-TICK * fmax(tail, 0.02) / ANGLE_BUILD);
   const double room = pull * is > 0 ? 1 - ease(furthest * 0.75, furthest, fabs(is)) : 1, mush = pull * (1 - room);
-  double lift_nose = PULLS * pull * FALL / fmax(units, 100) * TICK * tail * room, turn_nose = aside * much;
+  double lift_nose = PULLS * plane->pulls * pull * FALL / fmax(units, 100) * TICK * tail * room, turn_nose = aside * much;
   if (levelling && !stalled) lift_nose = -is * much;
   else if (fabs(is) > furthest) lift_nose += ((is > 0 ? furthest : -furthest) - is) * much;
   if (!levelling || stalled) { // no faster than the tail can
-    const double swings = SWINGS_LEAST + SWINGS * pow(knots / TAIL, 2) * thin * (1 + TUMBLES * ease(50, 110, fabs(is) * 180 / PI));
+    const double swings = SWINGS_LEAST + SWINGS * pow(knots / (TAIL * plane->tail), 2) * thin * (1 + TUMBLES * ease(50, 110, fabs(is) * 180 / PI));
     const double most_turn = fmin(SWINGS_MOST, swings) * (PI / 180) * TICK;
     const double done = -by_way * tail * dot(axis, right_); // by the way, just now
     lift_nose = limit(done + lift_nose, most_turn) - done;
@@ -311,10 +327,9 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   s->altFrac = (int32_t)(alt & 0xffff);
 
   // Thrust against drag, in the original's whole numbers: the same speeds to the knot.
-  const bool f29 = s->plane == PLANE_F29;
-  const int drag = 63 - (s->alt >> 8) + ((((s->speed >= 0x1220 ? s->speed + 0x50 : s->speed) >> 1) * (f29 ? 5 : 6)) >> 8);
+  const int drag = 63 - (s->alt >> 8) + ((((s->speed >= 0x1220 ? s->speed + 0x50 : s->speed) >> 1) * plane->drag) >> 8);
   int force = (int)(thrust * 8 / load * cos(lead) * cos(side)) - 2 * (int)floor(way[1] * 127.99) - drag - drag / 4;
-  if (s->modes & BRAKE) force -= f29 ? 159 : 153;
+  if (s->modes & BRAKE) force -= plane->brake;
   if (flaps) force -= 15;
   force -= (int)lround(WEIGHT * ((weight - 1) * way[1] + WINGS_COST * fmax(0, part * part - usual * usual + mush * fabs(mush)) * (1 - apart) + belly * sin(lead)));
   force += (int)lround(gained * (1 - ease(40, 90, knots)) / UNITS * 32);
@@ -325,9 +340,8 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   s->speed = (int32_t)(went >> 16);
   if (s->speed > s->ceiling) s->speed = s->speed - 6 > s->ceiling ? s->speed - 6 : s->ceiling;
 
-  const int often = f29 ? 32 : 64; // the speed hold decides
   s->tick++;
-  s->options = s->tick % often ? 0 : 0x40;
+  s->options = s->tick % plane->holds ? 0 : 0x40;
   if (s->alt <= GROUND) { s->groundBank = s->bank; s->bank = 0; }
   flight_touch(tables, s);
 }

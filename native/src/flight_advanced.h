@@ -13,6 +13,12 @@ void flight_strain(Blackout *b, int g, int counts);
 // it is still the original's step.
 FlightState flight_advance_advanced(const FlightTables *tables, const FlightState *state, const FlightControls *controls, int ticks, int turn_rate);
 
+// Where the nose and the top of the plane point: east, up, north.
+void flight_axes(const FlightState *s, double nose[3], double top[3]);
+// What the plane can do: what a full pull adds, in weights, and how fast it rolls, in degrees a second (both without Ctrl).
+typedef struct { double pull, roll; } FlightReach;
+FlightReach flight_reach(int plane);
+
 // Rough air: how much the plane is shaken at this moment, in degrees (bank to the right, nose up, heading to the
 // right). For the picture only: course, aim, autopilot and landing never know of it. The same moment, the same shake.
 typedef struct { double bank, pitch, heading; } Bumps;
