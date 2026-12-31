@@ -93,7 +93,7 @@ typedef struct {
   bool extras;    // one of them was on in this flight: no score
   char hint[200]; // the mission's targets, shown until hint_until in ticks flown
   int hint_until;
-  bool no_clutter;
+  bool no_clutter, classic_clutter;
   bool edges, plane_shadows, tinted_shadows; // experiments: the edge treatment and plane shadows, from the menu
   int cloud_shadows;         // of the clouds: -1 as the picture has it, or 0 or 1
   int presses[PRESS_KINDS], trigger;
@@ -138,6 +138,7 @@ static void apply_look(Game_ *g) {
   g->edges = g->asked_edges || s.edges;
   g->plane_shadows = g->asked_plane_shadows || s.plane_shadows;
   g->no_clutter = !s.clutter;
+  g->classic_clutter = s.clutter == 1;
 }
 
 // Soft shadows of the clouds, part of every enhanced picture but the sunset ride, whose low sun
@@ -440,7 +441,7 @@ static void simulate(Game_ *g, double ms, Actions act) {
       combat_hurt(&fight, &g->now, ticks);
       if (fight.repaired) sound_event(sound, &(SoundEvent){ .kind = SOUND_BEEP }); // B2DB
     }
-    if (g->god || g->ammo || zulu_ammo(g) || (g->fly.mission && g->settings.value[SET_UNLOCK])) g->extras = true;
+    if (g->god || g->ammo || (g->fly.mission && g->settings.value[SET_UNLOCK])) g->extras = true;
     if (g->god) assist_flight(&g->now, &g->before);
     if (g->now.alt > 20) g->flown = true; // 953D
     if (!g->done_at && g->ticks_flown / GOALS_TICKS != (g->ticks_flown - ticks) / GOALS_TICKS && goals_met(g)) {
@@ -476,7 +477,7 @@ static Scene scene_of(const Game_ *g) {
     .throttle = p.throttle, .fuel = p.fuel, .fuel_left = p.fuel_left, .stall = p.stall, .gear = p.gear, .gear_out = (g->gear_ticks * GEAR_STEPS + GEAR_TICKS - 1) / GEAR_TICKS, .flaps = p.flaps,
     .brakes = p.brakes, .autopilot = p.autopilot, .wind_west = WIND_WEST * g->clock, .wind_south = WIND_SOUTH * g->clock,
     .unlimited = settings_of(g).unlimited, .eject_armed = g->arming, .clock = g->ticks_flown,
-    .plane_shadows = g->plane_shadows, .no_clutter = g->no_clutter, .hud_off = g->hud_off, .page = { g->page[0], g->page[1], g->page[2] }, .target_camera = g->target_camera, .combat = &view, .enemy_fade = 1 - g->enemy_shade };
+    .plane_shadows = g->plane_shadows, .no_clutter = g->no_clutter, .classic_clutter = g->classic_clutter, .hud_off = g->hud_off, .page = { g->page[0], g->page[1], g->page[2] }, .target_camera = g->target_camera, .combat = &view, .enemy_fade = 1 - g->enemy_shade };
   combat_view(&combat, &fight, &view);
   // What the original says of the mission, on the panel and on the glass.
   const Texts *text = &mission.data.text;
@@ -669,10 +670,7 @@ static const char *settings_path(void) {
   static char path[1200];
   const char *given = SDL_getenv("ORT_SETTINGS"); // for checks
   if (given) return given;
-  char *dir = SDL_GetPrefPath(NULL, "openretal");
-  if (dir) snprintf(path, sizeof path, "%ssettings.txt", dir);
-  SDL_free(dir);
-  return path[0] ? path : NULL;
+  return front_file("settings.txt", path, sizeof path);
 }
 
 static void settings_keep(const Game_ *g) {
@@ -862,10 +860,13 @@ static void show_menu(Screen *screen, Game_ *g, bool print) {
       for (int i = 0; i < 4; i++) CHOICE("Picture", scenery[i], SET_SCENERY, i, !card);
       LINE("Picture");
     }
-    static const char *const names[ADV_COUNT] = { "Full resolution\t`", "Maximum view distance", "Soft shadows", "Soft shallows", "Soft ground",
-      "Soft clouds", "Soft cloud shadows", "Edge treatment (experimental)", "Ground clutter" };
+    static const char *const names[ADV_CLUTTER] = { "Full resolution\t`", "Maximum view distance", "Soft shadows", "Soft shallows", "Soft ground",
+      "Soft clouds", "Soft cloud shadows", "Edge treatment (experimental)" };
     const int from = now[SET_LOOK] == LOOK_ENHANCED ? SET_ENHANCED : SET_PLUS;
-    for (int i = 0; i < ADV_COUNT; i++) SWITCH("Picture", names[i], from + i, !card);
+    for (int i = 0; i < ADV_CLUTTER; i++) SWITCH("Picture", names[i], from + i, !card);
+    LINE("Picture");
+    static const char *const clutter[3] = { "No ground clutter", "Classic ground clutter", "Fading ground clutter" };
+    for (int i = 0; i < 3; i++) CHOICE("Picture", clutter[i], from + ADV_CLUTTER, i, !card);
   }
 
   CHOICE("Flight", "Smooth steps", SET_ORIGINAL_FLIGHT, 0, false);
@@ -984,6 +985,9 @@ static bool play(Screen *screen, Game_ *g, const char *file) {
       const MissionText *text = front_mission(g->fly.mission);
       for (int i = 0; i < combat.object_count; i++) for (int k = 0; k < text->goal_count; k++)
         if (combat_object(&combat, &fight, i).code == text->goals[k].code && !combat_object(&combat, &fight, i).wreck) combat_wreck(&combat, &fight, i);
+    } else if (!strcmp(line, "full")) { // as on a Full HD screen; the window itself stays hidden
+      ok = SDL_SetWindowSize(screen->window, 1920, 1080) && SDL_SyncWindow(screen->window);
+      scale_fill(true);
     } else if (!strncmp(line, "shot ", 5)) ok = draw(screen, g, 0) && save_frame(screen, line + 5);
   }
   fclose(in);
@@ -1001,6 +1005,7 @@ static bool run(Screen *screen, Game_ *g, const char *shot) {
   for (;;) {
     SDL_Event e;
     bool changed = false;
+    scale_fill((SDL_GetWindowFlags(screen->window) & SDL_WINDOW_FULLSCREEN) != 0);
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) return true;
       if (e.type == SDL_EVENT_KEY_DOWN) { key_down(g, screen, &e.key); changed = true; }
@@ -1224,6 +1229,7 @@ int main(int argc, char **argv) {
   static Overrides overrides;
   char root[1024];
   find_root(given, root, sizeof root);
+  front_home(root);
   g.menus = g.in_menu = !straight;
   g.asked = g.chosen;
   g.asked_clouds_shadows = g.cloud_shadows;

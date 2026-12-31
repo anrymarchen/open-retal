@@ -156,7 +156,7 @@ a command line option and a line of the menu; only what the owner keeps is to be
 A click on the picture (not on a choice of the game's menus) or F10 shows or hides the Windows menu bar: Game, and the launcher's Picture, Flight and Extras options in its words, kept in the same file (`src/menubar.c`; nothing yet on macOS and Linux,
 which will need their own or the launcher of part 7). `play.bat` starts the game; god mode is chosen in the launcher or the menu.
 
-**Extras and the score** (owner, 2026-12-30): all of them are off at every start, whatever was chosen last. a flight with god mode, unlimited ammo (Zulu Alert's own choice too) or, for a mission, all missions
+**Extras and the score** (owner, 2026-12-30): all of them are off at every start, whatever was chosen last. a flight with god mode, unlimited ammo (not Zulu Alert's own choice, on by default and no extra: owner, 2026-12-31) or, for a mission, all missions
 unlocked, on at any moment, earns no score, and bars the pilot from the best pilots (`barred` in `menu.txt`) until another name
 is enrolled. Missions flown, kills and awards still count. Turning one on asks first. Questions in the game are drawn in the picture (`picture_question`):
 Windows' own box over a full screen was open but not shown on the monitor, and took every key (reproduced 2026-12-30).

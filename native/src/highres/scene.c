@@ -235,7 +235,7 @@ void scene_build(Built *out, const ClassicData *data, const Scene *scene, const 
   // The looks draw the ground dots further out and fade them.
   const Body *s = &scene->eye;
   const double near = scene->unlimited ? GRID_REACH * 1.2 : outside_zone(s->x, s->z) ? 0 : GRID_REACH;
-  const double reach = near && !scene->no_clutter ? fmax(near, options->clutter_reach) : 0;
+  const double reach = near && !scene->no_clutter ? fmax(near, scene->classic_clutter ? 0 : options->clutter_reach) : 0;
   const double *grid = b.table[PALETTE_FROM + (scene->theatre == 1 ? 15 : GRID_COLOUR)]; // white over the Pacific
   for (double x = ceil((s->x - reach) / GRID) * GRID; x < s->x + reach; x += GRID) {
     for (double z = ceil((s->z - reach) / GRID) * GRID; z < s->z + reach; z += GRID) {

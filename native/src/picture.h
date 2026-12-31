@@ -55,6 +55,7 @@ typedef struct {
   const struct CombatView *combat; // NULL: no fight
   double enemy_fade;        // enhanced pictures: how much of the enemy has faded out, 0 to 1
   bool no_clutter;    // without the dots on the ground
+  bool classic_clutter; // as far as the original's and as sharp at the edge, in the looks too
   bool plane_shadows; // flat shadows under planes where a picture has none (ours, off unless asked)
   bool ghosts;              // build the fading enemy alone
 } Scene;

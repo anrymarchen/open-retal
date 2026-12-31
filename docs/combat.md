@@ -343,6 +343,7 @@ frame (FA12, F159), so bit 6 is set every 64 ticks and bit 7 every 128. So these
   replayed frames of the original.
 - **Shot down** (3708/3739): it dives at the point `2 x speed` units ahead on the ground (limit
   FFh, shift 4); on the ground it explodes, "splash" is shown and the kill counter goes up.
+  In the port it can still be hit while it falls (owner, 2026-12-31): the hit shows, without further points.
 - **Attack** (377D, 3823; `threat.js`): from tick 200, checked every 64 ticks, when the squared
   distance over 65536 is 4 to E3h (about 3900 units; ECM and stealth change it, not ported). The
   aircraft steers at the plane. Infrared when that number is below 62h, else radar; from B0h it

@@ -31,17 +31,28 @@ static Bytes read_log(const char *root) {
   return log;
 }
 
+static char home[1024];
+void front_home(const char *root) { snprintf(home, sizeof home, "%s", root); }
+
+const char *front_file(const char *name, char *path, size_t size) {
+  snprintf(path, size, "%s/menu.txt", home);
+  if (home[0] && SDL_GetPathInfo(path, NULL)) {
+    snprintf(path, size, "%s/%s", home, name);
+    return path;
+  }
+  char *dir = SDL_GetPrefPath(NULL, "openretal");
+  if (dir) snprintf(path, size, "%s%s", dir, name);
+  const bool found = dir != NULL;
+  SDL_free(dir);
+  return found ? path : NULL;
+}
+
 // Our own file; NULL when the system gives no folder for it.
 static const char *saved_path(void) {
   static char path[1200];
   const char *given = SDL_getenv("ORT_SAVE"); // for checks, so that the player's own is left alone
   if (given) return given;
-  if (!path[0]) {
-    char *dir = SDL_GetPrefPath(NULL, "openretal");
-    if (dir) snprintf(path, sizeof path, "%smenu.txt", dir);
-    SDL_free(dir);
-  }
-  return path[0] ? path : NULL;
+  return front_file("menu.txt", path, sizeof path);
 }
 
 bool front_open(const Game *game, const char *root, char *error, size_t error_size) {

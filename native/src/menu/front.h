@@ -7,6 +7,10 @@
 #include "menu.h"
 
 // root: where game/ is. false, with why in error, when the menu's data cannot be read.
+// Where one of our own files is kept: the user's folder, or the game's own once there is a menu.txt
+// in it. NULL when the system gives no folder. front_home: the game's folder.
+void front_home(const char *root);
+const char *front_file(const char *name, char *path, size_t size);
 bool front_open(const Game *game, const char *root, char *error, size_t error_size);
 void front_draw(uint8_t pixels[SCREEN_PIXELS], const Palette **palette);
 // A key or a click as the menu takes it; false when it is none of the menu's.

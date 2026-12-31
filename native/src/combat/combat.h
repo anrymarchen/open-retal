@@ -205,7 +205,7 @@ typedef struct CombatView {
 void combat_view(const Combat *c, const CombatState *s, CombatView *out);
 
 // Where a thing of the theatre is now (file position), and in what shape.
-typedef struct { int x, y, z, code, shape; bool gone, wreck, moving; int v[3]; } Thing;
+typedef struct { int x, y, z, code, shape; bool gone, wreck, moving, falling; int v[3]; } Thing; // falling: shot down but still in the air, gone for all but what hits it
 Thing combat_object(const Combat *c, const CombatState *s, int i);
 // Destroys one without anybody scoring.
 void combat_wreck(const Combat *c, CombatState *s, int i);

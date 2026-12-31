@@ -33,7 +33,7 @@ int main(void) {
   settings_reset_look(&t, LOOK_PLUS);
   CHECK(t.value[SET_PLUS + ADV_FULL] && !t.value[SET_SCENERY] && t.value[SET_ENHANCED + ADV_EDGES] && t.value[SET_LOOK] == LOOK_PLUS);
   settings_restore(&t, "look 9\nscenery -1\nturn x\nnonsense\ngod 1\nammo 1\nunlock-missions 1\nzulu-unlimited-ammo 1\nphase 3\nhints 1");
-  CHECK(t.value[SET_LOOK] == LOOK_PLUS && !t.value[SET_SCENERY] && !t.value[SET_TURN] && !t.value[SET_GOD] && !t.value[SET_AMMO] && !t.value[SET_UNLOCK] && !t.value[SET_ZULU_AMMO]); // off at every start
+  CHECK(t.value[SET_LOOK] == LOOK_PLUS && !t.value[SET_SCENERY] && !t.value[SET_TURN] && !t.value[SET_GOD] && !t.value[SET_AMMO] && !t.value[SET_UNLOCK] && t.value[SET_ZULU_AMMO]); // off at every start, but Zulu Alert's own ammunition is no extra
   CHECK(t.value[SET_PHASE] == 3 && t.value[SET_HINTS] == 1);
   settings_restore(&t, "volume.engine 40\nvolume.all 500\nmusic 2");
   CHECK(t.value[SET_VOLUME_SOUND + 2] == 40 && t.value[SET_VOLUME_ALL] == 100 && t.value[SET_MUSIC] == DEVICE_ADLIB);

@@ -11,7 +11,7 @@ enum { PHASES = 8 }; // the longest wars, the Middle East's and Europe's, and th
 typedef struct { const char *name; int def, max; } Key;
 #define ADVANCED(p, shadows, ground) \
   { p "resolution", 1, 1 }, { p "distance", 1, 1 }, { p "shadows", shadows, 1 }, { p "shallows", 1, 1 }, { p "ground", ground, 1 }, \
-  { p "clouds", 1, 1 }, { p "cloud-shadows", 1, 1 }, { p "edges", 0, 1 }, { p "clutter", 1, 1 }
+  { p "clouds", 1, 1 }, { p "cloud-shadows", 1, 1 }, { p "edges", 0, 1 }, { p "ground-dots", 2, 2 }
 #define VOLUME(name) { "volume." name, 100, VOLUME_MAX }
 static const Key KEYS[SET_COUNT] = {
   { "look", LOOK_PLUS, LOOK_GROUPS - 1 }, { "scenery", 0, 3 }, { "fullscreen", 0, 1 }, { "original.resolution", 0, 1 },
@@ -20,13 +20,13 @@ static const Key KEYS[SET_COUNT] = {
   { "replacement-sounds", 0, 1 }, { "god", 0, 1 }, { "ammo", 0, 1 }, { "flight-model", 0, 1 }, { "device", 0, 1 },
   { "effects", DEVICE_ADLIB, DEVICE_MT32 }, { "advanced-sounds", 1, 1 }, VOLUME("all"), VOLUME("effects"), VOLUME("music"), VOLUME("replaced"),
   VOLUME("wind"), VOLUME("engine-outside"), VOLUME("engine"), VOLUME("warning"), VOLUME("explosion-far"), VOLUME("explosion-middle"), VOLUME("explosion"), VOLUME("beep"), VOLUME("view"), VOLUME("lock"), VOLUME("cannon"), VOLUME("decoy"), VOLUME("missile"), VOLUME("rolling"), VOLUME("damage"), VOLUME("crash"), VOLUME("eject"), VOLUME("landed"),
-  { "unlock-missions", 0, 1 }, { "zulu-random", 0, 1 }, { "zulu-enemies", 22, 63 }, { "zulu-unlimited-ammo", 0, 1 }, { "hints", 0, 1 }, { "phase", 0, PHASES - 1 }, { "finale", 0, 2 },
+  { "unlock-missions", 0, 1 }, { "zulu-random", 0, 1 }, { "zulu-enemies", 22, 63 }, { "zulu-unlimited-ammo", 1, 1 }, { "hints", 0, 1 }, { "phase", 0, PHASES - 1 }, { "finale", 0, 2 },
 };
 
 const struct SoundName SOUND_NAMES[SOUNDS] = {
   { 1, "Wind" }, { 2, "Engine outside" }, { 3, "Engine" }, { 4, "Warning tone" }, { 11, "Explosion, far" }, { 12, "Explosion, middle" }, { 13, "Explosion, near" }, { 15, "Beep" }, { 16, "View change" }, { 18, "Lock" }, { 19, "Cannon" }, { 20, "Decoy" }, { 21, "Missile" }, { 26, "Rolling" }, { 27, "Damage" }, { 28, "Crash" }, { 29, "Eject" }, { 30, "Landed" } };
 
-bool settings_is_extra(int key) { return key == SET_GOD || key == SET_AMMO || key == SET_UNLOCK || key == SET_ZULU_AMMO; }
+bool settings_is_extra(int key) { return key == SET_GOD || key == SET_AMMO || key == SET_UNLOCK; }
 
 void settings_defaults(Settings *s) { for (int i = 0; i < SET_COUNT; i++) s->value[i] = KEYS[i].def; }
 

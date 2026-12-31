@@ -454,7 +454,8 @@ static void render(Gfx *g, const ClassicData *data, const Scene *scene, const Gf
   u1(g, objects, "nearPlane", j.near_plane);
   g->Uniform2f(at(g, objects, "view"), 320, (float)rows);
   u1(g, objects, "opacity", 1);
-  const Fades faded = fades_of(look && !state.unlimited ? RANGE + view->eye[1] : 0);
+  Fades faded = fades_of(look && !state.unlimited ? RANGE + view->eye[1] : 0);
+  if (state.classic_clutter) memset(faded.clutter, 0, sizeof faded.clutter);
   if (look) { describe(g, objects, look, view, palette, o->time); u1(g, objects, "thrown", 0); u_colour(g, objects, "ground", palette->rgb[GROUND]); }
   g->Enable(GL_CULL_FACE);
   g->FrontFace(GL_CW);
@@ -673,16 +674,16 @@ static void image(Gfx *g, GLuint texture, int x, int y, int w, int h, float part
 
 // The panel's camera, drawn as the world is: the middle of a second world, into its display.
 static void camera_picture(Gfx *g, const ClassicData *data, const Scene *look, const GfxOptions *o, Placement p) {
-  const int kx = g->world.w / SCREEN_W, ky = g->world.h / WINDOW_ROWS;
+  const double kx = (double)g->world.w / SCREEN_W, ky = (double)g->world.h / WINDOW_ROWS, sx = p.w / (double)SCREEN_W, sy = p.h / (double)SCREEN_H;
   enum { X = 128, W = 64, H = 52, BELOW = (WINDOW_ROWS - H) / 2, BOTTOM = 198, AROUND = 16 }; // AROUND: for what looks at its neighbours
   g->Enable(GL_SCISSOR_TEST);
-  g->Scissor((X - AROUND) * kx, (BELOW - AROUND) * ky, (W + 2 * AROUND) * kx, (H + 2 * AROUND) * ky);
+  g->Scissor((int)((X - AROUND) * kx), (int)((BELOW - AROUND) * ky), (int)((W + 2 * AROUND) * kx), (int)((H + 2 * AROUND) * ky));
   render(g, data, look, o, WINDOW_ROWS);
   g->Disable(GL_SCISSOR_TEST);
   g->BindFramebuffer(GL_READ_FRAMEBUFFER, g->resolved.frame);
   g->BindFramebuffer(GL_DRAW_FRAMEBUFFER, g->whole.frame);
-  const int x = p.x + X * p.sx, y = g->whole.h - (p.y + BOTTOM * p.sy);
-  g->BlitFramebuffer(X * kx, BELOW * ky, (X + W) * kx, (BELOW + H) * ky, x, y, x + W * p.sx, y + H * p.sy,
+  const int x = p.x + (int)(X * sx), y = g->whole.h - (p.y + (int)(BOTTOM * sy));
+  g->BlitFramebuffer((int)(X * kx), (int)(BELOW * ky), (int)((X + W) * kx), (int)((BELOW + H) * ky), x, y, x + (int)(W * sx), y + (int)(H * sy),
     GL_COLOR_BUFFER_BIT, g->scale > 1 ? GL_LINEAR : GL_NEAREST);
 }
 
@@ -699,12 +700,12 @@ bool gfx_picture(Gfx *g, const ClassicData *data, const Scene *scene, const GfxO
   const Placement p = place_picture(w, h);
   const bool shaded = !o->flat && (o->look >= 0 || o->full);
   const bool open = scene->external || scene->bare; // no HUD, no panel
-  const int rows = picture_rows(scene);
+  const int rows = picture_rows(scene), tall = rows * p.h / SCREEN_H, panel_top = PANEL_TOP * p.h / SCREEN_H;
   Scene look;
   const bool camera = shaded && camera_shown(scene, &look);
   if (shaded) {
     g->scale = o->smooth && o->full ? 2 : 1;
-    const int ww = (o->full ? p.w : SCREEN_W) * g->scale, wh = (o->full ? rows * p.sy : rows) * g->scale;
+    const int ww = (o->full ? p.w : SCREEN_W) * g->scale, wh = (o->full ? tall : rows) * g->scale;
     if (!target(g, &g->world, ww, wh, g->samples) || !target(g, &g->resolved, ww, wh, 0)) return false;
     render(g, data, scene, o, rows);
     // The HUD and the panel alone, over the world.
@@ -739,12 +740,12 @@ bool gfx_picture(Gfx *g, const ClassicData *data, const Scene *scene, const GfxO
     const GLint filter = g->scale > 1 ? GL_LINEAR : GL_NEAREST;
     g->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
     g->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
-    image(g, g->resolved.texture, p.x, p.y, p.w, rows * p.sy, 1, true);
+    image(g, g->resolved.texture, p.x, p.y, p.w, tall, 1, true);
     g->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     g->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
   }
   blend_on(g);
-  if (replaced) image(g, art->texture, p.x, p.y + PANEL_TOP * p.sy, p.w, (SCREEN_H - PANEL_TOP) * p.sy, (float)art->rows / (float)art->h, false);
+  if (replaced) image(g, art->texture, p.x, p.y + panel_top, p.w, p.h - panel_top, (float)art->rows / (float)art->h, false);
   if (camera) {
     camera_picture(g, data, &look, o, p);
     to_whole(g);

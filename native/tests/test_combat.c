@@ -302,6 +302,20 @@ static void aircraft(void) {
   CHECK(S.target >= 0);
   run(200, plane(START), FIRE);
   CHECK(S.score == 500 && S.target == -1 && S.aircraft[0].falling && !S.aircraft[0].gone);
+  { // hit again as it falls: the hit shows, the points do not come twice
+    const CombatState kept = S;
+    with_aircraft(10200, 12000);
+    S.aircraft[0].falling = true;
+    S.aircraft[0].fall[0] = 10000; S.aircraft[0].fall[1] = -40; S.aircraft[0].fall[2] = 12000; // kept level, to be hit
+    S.weapon = WEAPON_CANNON;
+    bool shown = false;
+    for (int i = 0; i < 60 && !shown && !S.aircraft[0].gone; i++) {
+      run(1, plane(START), FIRE);
+      for (int k = 0; k < BLAST_SLOTS; k++) shown |= S.explosions[k].set && !S.aircraft[0].gone;
+    }
+    CHECK(shown && !S.score && !S.kills);
+    S = kept;
+  }
   run(600, plane(START), NONE);
   CombatView v;
   combat_view(&C, &S, &v);

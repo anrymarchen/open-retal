@@ -34,7 +34,7 @@ enum { ID_TABS = 90, ID_FIRST = 100, ID_DEFAULTS = 200, ID_FOLDERS = 201, ID_GRA
   { C_CHECK, PAGE_PICTURE, looks, true, "Soft ground", K(ADV_GROUND), 0, NULL }, \
   { C_CHECK, PAGE_PICTURE, looks, true, "Soft clouds", K(ADV_CLOUDS), 0, NULL }, \
   { C_CHECK, PAGE_PICTURE, looks, true, "Soft cloud shadows", K(ADV_CLOUD_SHADOWS), 0, NULL }, \
-  { C_CHECK, PAGE_PICTURE, looks, true, "Ground clutter", K(ADV_CLUTTER), 0, NULL }, \
+  { C_COMBO, PAGE_PICTURE, looks, true, "Ground clutter", K(ADV_CLUTTER), 0, "None|Classic|Fading" }, \
   { C_CHECK, PAGE_PICTURE, looks, true, "Edge treatment (experimental)", K(ADV_EDGES), 0, NULL }
 
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers" // most are never held back
@@ -47,7 +47,7 @@ static const Item ITEMS[] = {
   { C_COMBO, PAGE_PICTURE, PLUS, true, "Scenery", SET_SCENERY, 0, "Random each sortie|Misty morning|Sunset ride|Clear skies" },
   { C_COMBO, PAGE_PICTURE, ORIG, true, "Resolution", SET_ORIGINAL_FULL, 0, "Original (320 x 200)|Full" },
   { C_CHECK, PAGE_PICTURE, ORIG, true, "Plane shadows", SET_PLANE_SHADOWS, 0, NULL },
-  { C_CHECK, PAGE_PICTURE, ORIG, true, "Ground clutter", SET_ORIGINAL_CLUTTER, 0, NULL },
+  { C_COMBO, PAGE_PICTURE, ORIG, true, "Ground clutter", SET_ORIGINAL_CLUTTER, 0, "None|Classic" },
   ADV(ENH, E),
   ADV(PLUS, P),
   { C_BUTTON, PAGE_PICTURE, ANY, true, "Defaults for this look", ID_DEFAULTS, 0, NULL },

@@ -21,5 +21,9 @@ int main(void) {
   check(960, 799, 3, 3);
   check(320, 200, 1, 1);
   check(200, 100, 1, 1);    // smaller than the picture: cut off, never shrunk
+  scale_fill(true); // full screen: no bars above and below
+  const Placement p = place_picture(1920, 1080), tall = place_picture(1080, 1920);
+  CHECK_INT(p.x, 240); CHECK_INT(p.y, 0); CHECK_INT(p.w, 1440); CHECK_INT(p.h, 1080);
+  CHECK_INT(tall.x, 0); CHECK_INT(tall.w, 1080); CHECK_INT(tall.h, 810);
   return failures != 0;
 }

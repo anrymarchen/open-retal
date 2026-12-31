@@ -74,6 +74,10 @@ has to change. More in [docs/releases.md](docs/releases.md).
 Up to 32 pilots can be on file. On the enrolment screen type a new name for a new pilot, or a known one to bring that
 pilot back; F6 goes through the pilots on file.
 
+Pilots and settings are kept in your user folder. To keep them with the game instead, put your `menu.txt` (or an empty file
+of that name) in the game's folder: from then on both `menu.txt` and `settings.txt` are read and saved there, and the folder
+can be carried anywhere.
+
 ## From the terminal
 
 You don't need any of this to play: the game starts in the enhanced look, and Tab changes it. On macOS and Linux, which

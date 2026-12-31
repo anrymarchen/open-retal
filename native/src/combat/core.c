@@ -169,6 +169,7 @@ Thing combat_object(const Combat *c, const CombatState *s, int i) {
   o.shape = a->bomber ? c->bomber_shape : c->air_shape;
   o.code = c->shapes[o.shape]->code;
   o.gone = a->gone || a->falling;
+  o.falling = a->falling && !a->gone;
   o.moving = true;
   memcpy(o.v, a->m.v, sizeof o.v);
   return o;
@@ -351,7 +352,7 @@ static int struck(const Combat *c, const CombatState *s, int32_t x, int32_t y, i
   const int total = c->object_count + s->aircraft_count;
   for (int i = 0; i < total; i++) {
     const Thing o = combat_object(c, s, i);
-    if (o.gone) continue;
+    if (o.gone && !o.falling) continue;
     if (abs(s16(o.x - cur[0])) > HIT_REACH || abs(s16(o.z - cur[2])) > HIT_REACH) continue;
     const int *size = c->shapes[o.shape]->size;
     if (size[1] == 0 && o.code != 0x2a && weapon != WEAPON_MRASM) continue;
@@ -398,6 +399,7 @@ static void damage_object(const Combat *c, CombatState *s, int i, int weapon) {
   const int damage = c->m->data.weapons.items[weapon].strength;
   if (i >= c->object_count) {
     Aircraft *a = &s->aircraft[i - c->object_count];
+    if (a->falling) return; // the hit shows, but he is counted once
     const Strike hit = combat_strike(a->hp, damage, (a->bomber ? c->m->data.bomber : c->m->data.aircraft).points, false, 0, false);
     s->score += hit.score;
     if (hit.destroyed) {
@@ -449,7 +451,7 @@ static void move(const Combat *c, CombatState *s, int dt, const Plane3 *player) 
     } else if (n.target >= 0) {
       const Thing o = combat_object(c, s, n.target);
       // An aircraft is led by the high bytes of its nose vector.
-      if (!o.gone) {
+      if (!o.gone || o.falling) {
         target = (Aim){ o.x, o.y, o.z, { 0 } };
         if (o.moving) for (int k = 0; k < 3; k++) target.lead[k] = o.v[k] >> 8;
         has = true;
