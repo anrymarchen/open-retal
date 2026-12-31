@@ -50,6 +50,7 @@ Order, the owner flies each step before the next:
 - **Ground objects that break up**: debris; tanks explode with their turrets flying off.
 - **Network play** for two, on the home network. The decisions so far are under "Network play" below.
 - Wished for earlier, no version yet: moving parts on ground vehicles; collision hitboxes and cannon fire as gameplay options.
+- **Afterburner**, a gameplay option, version not decided: more speed, much easier prey for infrared missiles. Plan: docs/afterburner.md.
 
 Proposed: debris is only to be seen. It hits nothing and scores nothing, so the rules stay the original's and two computers in a network game
 need not agree on every piece. As visual options it goes to Picture, Advanced, and is off in the original look. The debris comes
