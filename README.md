@@ -9,7 +9,7 @@ studying how the DOS original really behaves. No emulator. Bring your own copy o
 
 ## What you get
 
-- **The game as you remember it.** The four theatres, the campaign, Zulu Alert, all the cockpit displays, the original
+- **The game as you remember it.** Two planes, four theatres, the campaign and its war, Zulu Alert, all the cockpit displays, the original
   menus and the intro with its music.
 - **Two looks, one key.** It starts in sharp full resolution with lit clouds, shadows and sunsets. Press **Tab** in
   flight to reach the chunky 320x200 original.
@@ -20,7 +20,7 @@ studying how the DOS original really behaves. No emulator. Bring your own copy o
 
 ## Fly in one minute
 
-1. Get the 0.7.4 package for your system, or build it (below), and unpack it.
+1. Get the 0.7.5 package for your system, or build it (below), and unpack it.
 2. Copy `X.EXE`, `RETAL.00` and `RETAL.01` from your own DOS copy of F-29 Retaliator into the `game` folder.
 3. Start `openretal`.
 
@@ -109,8 +109,7 @@ Security.
 
 ## Not there yet
 
-Joystick (planned for 0.8), two players, choosing a base, the war map between missions, and the original's
-day-by-day progress of the war. The full list: [docs/missing-features.md](docs/missing-features.md).
+Joystick (planned for 0.8), two players, and external fuel tanks, which add nothing yet. The full list: [docs/missing-features.md](docs/missing-features.md).
 
 ## Build it
 
