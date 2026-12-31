@@ -111,6 +111,21 @@ static double sink(int m, int knots, int bank, int pull, double *nose) {
   return best.alt + best.altFrac / 65536.0 - from;
 }
 
+// By how many degrees the picture turns from one state to the next, heading, pitch, bank and shaking together.
+static void axes(const FlightState *s, double out[2][3]) {
+  Pose p = flight_pose(s);
+  const Bumps b = flight_bumps(s, 1);
+  const double r = 3.14159265358979 / 180, h = (p.heading + b.heading) * r, n = (p.pitch + b.pitch) * r, k = (p.bank + b.bank) * r;
+  const double ahead[3] = { sin(h) * cos(n), sin(n), cos(h) * cos(n) }, up[3] = { -sin(h) * sin(n), cos(n), -cos(h) * sin(n) }, right[3] = { cos(h), 0, -sin(h) };
+  for (int i = 0; i < 3; i++) { out[0][i] = ahead[i]; out[1][i] = up[i] * cos(k) + right[i] * sin(k); }
+}
+static double turned_by(const FlightState *a, const FlightState *b) {
+  double p[2][3], q[2][3], most = 0;
+  axes(a, p); axes(b, q);
+  for (int k = 0; k < 2; k++) most = fmax(most, acos(fmin(1, p[k][0] * q[k][0] + p[k][1] * q[k][1] + p[k][2] * q[k][2])));
+  return most * 180 / 3.14159265358979;
+}
+
 int main(int argc, char **argv) {
   static Game game;
   static Notes notes;
@@ -295,34 +310,46 @@ int main(int argc, char **argv) {
   printf("autopilot from %d attitudes at 2500 units: lost %d and %d (%d only ours), level after %.1f and %.1f s on average; ours at most %.0f units lower\n", starts, lost[0], lost[1], only, sum[0] / starts, sum[1] / starts, lower);
   holds("the autopilot saves whatever the original's saves", !only && lower < 450);
 
-  // A loop on full throttle from 10,000 feet (2520), only pulling. The original ends in the ground from 400 kt on.
-  puts("loop from 2520 units, full throttle: lowest (0: into the ground), how high after it; original, advanced");
-  for (int v = 300; v <= 800; v += 100) {
-    int low[2], after[2];
+  // Loops on full throttle, only pulling, both planes: in, over the top, out. The original ends in the ground from
+  // 10,000 feet (2520 units) and 400 kt on. And the picture turns evenly all the way, the vertical too.
+  puts("loops on full throttle: in, over the top, out (units, kt; - into the ground); the most g; lowest");
+  for (int plane = 0; plane < 2; plane++) for (int in = 1500; in <= 5500; in += in == 1500 ? 1020 : 1490) for (int v = 300; v <= 700; v += 200) {
+    printf("  %s %4d, %d kt:", plane ? "F-29" : "F-22", in, v);
+    int low = 0;
     for (int m = 0; m < 2; m++) {
-      FlightState a = start(0, v, 2520);
-      a.throttle = 500;
-      low[m] = a.alt;
-      for (int i = 0, over = 0; i < 15 * SECOND && !a.ending; i++) {
+      FlightState a = start(plane, v, in);
+      a.throttle = 500; a.fuel = 8000;
+      int top = in, fast = v, g = 0, over = 0;
+      low = in;
+      for (int i = 0; i < 20 * SECOND && !a.ending; i++) {
+        const FlightState was = a;
         a = step(m, a, UP);
-        low[m] = a.alt < low[m] ? a.alt : low[m];
+        if (a.alt > top) { top = a.alt; fast = a.speed / 8; }
+        if (a.alt < low) low = a.alt;
+        if ((int8_t)a.g > g) g = (int8_t)a.g;
+        if (m) {
+          const double turned = turned_by(&was, &a);
+          if (turned > 1.6) { printf(" [%.2f degrees at once]", turned); holds("no jump in the picture", false); }
+        }
         const bool back = fabs(signed16(a.bank)) > 16384;
-        if (back) over = 1;
+        over |= back;
         if (over && !back && signed16(a.pitch) >= 0) break;
       }
-      after[m] = a.ending ? 0 : a.alt;
-      if (a.ending) low[m] = 0;
+      printf("  %s top %4d %3d", m ? "advanced" : "original", top, fast);
+      if (a.ending) { printf(", out    -"); low = 0; }
+      else printf(", out %4d %3d", a.alt, a.speed / 8);
+      printf(" (%.1f g, %4d)", g / 10.0, low);
     }
-    printf("  %d kt: %5d %5d, %5d %5d\n", v, low[0], after[0], low[1], after[1]);
-    holds("a loop from 10,000 feet comes out well above the ground", low[1] > 1400);
+    puts("");
+    if (in >= 2500) holds("a loop from 10,000 feet comes out well above the ground", low > 1400);
   }
 
   // Rough air: small, smooth, about nothing on average, calmer high up, none on the ground; the flight never knows.
   s = start(0, 450, 800);
-  double most[2] = { 0 }, mean = 0, jump = 0, was_bank = flight_bumps(&s).bank;
+  double most[2] = { 0 }, mean = 0, jump = 0, was_bank = flight_bumps(&s, 0).bank;
   for (int high = 0; high < 2; high++) for (s.tick = 0; s.tick < 60000; s.tick++) {
     s.alt = high ? 9000 : 800;
-    const Bumps b = flight_bumps(&s);
+    const Bumps b = flight_bumps(&s, 0);
     most[high] = fmax(most[high], fabs(b.bank));
     if (!high) { mean += b.bank / 60000; if (s.tick) jump = fmax(jump, fabs(b.bank - was_bank)); }
     was_bank = b.bank;
@@ -331,7 +358,14 @@ int main(int argc, char **argv) {
   printf("rough air, 10 minutes: bank up to %.2f degrees low down, %.2f high up; mean %.3f; at most %.3f in 1/100 s\n", most[0], most[1], mean, jump);
   holds("rough air is mild and smooth", most[0] > 0.6 && most[0] < 1.8 && most[1] < 0.7 && fabs(mean) < 0.05 && jump < 0.12);
   s.alt = 20;
-  holds("none on the ground", flight_bumps(&s).bank == 0);
+  holds("none on the ground", flight_bumps(&s, 1).bank == 0);
+  s = start(0, 400, 800);
+  s.throttle = 300;
+  flight_apply(&s, autopilot);
+  for (int i = 0; i < 4 * SECOND; i++) s = step(1, s, NONE);
+  double steady = 0;
+  for (int i = 0; i < 1000; i++) { s.tick++; steady = fmax(steady, fabs(flight_bumps(&s, 1).bank)); }
+  holds("the autopilot flies smoothly", steady < 0.02);
 
   // God mode: the gear up, crooked and nose first, but on the runway: it stays down and stops, in either model.
   for (int m = 0; m < 2; m++) {

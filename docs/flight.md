@@ -275,10 +275,13 @@ hold and load factor. They come from the same tables and mostly the same whole-n
 
 - In a loop (on the back, or the nose more than 10 to 25 degrees down with the wings near level) a pull turns the nose as at 300 kt
   at most. The original's nose turns ever slower the faster the plane goes: on full throttle it comes down at 850 kt, and a loop from
-  10,000 feet begun at 400 kt or more ends in the ground. Ours comes out 1500 to 2760 units up. So a dive is pulled out of faster too.
+  10,000 feet begun at 400 kt or more ends in the ground. Ours comes out 1480 to 2775 units up, either plane. The g limit, the stall
+  and the top have no part in it: 2.1 g at most, no stall, 240 to 540 kt over the top. The picture turns evenly through the vertical; the
+  views from behind swing round there, as the original's do, for they follow the heading. So a dive is pulled out of faster too.
 - Rough air (`flight_bumps`): slow rocking and quick small jolts, in gusts, all of it low down and a third high up, none on the
   wheels. It shakes the picture only, at most about 1.6 degrees of bank and a third of a degree of the nose: course, aim, autopilot
-  and landing never know of it. Clouds make no difference yet.
+  and landing never know of it. Up to half as much again in a cloud; it fades while the autopilot flies. `ROUGHNESS` is its strength.
+  It comes from the tick count alone, so the same moment always shakes the same.
 
 **The original does not hold the height in a bank.** Its load factor (10/cos) is only a reading that costs thrust and raises the
 stall speed; its lift falls with the cosine of the bank. It looks held because at speed the plane climbs with the nose level: at

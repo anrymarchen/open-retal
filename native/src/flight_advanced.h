@@ -12,6 +12,7 @@ FlightState flight_advance_advanced(const FlightTables *tables, const FlightStat
 // Rough air: how much the plane is shaken at this moment, in degrees (bank to the right, nose up, heading to the
 // right). For the picture only: course, aim, autopilot and landing never know of it. The same moment, the same shake.
 typedef struct { double bank, pitch, heading; } Bumps;
-Bumps flight_bumps(const FlightState *s);
+// cloud: 0 far from any, 1 in one.
+Bumps flight_bumps(const FlightState *s, double cloud);
 
 #endif

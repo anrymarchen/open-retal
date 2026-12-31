@@ -22,10 +22,13 @@ static const double
 static const struct Shake { double slow, slow_rate, quick, quick_rate; }
   SHAKE_BANK = { 1.2, 0.6, 0.5, 2.6 }, SHAKE_NOSE = { 0.20, 0.8, 0.14, 3.1 }, SHAKE_HEADING = { 0.12, 0.5, 0.05, 2.2 };
 static const double
+  ROUGHNESS = 1.0,                    // the strength of it all: 0 none, 2 twice as much
   ROUGH_LOW = 1.0, ROUGH_HIGH = 0.35, // all of it up to LOW_AIR units of height (4 feet each), so much from HIGH_AIR on
   LOW_AIR = 1000, HIGH_AIR = 6000,
   CALM = 0.25,                        // between the gusts, which come and go every so many seconds
-  GUSTS = 7;
+  GUSTS = 7,
+  IN_CLOUD = 0.5,                     // so much more in a cloud
+  AUTOPILOT_CALMS = 0.7;              // seconds for it to fade while the autopilot flies
 
 // ---- The original's numbers (flight.c) -------------------------------------------------------------
 #define PI 3.14159265358979323846
@@ -117,6 +120,7 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   s->rollTarget = in.roll_target; s->rollSlew = in.roll_slew; s->rollCmd = in.roll_cmd;
   s->pitchTarget = in.pitch_target; s->pitchSlew = in.pitch_slew; s->pitchCmd = in.pitch_cmd;
   systems(s);
+  follow(&air->calm, s->pilot & 2 ? 1 : 0, AUTOPILOT_CALMS, AUTOPILOT_CALMS);
 
   double pitch = angle_of(s->pitch, air->pitch_rest), bank = angle_of(s->bank, air->bank_rest);
   // The rates the original would have, and ours on their way to them.
@@ -250,10 +254,12 @@ static double shake(const struct Shake *k, double t, uint32_t which) {
   return k->slow * wander(t * 2 * k->slow_rate, which) + k->quick * wander(t * 2 * k->quick_rate, which + 1); // two points a swing
 }
 
-Bumps flight_bumps(const FlightState *s) {
+Bumps flight_bumps(const FlightState *s, double cloud) {
   const double t = s->tick * TICK, height = s->alt;
-  const double rough = (ROUGH_LOW + (ROUGH_HIGH - ROUGH_LOW) * ease(LOW_AIR, HIGH_AIR, height))
+  const double rough = ROUGHNESS * (1 - (double)s->air.calm) * (ROUGH_LOW + (ROUGH_HIGH - ROUGH_LOW) * ease(LOW_AIR, HIGH_AIR, height) + IN_CLOUD * cloud)
     * ease(GROUND, 120, height) * ease(80 * 8, 300 * 8, s->speed)  // none on the wheels, little when slow
     * (CALM + (1 - CALM) * ease(-0.5, 0.8, wander(t / GUSTS, 7)));
-  return (Bumps){ rough * shake(&SHAKE_BANK, t, 1), rough * shake(&SHAKE_NOSE, t, 3), rough * shake(&SHAKE_HEADING, t, 5) };
+  // Through the vertical up and heading change over: no shaking of them there, or it would jump.
+  const double nose = rough * (1 - ease(65, 85, fabs(s16(s->pitch) * 180.0 / HALF)));
+  return (Bumps){ rough * shake(&SHAKE_BANK, t, 1), nose * shake(&SHAKE_NOSE, t, 3), nose * shake(&SHAKE_HEADING, t, 5) };
 }

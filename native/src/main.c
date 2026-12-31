@@ -484,11 +484,24 @@ static Pose between(Pose a, Pose b, double t) {
   return p;
 }
 
+// How far the plane is into a cloud, 0 to 1: from the nearest one's middle, where the picture has it (visible.c).
+static double in_cloud(const Game_ *g, const Pose *p) {
+  enum { WIDE = 1500, HIGH = 400 };
+  const Placement3 *place = &data.world.theatres[g->theatre];
+  double most = 0;
+  for (int i = 0; i < place->cloud_count; i++) {
+    const double x = place->clouds[i][0] - WIND_WEST * g->clock - (p->x - 32768), z = place->clouds[i][2] - WIND_SOUTH * g->clock - (p->z - 32768);
+    const double y = place->clouds[i][1] + p->altitude; // theirs is down
+    most = fmax(most, 1 - sqrt((x * x + z * z) / (WIDE * WIDE) + y * y / (HIGH * HIGH)));
+  }
+  return most;
+}
+
 // The pose for the picture: the advanced flight's rough air shakes it.
 static Pose shaken(const Game_ *g, const FlightState *s) {
   Pose p = flight_pose(s);
   if (!g->settings.value[SET_MODEL] || g->chute) return p;
-  const Bumps b = flight_bumps(s);
+  const Bumps b = flight_bumps(s, in_cloud(g, &p));
   p.bank += b.bank; p.pitch += b.pitch; p.heading += b.heading;
   return p;
 }

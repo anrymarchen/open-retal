@@ -27,6 +27,7 @@ typedef struct {
   float roll, pull, nod;                      // rates: 16-bit angle a tick; the pull in units of pitchCmd
   float bank_rest, pitch_rest, heading_rest;  // fractions of the angles
   float path[3];                              // the plane's movement in map units a tick: east, up, north
+  float calm;                                 // 1 while the autopilot flies, on its way there and back between
   int32_t moving;                             // path holds something
 } FlightAir;
 typedef struct {
