@@ -272,19 +272,20 @@ Advanced; also the menu bar in flight). As close to the original's feel as real 
 original's step: everything on the ground, take-off and landing rules. Not built: sprung wheels. Enemies and missiles do not know
 which model flies.
 
-**The idea** is that of real flight models, such as JSBSim's F-16, in small (the principle; no code or data of theirs): lift goes with
-the angle of the wings to the air and the square of the speed, up to a limit. It pushes along the plane's own up, whatever the bank;
-the weight always pulls down; the two bend the way of the plane, and the nose is ahead of that by the wings' angle. All else follows:
-- **Weight:** 155 units a second a second, what the original's speeds going up and down come to; 1.6 times that in steep flying.
-- **A pull** adds 3.2 weights (Ctrl 4.8). That is the original's own pull; with this weight its turn at 400 kt comes out by itself. The
-  nose comes up at once, the lift 0.4 s behind.
+**The idea** is that of real flight models, such as JSBSim's F-16, in small (the principle; no code or data of theirs), and the owner's
+words: three vectors, thrust, inertia and gravity.
+- **Inertia:** the plane goes on the way it went. The stick only turns the nose, as fast as the original's. The angle between the nose
+  and the way of the plane makes the wings lift, and that brings the way round to the nose, in 0.6 s. So the nose can be up and the
+  plane still sink. Let go, and the nose stays where it is, and the plane comes after it.
+- **Thrust** pushes along the nose, wherever the plane is going.
+- **Gravity:** 155 units a second a second, what the original's speeds going up and down come to; 1.35 times that in steep flying.
 - **The wings' limit:** one weight from the stall speed on, more only from 165 kt at sea level, by the square of the speed and less in
-  thin air. So a slow pull does little, costs much speed, and never stalls the plane by itself.
+  thin air. The tail turns the nose by the square of the speed too, below 280 kt.
 - **A bank** tilts the lift: it turns the plane, and what is left does not hold it up. Up to 55 degrees the game gives back 80% of
   that, less from there, nothing at 85. On its side the plane falls: about 480 units in 2 s, the nose 15 to 30 degrees down.
 - **Stall:** below the original's stall speed at 1 g, for lack of lift, and for nothing else. The original raises that speed by its g
   reading, which is 9 on the side with no pull at all.
-- **The g to read** is the lift's: about 6 for an arrow, 9 with Ctrl, when the wings can. Between them and the blackout: half dark
+- **The g to read** is the lift's: 6 to 7 for an arrow, up to 9 with Ctrl, when the wings can. Between them and the blackout: half dark
   after 2 s of 9 g, black after 10; at 6.5 g 4.5 and 22 (`flight_strain`). Trained pilots pass out after about 10 s of 7 g and more.
   Red starts at the original's -2.4 g and is full in 1.33 s, not 2 (`RED_FASTER`): negative g is the harder to bear (owner).
 
@@ -293,26 +294,21 @@ from 500 kt on, turn with a pull at 400 kt (up to 16% less), climb and sink with
 brake, fuel, damage, speed hold. **Not the same, for it would not be real:** its nose rate below 500 kt (at 300 kt it gives 60 degrees a
 second), and a turn that is as quick at any speed. Ours is slower when fast and when slow.
 
-**The weight in a loop** (owner: "have nose pointed up, can no longer pull"; no scripted event, all of it comes from the forces):
-- The tail turns the nose by the square of the speed too, so slow, the nose comes round late, and the way of the plane parts from it.
-  Beyond 30 to 50 degrees between them the wings let go and the engine, fed from below, gives 30% less. The plane then stops
-  climbing and falls belly first with its nose up, until the air from below turns the nose down.
-- Before this the nose was tied to the way of the plane: near the top at 200 kt gravity itself turned both, and the picture went
-  round as fast there as at the bottom.
-
-A full arrow at full throttle from 10,000 feet (2500 units), F-22; nose rate in degrees a second:
+**Loops** come out of the forces; nothing is scripted. Beyond 30 to 50 degrees between nose and way the wings let go, and the engine, fed
+from below, gives 30% less; then the plane falls belly first until the air from below turns the nose down.
+A full arrow at full throttle from 10,000 feet (2500 units), F-22:
 
 | From | What happens |
 |---|---|
-| 300 kt | the nose stops at 38 degrees; 4 s in, the plane sinks |
-| 400 kt | the nose stops at about 60; near 11,700 feet the plane hangs, then falls nose up |
-| 500 kt | just round: 55 at the bottom, nearly standing on its back at 14,000 feet, out at 7,000 |
-| 600 kt | clean: 22 over the top |
-| 700 kt | clean: 32 over the top |
+| 300 kt | the nose goes up to 80 degrees and more, the plane stops, hangs and falls |
+| 350 kt | a short stall near the top at 87 kt, then over |
+| 450 kt (owner: must be enough) | round without a stall, 172 kt at the slowest; lowest point 5,000 feet |
+| 600 kt | 242 kt at the slowest; lowest point 8,500 feet |
 
-Letting go of the stick is the whole recovery: from the hang at 300 and 400 kt the plane flies again in under 3 s, 600 and 3650 feet below
-its top once pulled level. Straight up with the engine off it stops, slides back nose up for 1.5 s, and is flying after 3900 feet; pulled
-level, 8600. It stays in the dive it recovers into, as a let-go stick keeps the slope everywhere else.
+The bottom, from the nose 60 down until it is level: 2.7 s, and then the plane sinks on for 0.4 s. (The version before: 1.6 s and 0.1.)
+Let go in the hang from 300 kt, the plane flies again in 4 s; levelled with L it is 6,000 feet below its top. Straight up with the
+engine off it slides back nose up for 1.8 s, and L has it level 8,500 feet below the top. With the engine still off, a pull held all
+the way back there only costs speed, and ends in the ground.
 The original gains speed in a loop, and from 400 kt on ends in the ground.
 
 **Also:**
@@ -343,7 +339,7 @@ the stick, half the rate, for the pull in a turn too; all the way is the same as
 the joystick code, not here. On the ground, still the original's step, a stick counts as an arrow from half way on. The classic model
 knows only arrows.
 
-**State.** `FlightState.air` holds what whole numbers cannot: roll rate, pull, lift, how far the nose is above and beside the way of the
+**State.** `FlightState.air` holds what whole numbers cannot: roll rate, pull, how far the nose is above and beside the way of the
 plane, and the fractions of the three angles. All zeros mean settled, so whoever sets the plane down somewhere (start, god mode, the ground) clears it.
 All other fields keep the original's meaning and stay the truth: the position is added to in 16.16 as ever, and an angle set from outside is taken.
 The step in the air is always 1/100 s, so the flight is the same to the bit however the frames cut the time.

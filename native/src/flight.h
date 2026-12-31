@@ -25,7 +25,6 @@ typedef enum { REASON_NONE, REASON_RUNWAY, REASON_BANK, REASON_PITCH, REASON_SLO
 // Of the advanced model only (flight_advanced.c); all zeros: settled, the path along the nose. No padding: states are compared whole.
 typedef struct {
   float roll, pull;                           // rate, 16-bit angle a tick; the stick's pull, 1 a full arrow
-  float bite;                                 // the lift of the pull so far, in weights
   float lead, side;                           // how far the nose is above and beside the way of the plane, radians
   float bank_rest, pitch_rest, heading_rest;  // fractions of the angles
   float path[3];                              // the plane's last movement in map units a tick: east, up, north; to look at only
