@@ -38,15 +38,17 @@ int main(void) {
   CHECK(t.value[SET_PHASE] == 3 && t.value[SET_HINTS] == 1);
   CHECK(t.value[SET_DAMAGE] == 1);
   CHECK(t.value[SET_ALL_PLANES] == 1); // goes with the advanced model unless turned off
-  // The original picture alone: nothing of ours counts, and every choice is kept.
+  // The original picture, vanilla: nothing of ours counts, and every choice is kept.
   settings_restore(&t, "look 0\nflight-model 1\nhints 1\nzulu-random 1\noriginal.resolution 1\noriginal.clutter 0\nvolume.all 50");
-  CHECK(t.value[SET_PURE] == 1 && !settings_value(&t, SET_MODEL) && !settings_value(&t, SET_HINTS) && !settings_value(&t, SET_SCATTER));
+  CHECK(!settings_value(&t, SET_MODEL) && !settings_value(&t, SET_HINTS) && !settings_value(&t, SET_SCATTER));
   CHECK(settings_value(&t, SET_ORIGINAL_FLIGHT) == 1 && settings_value(&t, SET_VOLUME_ALL) == 50 && t.value[SET_MODEL] == 1);
   CHECK(!settings_look(&t, 0).full && settings_look(&t, 0).clutter == 1 && settings_look(&t, 1).full);
-  t.value[SET_PURE] = 0;
+  t.value[SET_VANILLA] = 0;
   CHECK(settings_value(&t, SET_MODEL) == 1 && settings_look(&t, 0).full && !settings_look(&t, 0).clutter);
-  t.value[SET_PURE] = 1, t.value[SET_LOOK] = LOOK_PLUS;
+  t.value[SET_VANILLA] = 1, t.value[SET_LOOK] = LOOK_PLUS;
   CHECK(settings_value(&t, SET_MODEL) == 1); // the other pictures are not touched by it
+  settings_defaults(&t);
+  CHECK(t.value[SET_VANILLA] && !t.value[SET_GROUND]);
   settings_restore(&t, "volume.engine 40\nvolume.all 500\nmusic 2");
   CHECK(t.value[SET_VOLUME_SOUND + 2] == 40 && t.value[SET_VOLUME_ALL] == 100 && t.value[SET_MUSIC] == DEVICE_ADLIB);
   CHECK(t.value[SET_LAST_SOUND] == 100);

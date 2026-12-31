@@ -44,7 +44,7 @@ static const Item ITEMS[] = {
   { C_RADIO, PAGE_PICTURE, ANY, false, "Enhanced", SET_LOOK, LOOK_ENHANCED, NULL },
   { C_RADIO, PAGE_PICTURE, ANY, false, "Enhanced+", SET_LOOK, LOOK_PLUS, NULL },
   { C_CHECK, PAGE_PICTURE, ANY, false, "Full screen", SET_FULLSCREEN, 0, NULL },
-  { C_CHECK, PAGE_PICTURE, ORIG, false, "100% original: ignore all enhancements", SET_PURE, 0, NULL },
+  { C_CHECK, PAGE_PICTURE, ORIG, false, "100% vanilla experience: disable all enhancements", SET_VANILLA, 0, NULL },
   { C_TOGGLE, PAGE_PICTURE, ANY, false, "Advanced settings", 0, 0, NULL },
   { C_COMBO, PAGE_PICTURE, PLUS, true, "Scenery", SET_SCENERY, 0, "Random each sortie|Misty morning|Sunset ride|Clear skies" },
   { C_COMBO, PAGE_PICTURE, ORIG, true, "Resolution", SET_ORIGINAL_FULL, 0, "Original (320 x 200)|Full" },
@@ -54,13 +54,14 @@ static const Item ITEMS[] = {
   ADV(ENH, E),
   ADV(PLUS, P),
   { C_BUTTON, PAGE_PICTURE, ANY, true, "Defaults for this look", ID_DEFAULTS, 0, NULL },
-  { C_NOTE, PAGE_FLIGHT, ORIG, false, "\"100% original\" is on (Picture tab): what is grey is not used.\n", 0, 0, NULL, SET_PURE },
+  { C_NOTE, PAGE_FLIGHT, ORIG, false, "\"100% vanilla experience\" is on (Picture tab): what is grey is not used.\n", 0, 0, NULL, SET_VANILLA },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Steps", SET_ORIGINAL_FLIGHT, 0, "Smooth|Original steps" },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Turn speed", SET_TURN, 0, "40 frames a second|20 frames a second|12 frames a second|Once a frame" },
   { C_NOTE, PAGE_FLIGHT, ANY, false, "Turn speed has no effect with the original steps.", 0, 0, NULL },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Zulu Alert enemies", SET_SCATTER, 0, "Fixed places (original)|Random places" },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Number of enemies", SET_ENEMIES, 0, "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63|64", SET_SCATTER },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Ammunition", SET_ZULU_AMMO, 0, "Limited|Unlimited", SET_SCATTER },
+  { C_COMBO, PAGE_FLIGHT, ANY, false, "Start", SET_GROUND, 0, "In the air|On the ground", SET_SCATTER },
   { C_NOTE, PAGE_FLIGHT, ANY, false, "\nEnhancements", 0, 0, NULL }, // what changes play; what only changes the picture is in its Advanced settings
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Flight model", SET_MODEL, 0, "Classic|Advanced" },
   { C_CHECK, PAGE_FLIGHT, ANY, false, "For all planes", SET_ALL_PLANES, 0, NULL, SET_MODEL },
@@ -131,7 +132,7 @@ static void fill(Launcher *l) {
     else if (i->kind == C_CHECK) SendMessageW(l->control[k], BM_SETCHECK, settings_value(l->s, i->key) != 0, 0);
     else if (i->kind == C_COMBO) SendMessageW(l->control[k], CB_SETCURSEL, (WPARAM)settings_value(l->s, i->key), 0);
     if (i->kind == C_CHECK || i->kind == C_COMBO) // grey: ignored now
-      EnableWindow(l->control[k], !(l->s->value[SET_LOOK] == LOOK_ORIGINAL && l->s->value[SET_PURE] && settings_original(i->key) >= 0));
+      EnableWindow(l->control[k], !(l->s->value[SET_LOOK] == LOOK_ORIGINAL && l->s->value[SET_VANILLA] && settings_original(i->key) >= 0));
     else if (i->kind == C_TOGGLE) SetWindowTextW(l->control[k], l->advanced ? L"Advanced settings \x25B4" : L"Advanced settings \x25BE");
   }
 }

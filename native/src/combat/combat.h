@@ -80,6 +80,8 @@ typedef struct {
   int theatre;
   int scatter;      // the quick mission's aircraft: 0 at the original's places, else the seed of random ones
   int scatter_count; // how many of those, 1 to MAX_AIRCRAFT
+  bool from;        // the player starts not in the air as usual, but there: random ones keep off
+  int from_x, from_z;
   int units_from;   // where the units start in the theatre, or -1: the quick mission
   bool aircraft;    // enemy aircraft fly
   bool placed;      // from where the group puts them
@@ -143,7 +145,7 @@ typedef enum { WARN_NONE, WARN_EJECT, WARN_INFRARED, WARN_RADAR, WARN_CLOSING, W
 // are where its right, down and nose point; it turns by `rate` radians a second round `axis` until it lies still.
 enum { MAX_PIECES = 1200, SINKING = 600, FOAMING = 1500 }; // ticks: a piece fades away in water, the foam does
 // gone_at: when it has sunk, 0 on land.
-typedef struct { bool set, still; int kind, part, gone_at; double at[3], v[3], rows[3][3], axis[3], rate; } Piece;
+typedef struct { bool set, still, chip; int kind, part, gone_at; double at[3], v[3], rows[3][3], axis[3], rate; } Piece;
 
 typedef struct {
   int theatre, clock, weapon, stores[9], cannon, chaff, flare, side;
@@ -199,8 +201,6 @@ void combat_arm(Combat *c, CombatState *s, const CombatTables *t, const Mission 
 
 typedef struct { bool fire, next, chaff, flare, search, radar; } CombatControls; // presses in this frame
 // One frame. flight: the flight state after its step.
-// The fight stands still, as the player's flight is over, but what is thrown and explodes goes on.
-void combat_settles(const Combat *c, CombatState *s, int ticks);
 void combat_advance(const Combat *c, CombatState *s, const FlightState *flight, const CombatControls *controls, int ticks);
 
 // What combat damage does to the flight: a dead engine or a fuel leak; flying into an object ends it.

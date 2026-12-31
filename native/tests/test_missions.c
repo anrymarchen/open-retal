@@ -277,7 +277,7 @@ static void lock_kept(bool all_planes) {
   CHECK(state.target == -1);
   combat.breaks = false;
 }
-// The player's own plane into the ground, or the sea: pieces and a patch, and they come to rest though the flight is over.
+// The player's own plane, left by its pilot, into the ground or the sea: pieces and a patch, and they come to rest.
 static void own_crash(bool wet) {
   for (int plane = 0; plane < 2; plane++) {
     combat_arm(&combat, &state, &tables, &mission, 0, NULL);
@@ -288,10 +288,30 @@ static void own_crash(bool wet) {
     int set = 0, still = 0;
     for (int k = 0; k < MAX_PIECES; k++) set += state.pieces[k].set;
     CHECK(state.scar.set && state.scar.wet == wet && state.scar.x == 2000 && set > 40);
-    for (int i = 0; i < 1500; i++) combat_settles(&combat, &state, 2);
+    for (int i = 0; i < 1500; i++) combat_advance(&combat, &state, &player, NULL, 2);
     for (int k = set = 0; k < MAX_PIECES; k++) set += state.pieces[k].set, still += state.pieces[k].set && state.pieces[k].still;
     CHECK(wet ? !set : set > 40 && still == set);
   }
+}
+// A hit of the cannon: a few small bits, soon gone, and nothing lies on the ground after it.
+static void chipped(void) {
+  combat_arm(&combat, &state, &tables, &mission, 0, NULL);
+  combat.flight = &flight;
+  combat.breaks = true;
+  FlightState player = flight_start(&flight, false, mission.theatre, -1);
+  Aircraft *a = &state.aircraft[0];
+  combat_advance(&combat, &state, &player, NULL, 2);
+  int hits = 0, bits = 0;
+  while (!a->lost && hits < 100) { // until something bigger comes off
+    breakup_hit(&combat, &state, a, false, false);
+    hits += !a->lost;
+  }
+  for (int k = 0; k < MAX_PIECES; k++) bits += state.pieces[k].set && state.pieces[k].chip;
+  CHECK(bits >= 2 * hits && bits <= 3 * (hits + 1) && bits > 0);
+  for (int i = 0; i < 101; i++) combat_advance(&combat, &state, &player, NULL, 2);
+  for (int k = bits = 0; k < MAX_PIECES; k++) bits += state.pieces[k].set && state.pieces[k].chip;
+  CHECK(!bits);
+  combat.breaks = false;
 }
 static void breaking(void) {
   CHECK(data.breaks[0].parts > 30 && data.breaks[1].parts > 30 && data.scorch >= 0 && data.foam.nf > 0);
@@ -300,6 +320,7 @@ static void breaking(void) {
   lock_kept(true);
   lock_kept(false);
   own_crash(false);
+  chipped();
   Left land = shot_down(3000, 3000, true);
   CHECK(land.scars && !land.wet && land.lying > 30 && !land.flying && land.wings); // it stays there
   Left off = shot_down(3000, 3000, false);
@@ -403,6 +424,14 @@ int main(int argc, char **argv) {
       CHECK(scatter ? abs(x) >= 5999 || abs(z + 2533) >= 5999 : y <= -519 && y >= -919);
     }
     if (!scatter) CHECK(state.aircraft[6].m.x / 65536 == 12160 && state.aircraft[6].m.z / 65536 == -1920);
+    if (scatter) { // from the ground: none near the runway
+      const FlightState f = flight_start(&flight, true, scatter % 4, -1);
+      mission.from = true;
+      mission.from_x = f.x, mission.from_z = f.z;
+      combat_arm(&combat, &state, &tables, &mission, 0, NULL);
+      for (int j = 0; j < state.aircraft_count; j++)
+        CHECK(abs((int16_t)(state.aircraft[j].m.x / 65536 - f.x)) >= 5999 || abs((int16_t)(state.aircraft[j].m.z / 65536 - f.z)) >= 5999);
+    }
     combat_free(&combat);
     mission_close(&mission);
   }

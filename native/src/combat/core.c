@@ -76,6 +76,7 @@ static int far_corner(const Combat *c, int k, int missiles) {
 static void squadron(const Combat *c, CombatState *s) {
   const Mission *m = c->m;
   int64_t n = m->scatter;
+  const int from_x = m->from ? m->from_x : 0, from_z = m->from ? m->from_z : START_Z;
 #define NEXT(span) (n = (n * 75) % 65537, (int)(n * (span) / 65537))
   s->aircraft_count = m->placed ? m->plane_count : m->scatter && m->scatter_count > 0 ? m->scatter_count : AIRCRAFT;
   if (s->aircraft_count > MAX_AIRCRAFT) s->aircraft_count = MAX_AIRCRAFT;
@@ -89,7 +90,7 @@ static void squadron(const Combat *c, CombatState *s) {
         x = NEXT(60000) - 30000;
         if (abs(s16(far - x)) < 8192) x = s16(x + 16384);
         z = NEXT(60000) - 30000;
-      } while (abs(x) < CLEAR && abs(z - START_Z) < CLEAR);
+      } while (abs(s16(x - from_x)) < CLEAR && abs(s16(z - from_z)) < CLEAR);
       y = -600 - NEXT(700);
       heading = NEXT(1024) * 2;
     }
@@ -753,12 +754,6 @@ void combat_advance(const Combat *c, CombatState *s, const FlightState *flight, 
   keys(c, s, flight, controls ? controls : &none);
   if (s->missile_count) s->tracked = s->clock;
   if (plane.outside) s->target = -1; // nothing to lock from outside the war zone
-}
-
-void combat_settles(const Combat *c, CombatState *s, int ticks) {
-  s->clock += ticks;
-  breakup_fly(c, s, ticks);
-  for (int i = 0; i < BLAST_SLOTS; i++) if (s->explosions[i].set && s->clock >= s->explosions[i].expiry) s->explosions[i].set = false;
 }
 
 void combat_hurt(const CombatState *s, FlightState *flight, int ticks) {

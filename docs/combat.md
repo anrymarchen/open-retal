@@ -388,11 +388,12 @@ plane shot down: original's rules 1.65, these pilots 0.7 to 0.85, and 0.14 with 
 ### Planes that break (ours, optional)
 "Plane damage and debris" (`plane-damage`, on by default; owner, 2026-12-31), for the enemy's planes that the advanced model flies.
 `native/src/combat/breakup.c` has the rules, `native/src/breaks.c` cuts the shapes from the player's own models as they load. The player's
-plane never explodes or breaks in the air, but its crash leaves the same patch and pieces (`breakup_player`; owner, 2026-12-31), also after
-the pilot has ejected, and it burns. The crash is then shown from behind and above for 4.5 s, as from the cockpit none of it would be seen;
-the fight stands still and only the pieces move (`combat_settles`).
+plane never explodes or breaks in the air. Left by its pilot it leaves the same patch and pieces where it comes down (`breakup_player`), and
+burns. With the pilot in it the picture goes black at once, in every picture and flight model, until the outcome: instant death, as in the
+original (owner, 2026-12-31; a view of the crash from outside was tried and taken out).
 - A missile blows a plane to pieces in the air 10 times in 100 on its first hit, 45 on its second, 80 from the third on, also when it is
   already going down. Otherwise a wing or half the tail comes off with a torn edge. The cannon's rounds may do that too.
+- Each hit of the cannon also knocks two or three small bits off the skin, which fly for a second or two and are gone (`chip`).
 - A lost wing counts as shot down. The plane goes down as any other, its engine dead, rolling to the side of the wing that is gone
   (owner, 2026-12-31). A model with no lift on that side was tried: it tumbled in the air for up to a minute. A plane that lost
   only part of its tail to the cannon flies on, and turns its nose slower.
@@ -409,7 +410,7 @@ With Classic, or "For all planes" off, they move as the original's do, its fault
 
 In the port, not as the original:
 - The quick mission's 23 aircraft appear at the program's fixed places (44A3h, copied in at 448Ah; x, height, z),
-  heading north, the same in every theatre. The launcher (Flight) offers random places instead, ours, none within
+  heading north, the same in every theatre. The launcher (Flight) offers random places instead, ours, and with them a start in the air or on the ground (at the theatre's first base); none within
   6000 of the plane on both axes (owner, 2026-12-30).
 - The model is the unit library's object with code 52h; the memory's shape was not compared.
 - "SPLASH" is shown on the panel's message line; the original's wording and place were not checked.

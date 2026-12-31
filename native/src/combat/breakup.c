@@ -23,6 +23,7 @@ static const double
   KEEPS = 0.75,         // on the ground: how much of the plane's speed the fastest pieces keep; they scatter the way it flew
   JUMPS = 330, ASIDE = 190, // units a second: up and to the sides there, at most
   BOUNCE = 0.35, SLIDE = 0.62, // of its speed that a piece keeps up and along when it touches the ground
+  CHIP = 5, CHIPS_FLY = 130, // units from its middle to its end, at most; units a second, away from the plane
   RESTS = 45;           // units a second: slower than this it stays
 
 // Whether a point of the map is water: by the colour of what lies flat on top there, as the picture paints it (the largest
@@ -133,6 +134,24 @@ static bool tear(const Combat *c, CombatState *s, Aircraft *a, int which) {
   return true;
 }
 
+// Each of the cannon's hits knocks a few small bits off the skin. They only fly: they are gone when they are down, or soon.
+static void chip(const Combat *c, CombatState *s, const Aircraft *a) {
+  const Whole w = whole_of(s, a);
+  for (int left = 2 + (chance(s) < 0.5), tries = 0; left > 0 && tries < 40; tries++) {
+    if (s->pieces[s->next_piece].set) { s->next_piece = (s->next_piece + 1) % MAX_PIECES; continue; } // none of the big ones makes room for them
+    Piece *p = throw_part(c, s, &w, BREAK_BIG + (int)(chance(s) * (c->m->data.breaks[w.kind].parts - BREAK_BIG)));
+    if (!p) return;
+    p->chip = true;
+    p->gone_at = s->clock + 100 + (int)(100 * chance(s));
+    const double size = fmin(1, CHIP * (0.5 + 0.5 * chance(s)) / fmax(c->m->data.breaks[w.kind].size[p->part], 0.1));
+    for (int i = 0; i < 3; i++) {
+      p->v[i] = p->v[i] * 0.85 + around(s) * CHIPS_FLY;
+      for (int k = 0; k < 3; k++) p->rows[k][i] *= size;
+    }
+    left--;
+  }
+}
+
 Broken breakup_hit(const Combat *c, CombatState *s, Aircraft *a, bool missile, bool down) {
   if (!s->chips) s->chips = 1 + s->clock % 60000;
   if (missile) {
@@ -146,6 +165,7 @@ Broken breakup_hit(const Combat *c, CombatState *s, Aircraft *a, bool missile, b
       if (chance(s) * 100 < MISSILE_MORE && !tear(c, s, a, 2 - first)) tear(c, s, a, first);
     }
   } else {
+    chip(c, s, a);
     const double draw = chance(s) * 100;
     const int wing = down ? LAST_WING : CANNON_WING, tail = down ? LAST_TAIL : CANNON_TAIL;
     if (!(a->falling && draw > 30)) { // it is hit again and again as it falls: not each time
@@ -224,6 +244,7 @@ void breakup_fly(const Combat *c, CombatState *s, int dt) {
       for (int i = 0; i < 3; i++) { p->v[i] *= slows; p->at[i] += p->v[i] * t; }
       spin(p, p->rate * t);
       if (p->at[1] > 0) continue;
+      if (p->chip) { p->set = false; break; }
       p->at[1] = 0;
       if (wet_at(c, s, p->at[0], p->at[2])) { // it stays where it fell in, and sinks
         settle_down(c, s, p);

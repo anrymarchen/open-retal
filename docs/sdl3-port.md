@@ -108,9 +108,9 @@ players is left out of the menu until the port has it (network play).
 
 **Launcher** (`native/src/launcher/`, owner 2026-12-29): a plain Windows window before the menus, not
 shown with `--no-launcher` or when started straight into a flight; other systems have none yet. Tabs:
-Picture ("100% original", on by default, with the original picture: the settings that add or change something of ours do not count and are
+Picture ("100% vanilla experience", on by default, with the original picture: the settings that add or change something of ours do not count and are
 grey, but are kept (`settings_value`; extras, volumes and full screen still count). Fixed for a whole flight, Tab changes only the picture;
-owner, 2026-12-31, its place not decided yet. The look, at first Enhanced+ with random scenery (owner, 2026-12-30), then Advanced settings with each look's own defaults; Enhanced+ also picks the
+owner, 2026-12-31. The look, at first Enhanced+ with random scenery (owner, 2026-12-30), then Advanced settings with each look's own defaults; Enhanced+ also picks the
 scenery or a random one each flight), Gameplay (with Enhancements: only what changes play, such as the flight model and mission hints; what only
 changes the picture, such as the moving landing gear, goes to Picture's Advanced settings: owner, 2026-12-31), Controls, Sound (effects and music chosen apart),
 Extras (unlock all missions, god mode, unlimited ammo, and buttons that open the JavaScript viewers in the browser: graphics and

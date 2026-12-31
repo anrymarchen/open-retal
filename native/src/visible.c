@@ -118,7 +118,7 @@ static void pick_piece(Picking *k, const Piece *p, double reach) {
   double rows[3][3];
   for (int i = 0; i < 3; i++) { rows[i][0] = p->rows[i][0]; rows[i][1] = -p->rows[i][1]; rows[i][2] = p->rows[i][2]; } // height down
   k->records[k->count++] = (MeshRecord){ turn_model(k, &b->part[p->part], rows), { x, -p->at[1], z }, 0, MESH_NO_SHADOW, false,
-    p->gone_at ? fmin(fmax(1 - (p->gone_at - k->scene->combat->clock) / (0.6 * SINKING), 0), 1) : 0 };
+    p->gone_at && !p->chip ? fmin(fmax(1 - (p->gone_at - k->scene->combat->clock) / (0.6 * SINKING), 0), 1) : 0 };
 }
 
 // One of our own shadows: a single model, in the air (to throw) or flat on the ground.
@@ -257,7 +257,7 @@ void visible_build(Visible *out, const ClassicData *data, const Scene *scene, co
       double facing[3][3] = { { n, 0, -e }, { 0, 1, 0 }, { e, 0, n } };
       cast(&k, thrown ? data->canopy_air : data->canopy_ground, x, z, thrown ? s->altitude + 4.5 : 0, level, thrown, range);
       cast(&k, thrown ? data->pilot_air : data->pilot_ground, x, z, thrown ? s->altitude + 0.8 : 0, facing, thrown, range);
-    } else if (!scene->in_pieces && !(scene->external && thrown)) { // seen from outside, the plane itself throws it
+    } else if (!(scene->external && thrown)) { // seen from outside, the plane itself throws it
       const Body *p = own_plane;
       double rows[3][3];
       frame_of(thrown ? -(p->pitch * 2048 / 360) : 0, p->heading * 2048 / 360, thrown ? -(p->bank * 2048 / 360) : 0, rows);
@@ -280,7 +280,7 @@ void visible_build(Visible *out, const ClassicData *data, const Scene *scene, co
     }
   }
   // The player's own plane, seen by the free camera.
-  if (scene->external && !scene->in_pieces) {
+  if (scene->external) {
     double rows[3][3];
     frame_of(-own_plane->pitch * 2048 / 360, own_plane->heading * 2048 / 360, -(own_plane->bank * 2048 / 360), rows);
     const double pos[3] = { own_plane->x - 32768, -settled(own_plane, look), own_plane->z - 32768 };

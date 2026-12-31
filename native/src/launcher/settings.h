@@ -27,7 +27,8 @@ typedef enum {
   SET_FINALE, // how the war went, for the last phase: Finale
   SET_ALL_PLANES, // the advanced flight model for the enemy's planes too
   SET_DAMAGE,     // with that: they break up, and leave pieces
-  SET_PURE,       // the original picture: with nothing of ours in the picture, the flight or the sound
+  SET_VANILLA,    // the original picture: with nothing of ours in the picture, the flight, the fight or the sound
+  SET_GROUND,     // Zulu Alert at random places: the plane starts on the ground
   SET_COUNT
 } SettingKey;
 enum { DEVICE_ADLIB, DEVICE_MT32 };
@@ -45,7 +46,7 @@ bool settings_is_extra(int key);
 
 // What the original has where a setting adds or changes something of ours; -1 for the others (volumes, extras, the window).
 int settings_original(int key);
-// The setting as it counts: the original's with SET_PURE and the original picture chosen. The player's own choice stays kept.
+// The setting as it counts: the original's with SET_VANILLA and the original picture chosen. The player's own choice stays kept.
 int settings_value(const Settings *s, int key);
 
 void settings_defaults(Settings *s);

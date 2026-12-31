@@ -43,8 +43,7 @@ typedef enum { PRESS_FIRE, PRESS_NEXT, PRESS_CHAFF, PRESS_FLARE, PRESS_SEARCH, P
 static const double FADE = 750;
 enum { GEAR_TICKS = 160 }; // the landing gear takes this long to come out or go in; ours, the original has no movement
 // The outcome screen takes over this long after the flight ends.
-enum { OUTCOME_MS = 2000, PIECES_MS = 4500 }; // the second: with the plane in pieces, until most of them lie
-enum { LOW = 250 }; // units: a crash below this is one on the ground
+enum { OUTCOME_MS = 2000 };
 // How long the panel says so when the mission's goals are met, and then to go back (F27C, F284); how often
 // they are looked at.
 enum { WELL_DONE_TICKS = 400, GO_BACK_TICKS = 30000, GOALS_TICKS = 64 };
@@ -56,7 +55,7 @@ typedef struct { Body body; double vx, vz, vy; } Plane;
 typedef struct {
   int theatre;
   bool runway, original_flight;
-  bool pure_flight; // this flight has nothing of ours (SET_PURE)
+  bool vanilla_flight; // this flight has nothing of ours (SET_VANILLA)
   FlightState before, now;
   Blackout blackout;
   FlightEvent events[16];
@@ -131,11 +130,11 @@ static Preset settings_of(const Game_ *g) {
   return s;
 }
 
-// The original's picture with nothing of ours (SET_PURE): the settings that add something do not count.
-static bool pure(const Game_ *g) { return g->launched && !g->picture && g->settings.value[SET_PURE]; }
+// The original's picture with nothing of ours (SET_VANILLA): the settings that add something do not count.
+static bool vanilla(const Game_ *g) { return g->launched && !g->picture && g->settings.value[SET_VANILLA]; }
 // How the plane flies and the enemy fights stays through a flight: Tab changes only the picture. (The menu changes it at once.)
-static int set_of(const Game_ *g, int key) { return g->pure_flight && settings_original(key) >= 0 ? settings_original(key) : g->settings.value[key]; }
-static bool original_steps(const Game_ *g) { return g->original_flight || g->pure_flight; }
+static int set_of(const Game_ *g, int key) { return g->vanilla_flight && settings_original(key) >= 0 ? settings_original(key) : g->settings.value[key]; }
+static bool original_steps(const Game_ *g) { return g->original_flight || g->vanilla_flight; }
 
 // A picture takes the settings the launcher has for its look.
 static void apply_look(Game_ *g) {
@@ -236,8 +235,10 @@ static void restart(Game_ *g) {
   g->waiting = 0;
   draw_look(g);
   classic_choose_plane(&data, g->fly.plane);
-  g->pure_flight = pure(g);
-  g->now = flight_start(&tables, g->runway, g->theatre, g->fly.runway ? g->fly.base : -1);
+  g->vanilla_flight = vanilla(g);
+  // Zulu Alert at random places may begin on the ground, at the theatre's first base.
+  const bool scatter = g->launched && set_of(g, SET_SCATTER), ground = g->runway || (scatter && !g->fly.mission && !g->group && set_of(g, SET_GROUND));
+  g->now = flight_start(&tables, ground, g->theatre, g->fly.runway ? g->fly.base : -1);
   g->now.plane = g->fly.plane;
   g->before = g->now;
   g->blackout = (Blackout){ 0 };
@@ -248,12 +249,14 @@ static void restart(Game_ *g) {
   g->done_at = 0;
   g->no_landing = g->extras = false;
   g->hint_until = 0;
-  g->gear_ticks = g->runway ? GEAR_TICKS : 0;
-  g->flown = !g->runway;
+  g->gear_ticks = ground ? GEAR_TICKS : 0;
+  g->flown = !ground;
   combat_free(&combat); // its shapes are the mission's
   mission_close(&mission);
   mission_open(&mission, &data, g->theatre, g->group, &exe_image, g->fly.battle);
-  if (g->launched && set_of(g, SET_SCATTER)) {
+  if (scatter) {
+    mission.from = true;
+    mission.from_x = g->now.x, mission.from_z = g->now.z;
     mission.scatter = 1 + (int)(SDL_GetTicks() % 65000); // other places each time
     mission.scatter_count = g->settings.value[SET_ENEMIES] + 1;
   }
@@ -410,18 +413,6 @@ static Outcome outcome_of(const Game_ *g) {
   return g->now.reason >= REASON_RUNWAY && g->now.reason <= REASON_GEAR ? OUTCOME_CRASHED : OUTCOME_DAMAGED;
 }
 
-// The player's plane has met the ground, or something on it: in pieces, as the enemy's (owner, 2026-12-31).
-// In the air it never comes apart.
-static void shatter(Game_ *g) {
-  if (!combat.breaks || !combat.flight || g->chute || fight.scar.set || outcome_of(g) == OUTCOME_NUKED || outcome_of(g) == OUTCOME_DAMAGED || g->now.alt > LOW) return;
-  FlightState at = g->now;
-  at.plane = g->fly.plane == 1 ? PLANE_F29 : PLANE_F22;
-  at.pitch = g->before.pitch, at.bank = g->before.bank; // before the ground levelled it
-  double v[3];
-  for (int i = 0; i < 3; i++) v[i] = (double)g->before.air.path[i] * 100;
-  breakup_player(&combat, &fight, &at, v);
-}
-
 static void simulate(Game_ *g, double ms, Actions act) {
   combat.flight = set_of(g, SET_MODEL) && set_of(g, SET_ALL_PLANES) ? &tables : NULL;
   combat.breaks = set_of(g, SET_DAMAGE);
@@ -507,12 +498,9 @@ static void simulate(Game_ *g, double ms, Actions act) {
       g->done_at = g->ticks_flown;
       sound_event(sound, &(SoundEvent){ .kind = SOUND_BEEP }); // with the panel's message (F289)
     }
-    if (g->now.ending) shatter(g);
     hear(g, &weapons);
     g->waiting -= step;
   }
-  // What was thrown goes on flying while the outcome shows.
-  for (; g->now.ending && fight.scar.set && g->waiting >= STEP_MS; g->waiting -= STEP_MS) combat_settles(&combat, &fight, TICKS);
 }
 
 static double turn_by(double d) { return fmod(fmod(d + 180, 360) + 360, 360) - 180; }
@@ -583,18 +571,7 @@ static Scene scene_of(const Game_ *g) {
     s.wreck_z = g->plane.body.z;
     s.wreck_clock = g->wreck_clock;
   }
-  const bool pieces = g->now.ending && fight.scar.set && !g->chute;
-  if (pieces) { // the pilot's plane burns where it lies
-    s.in_pieces = s.has_wreck = true;
-    s.wreck_x = s.eye.x, s.wreck_z = s.eye.z;
-    s.wreck_clock = fight.scar.at;
-  }
-  if (pieces && !g->camera.on) { // from the cockpit nothing of it would be seen: from behind it and above
-    const double h = s.eye.heading * 3.14159265358979323846 / 180;
-    s.external = true;
-    s.plane = s.eye;
-    s.eye = (Body){ s.plane.x - 420 * sin(h), s.plane.z - 420 * cos(h), s.plane.altitude + 130, s.plane.heading, -9, 0 };
-  } else if (!g->camera.on && !g->chute) views_apply(&g->views, &s);
+  if (!g->camera.on && !g->chute) views_apply(&g->views, &s);
   if (g->camera.on && !g->chute) {
     s.external = true;
     s.plane = s.eye;
@@ -688,11 +665,14 @@ static bool draw(Screen *screen, Game_ *g, double ms) {
   const Scene scene = scene_of(g);
   g->ended_ms = g->now.ending ? g->ended_ms + ms : 0;
   // The debriefing comes by itself.
-  const double outcome = scene.in_pieces ? PIECES_MS : OUTCOME_MS;
-  if (!g->in_menu && g->menus && g->ended_ms > outcome) land(g);
+  if (!g->in_menu && g->menus && g->ended_ms > OUTCOME_MS) land(g);
   const Palette *menu_palette = NULL;
   static const Palette black;
-  const bool blank = g->paused && g->blank && !g->in_menu, flat = g->in_menu || blank;
+  // Without the menus there is a plain outcome screen, in the original at 320x200 only.
+  const bool over = g->ended_ms > OUTCOME_MS && !g->in_menu && !g->menus && !((screen->gfx) && (g->picture || settings_of(g).full));
+  // The pilot dies at once: black, as in the original, until the outcome (owner, 2026-12-31).
+  const bool dead = g->now.ending && !g->chute && !over && outcome_of(g) != OUTCOME_DAMAGED;
+  const bool blank = ((g->paused && g->blank) || dead) && !g->in_menu, flat = g->in_menu || blank;
   if (g->in_menu) front_draw(pixels, &menu_palette);
   else if (blank) memset(pixels, 0, sizeof pixels), menu_palette = &black;
   if (g->in_menu && g->question) { // each screen has colours of its own: its darkest and its lightest
@@ -705,8 +685,6 @@ static bool draw(Screen *screen, Game_ *g, double ms) {
     }
     picture_question(&data.font, g->question, dark, light, pixels);
   }
-  // Without the menus there is a plain outcome screen, in the original at 320x200 only.
-  const bool over = g->ended_ms > outcome && !g->in_menu && !g->menus && !((screen->gfx) && (g->picture || settings_of(g).full));
   if (screen->gfx) {
     int w, h;
     if (!SDL_GetWindowSizeInPixels(screen->window, &w, &h)) return false;
@@ -798,7 +776,7 @@ static void settings_use(Game_ *g, int key) {
     g->picture = settings_picture(&g->settings);
     if (is_random(g)) draw_look(g);
   }
-  if (key == SET_LOOK || key == SET_PURE) g->pure_flight = pure(g);
+  if (key == SET_LOOK || key == SET_VANILLA) g->vanilla_flight = vanilla(g);
   g->god = g->settings.value[SET_GOD] != 0;
   g->ammo = g->settings.value[SET_AMMO] != 0;
   g->original_flight = g->settings.value[SET_ORIGINAL_FLIGHT] != 0;
@@ -872,8 +850,8 @@ static void key_down(Game_ *g, Screen *screen, const SDL_KeyboardEvent *event) {
   if (code == SDL_SCANCODE_F10) toggle_menu(g, screen->window); // the menu bar, as in any Windows program
   else if (code == SDL_SCANCODE_GRAVE) { // 320x200 or full resolution; the key above Tab, unused by the original
     if (!screen->gfx) return;
-    if (pure(g)) { // the sharper picture is ours
-      snprintf(g->hint, sizeof g->hint, "100%% ORIGINAL IS ON: PICTURE MENU, F10");
+    if (vanilla(g)) { // the sharper picture is ours
+      snprintf(g->hint, sizeof g->hint, "100%% VANILLA IS ON: PICTURE MENU, F10");
       g->hint_until = g->ticks_flown + HINT_TICKS;
       return;
     }
@@ -937,9 +915,9 @@ static void show_menu(Screen *screen, Game_ *g, bool print) {
   int n = 0;
   settings_match(g);
   Settings counts = g->settings;
-  if (counts.value[SET_LOOK] == LOOK_ORIGINAL) for (int i = 0; i < SET_COUNT; i++) counts.value[i] = settings_value(&g->settings, i);
+  for (int i = 0; i < SET_COUNT; i++) counts.value[i] = settings_value(&g->settings, i);
   const int *now = counts.value;
-  const bool alone = now[SET_LOOK] == LOOK_ORIGINAL && now[SET_PURE]; // then what adds to it is grey
+  const bool alone = now[SET_LOOK] == LOOK_ORIGINAL && now[SET_VANILLA]; // then what adds to it is grey
   const bool card = screen->gfx != NULL;
 #define LINE(menu) item(list, &n, menu, "", 0, false, false)
 #define CHOICE(menu, label, key, to, greyed) item(list, &n, menu, label, ID_SETTING + (key) * ID_VALUES + (to), now[key] == (to), greyed)
@@ -955,7 +933,7 @@ static void show_menu(Screen *screen, Game_ *g, bool print) {
   CHOICE("Picture", "Enhanced+", SET_LOOK, LOOK_PLUS, !card);
   LINE("Picture");
   if (now[SET_LOOK] == LOOK_ORIGINAL) {
-    SWITCH("Picture", "100% original: ignore all enhancements", SET_PURE, false);
+    SWITCH("Picture", "100% vanilla: disable all enhancements", SET_VANILLA, false);
     LINE("Picture");
     SWITCH("Picture", "Full resolution\t`", SET_ORIGINAL_FULL, !card || alone);
     SWITCH("Picture", "Plane shadows", SET_PLANE_SHADOWS, alone);
@@ -987,6 +965,7 @@ static void show_menu(Screen *screen, Game_ *g, bool print) {
   CHOICE("Gameplay", "Zulu Alert: fixed places (original)", SET_SCATTER, 0, alone);
   CHOICE("Gameplay", "Zulu Alert: random places", SET_SCATTER, 1, alone);
   SWITCH("Gameplay", "Zulu Alert: unlimited ammunition", SET_ZULU_AMMO, !now[SET_SCATTER]);
+  SWITCH("Gameplay", "Zulu Alert: start on the ground", SET_GROUND, !now[SET_SCATTER]);
   LINE("Gameplay");
   CHOICE("Gameplay", "Flight model: Classic", SET_MODEL, 0, alone);
   CHOICE("Gameplay", "Flight model: Advanced", SET_MODEL, 1, alone);
@@ -1394,7 +1373,7 @@ int main(int argc, char **argv) {
       char folder[1100];
       snprintf(folder, sizeof folder, "%s/override", root);
       const Bytes driver = retal_resource(&game, 0, 15);
-      g.pure_flight = pure(&g);
+      g.vanilla_flight = vanilla(&g);
       sound = sound_open(driver.data, driver.size, set_of(&g, SET_REPLACE_EFFECTS) ? folder : NULL,
                          set_of(&g, SET_REPLACE_EFFECTS) ? folder : NULL);
       if (g.launched) {
