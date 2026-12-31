@@ -53,6 +53,12 @@ Order, the owner flies each step before the next:
 - **Network play** for two, on the home network. The decisions so far are under "Network play" below.
 - Wished for earlier, no version yet: moving parts on ground vehicles; collision hitboxes and cannon fire as gameplay options.
 - **Afterburner**, a gameplay option, version not decided: more speed, much easier prey for infrared missiles. Plan: docs/afterburner.md.
+- **To decide: where "100% original" belongs** (owner, 2026-12-31: a necessary option, its logic to be thought through later). Built for now as a
+  checkbox in Picture, only with the Original picture, on by default: it also turns off what we added to the flight, the fight and the sound.
+  - The problem: it is a picture option that changes how the game plays. Who picks Original for its look loses the Advanced flight model unawares.
+  - Not at the top of the launcher: it goes with the Original picture only, so there it would have to disable all the other pictures.
+  - Proposed: no checkbox but four pictures to choose from: "Original, 100%" (nothing of ours), "Original picture only" (with one's own
+    Gameplay settings), Enhanced, Enhanced+. Smaller: the checkbox stays, directly under Original.
 
 Proposed: debris is only to be seen. It hits nothing and scores nothing, so the rules stay the original's and two computers in a network game
 need not agree on every piece. The ground objects can use the
