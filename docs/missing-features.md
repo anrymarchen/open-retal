@@ -62,3 +62,11 @@ Bits are given as masks (hex values), not as bit numbers.
 Take-off and landing, throttle, supercruise (Z), flaps, gear, brakes, autopilot, level (L), eject, all nine
 weapons and the cannon, chaff, flares, target search, radar range, damage, fuel, the moving map,
 sound and Q, enrolment, arming, quick mission, mission list, pilot's log, best pilots, debriefing.
+
+## The original's own bugs
+
+Kept as they are (owner, 2026-12-31). Planned: one option in the launcher's Gameplay tab that corrects them, off by default.
+
+- Select base: Arizona's first base stands in green like a usable one, but cannot be chosen.
+- War update, March 1991 release only: a space too many before a full stop in one Middle East report.
+- Mission 84: its tanks do not move with the front, though the war update names a battle's sector. To check: a bug or meant.
