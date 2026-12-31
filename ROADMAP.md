@@ -15,10 +15,29 @@ Status: the faithful port and the enhanced looks are playable from start to end;
 | 5 | **Noise on the target display**, like the lines of a rewinding VHS tape | Nothing. A failing display has its own noise, the original's | A picture to approve. Proposed: a switch of its own, off in the original look. It must not look like damage |
 | 6 | **PC speaker effects** | The player's own driver knows the speaker, and the March 1991 files already play through it | A choice "PC speaker" in the Sound tab |
 | 7 | **MT-32 music and effects** | The driver has the MT-32 path; the launcher shows it as not built | A new library, Munt (LGPL), to approve. The player needs the MT-32's two ROM files: they are Roland's and never ship with us |
-| 8 | **Advanced flight model**, optional | The launcher shows it as not built. The original's stays the default | What "advanced" means: stalls, energy, weight of weapons and fuel. Probably the biggest item; enemies and autopilot go by the original's flight |
+| 8 | **Advanced flight model**, optional | The launcher shows it as not built. The original's stays the default | The proposal below. Probably the biggest item; enemies and autopilot go by the original's flight |
 | 9 | **Packages for macOS and Linux** | The workflow, started by hand; the repo is public, so its standard machines are free | The owner's word at the release |
 
 If 0.8 grows too long, 8 is the one to move to 0.9: nothing else waits for it.
+
+### Advanced flight model
+
+**Wanted (owner, 2026-12-31):** it is physically accurate and the player feels the plane fly through air: some minor
+turbulence, less lift in a bank, inertia. A landing feels like one, with a bounce when it is too fast. All parameters, such as the turn
+rate, stay the same. It is as easy to fly as the original, or easier because more predictable, but must feel like true flight.
+
+**Proposed, not approved:**
+- The original's numbers are the targets: turn rate, top speed, climb, acceleration, stall speed, braking, fuel. The physics decides how the
+  plane gets there and what happens in between. Tests fly both models side by side and compare these numbers.
+- Inertia: roll and pitch build up and die away, and the plane's path follows its nose a moment later.
+- Bank: lift tilts with the wings, so the nose sinks a little in a turn and a light pull holds it. The original holds the height by itself;
+  a helper keeps most of that, so that it stays easy.
+- Turbulence: small, stronger low down and near clouds, none on the ground. It shakes the view and the wings, never the aim or the course for long.
+- Landing: wheels on springs. Soft touch: a squat. Too fast a descent: a bounce, then damage at the original's limits.
+- Fixed small time steps, so that it flies the same at any frame rate.
+- Enemies, missiles and the autopilot keep the original's rules. Missions must stay winnable with either model.
+
+Order: inertia and bank first, for the owner to fly; then the landing; turbulence last.
 
 ## Goal
 
