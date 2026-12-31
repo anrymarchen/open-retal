@@ -241,6 +241,64 @@ int main(int argc, char **argv) {
     holds("and clears", !b.depth && !b.way);
   }
 
+  const FlightControls FORWARD = { .up = true };
+  // The red-out: at the original's g, in two thirds of its time, whatever the frame rate; it clears as the original's.
+  static const int pushes[4] = { -23, -24, -27, -30 };
+  for (int k = 0; k < 4; k++) {
+    int half[2] = { 0 }, all[2] = { 0 };
+    for (int m = 0; m < 2; m++) {
+      Blackout b = { 0 };
+      for (int i = 1; i <= 4 * 50; i++) {
+        (m ? flight_strain : flight_blackout)(&b, pushes[k], 1);
+        if (!half[m] && b.way >= 50) half[m] = i;
+        if (!all[m] && b.way >= 100 && b.depth >= 100) all[m] = i;
+      }
+    }
+    printf("red-out at %.1f g, half and all, seconds: original %.2f %.2f, advanced %.2f %.2f\n", pushes[k] / 10.0, half[0] / 50.0, all[0] / 50.0, half[1] / 50.0, all[1] / 50.0);
+    if (k) holds("the red-out takes two thirds of the time", all[0] == 100 && abs(all[1] * 3 - all[0] * 2) <= 3 && abs(half[1] * 3 - half[0] * 2) <= 3);
+    else holds("none above -2.4 g", !half[0] && !half[1]);
+  }
+  Blackout once = { 0 }, often = { 0 };
+  flight_strain(&once, -30, 31);
+  for (int i = 0; i < 31; i++) flight_strain(&often, -30, 1);
+  holds("the red-out is the same at any frame rate", once.way == often.way && once.depth == often.depth && once.way == 46);
+  flight_strain(&once, 10, 46);
+  holds("and it clears in the original's time", !once.way && !once.depth);
+  // From level flight with Ctrl: red against black. And what must never redden.
+  for (int v = 500; v <= 700; v += 200) {
+    int half[2] = { 0 }, all[2] = { 0 };
+    for (int k = 0; k < 2; k++) {
+      FlightState a = start(0, v, 4000);
+      FlightControls hard_ = k ? FORWARD : UP;
+      hard_.shift = true;
+      Blackout b = { 0 };
+      for (int i = 1; i <= 12 * SECOND && !a.ending; i++) {
+        a = step(1, a, hard_);
+        flight_strain(&b, (int8_t)a.g, 1);
+        if (!half[k] && b.depth >= 50) half[k] = i;
+        if (!all[k] && b.depth >= 100) all[k] = i;
+      }
+    }
+    printf("%d kt, from level, Ctrl: half dark after %.1f s, black %.1f (0: never); half red after %.1f, all red %.1f\n", v, half[0] / 50.0, all[0] / 50.0, half[1] / 50.0, all[1] / 50.0);
+    holds("red comes well before black", all[1] && half[1] && (!all[0] || all[1] < 0.75 * all[0]) && (!half[0] || half[1] < half[0]));
+  }
+  for (int v = 300; v <= 700; v += 200) for (int k = 0; k < 4; k++) {
+    static const char *const flown[4] = { "a push of 1 s", "half a stick forward for 3 s", "a loop", "on its back, hands off" };
+    FlightState a = start(0, v, 5000);
+    if (k == 3) a.bank = 32768;
+    FlightControls gentle = { .stick = true, .pitch = -0.5 };
+    Blackout b = { 0 };
+    int least = 0, red = 0;
+    for (int i = 0; i < 12 * SECOND && !a.ending; i++) {
+      a = step(1, a, k == 0 && i < SECOND ? FORWARD : k == 1 && i < 3 * SECOND ? gentle : k == 2 ? UP : NONE);
+      if ((int8_t)a.g < least) least = (int8_t)a.g;
+      flight_strain(&b, (int8_t)a.g, 1);
+      if (b.way > red) red = b.way;
+    }
+    printf("%d kt, %s: %.1f g at least, red %d of 100\n", v, flown[k], least / 10.0, red);
+    holds("no red in ordinary flying", !red);
+  }
+
   // Inertia: the roll builds up and dies away, and nothing swings back.
   FlightState s = start(0, 400, 3000);
   puts("\nroll, degrees: arrow held 0.5 s, then let go; original, advanced");

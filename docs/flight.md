@@ -131,7 +131,7 @@ tick, so 50 times a second. At 5.0 g or more, or at -2.4 g or less, a depth goes
 The VGA palette, all of it, cockpit and HUD too: red + 2 * way, green and blue - 2 * depth, of 0..255, cut off there. The brightest
 white is left at 50. (Another video mode has three fixed palettes instead: from 1, from 50, and all black at 100. Not ported.)
 Only the picture: the controls go on working. A plain pull reads 2.1 g and one with Ctrl 2.7, so it takes a bank beyond about 80 degrees;
-red comes on the back, pushing with Ctrl. It is so in the classic model; the advanced one darkens later (below). Every look has it (`flight_blackout`, `flight_tint`);
+red comes on the back, pushing with Ctrl. It is so in the classic model; the advanced one darkens later and reddens sooner (below). Every look has it (`flight_blackout`, `flight_tint`);
 none on the outcome screen, and it fades under a parachute.
 
 ### Heading
@@ -286,6 +286,7 @@ the weight always pulls down; the two bend the way of the plane, and the nose is
   reading, which is 9 on the side with no pull at all.
 - **The g to read** is the lift's: about 6 for an arrow, 9 with Ctrl, when the wings can. Between them and the blackout: half dark
   after 2 s of 9 g, black after 10; at 6.5 g 4.5 and 22 (`flight_strain`). Trained pilots pass out after about 10 s of 7 g and more.
+  Red starts at the original's -2.4 g and is full in 1.33 s, not 2 (`RED_FASTER`): negative g is the harder to bear (owner).
 
 **The same as the original**, in `native/tests/test_flight_advanced.c`, which flies both and prints the table: roll rate, nose rate
 from 500 kt on, turn with a pull at 400 kt (up to 16% less), climb and sink with the wings level, thrust, drag, top speed, stall speed,

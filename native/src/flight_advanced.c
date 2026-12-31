@@ -346,13 +346,15 @@ FlightState flight_advance_advanced(const FlightTables *tables, const FlightStat
 }
 
 // ---- High g ----
+static const double RED_FASTER = 1.5; // the red of negative g comes on so many times as fast as the original's; it starts at the same g
+
 void flight_strain(Blackout *b, int g, int counts) {
   static const double HALF_DARK = 2, TO_BLACK = 8; // seconds at 9 g, one after the other; at 6.5 g twice as long and more
-  if (g < 50) { b->part = 0; flight_blackout(b, g, counts); return; } // clears, and reddens, as the original's
+  if (g < 50 && g > -24) { b->part = 0; flight_blackout(b, g, counts); return; } // clears as the original's
   const double hard = (g - 45) / 45.0;
   for (; counts > 0; counts--) {
-    b->part += hard / (b->depth < 50 ? HALF_DARK : TO_BLACK); // 50 counts a second, 50 steps to each half
-    if (b->part >= 1) b->part -= 1, flight_blackout(b, g, 1);
+    b->part += g < 0 ? RED_FASTER : hard / (b->depth < 50 ? HALF_DARK : TO_BLACK); // 50 counts a second, 50 steps to each half
+    for (; b->part >= 1; b->part -= 1) flight_blackout(b, g, 1);
   }
 }
 
