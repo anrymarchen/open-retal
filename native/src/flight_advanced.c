@@ -14,8 +14,14 @@ static const double
   HEIGHT_HELD = 0.55, // the share of the lift lost by a bank that the game gives back: 1 is all of it, 0 none
   HELD_TO = 60,       // degrees of bank up to which it gives that much; from there to 90 ever less
   NOSE_SINKS = 1.5,   // degrees the nose drops by itself on the way to a bank of 90; half of it by 60
-  LOOP_SPEED = 300,   // knots: on the way over and down in a loop a pull turns the nose as if the plane were no faster,
-                      // or full throttle makes the lower half far wider than the upper one and it ends in the ground
+  // Loops and other steep flying: the nose far from level, or the plane on its back. Level flight and turns know none of it.
+  NOSE_FALLS = 0.6,   // how much of its weight turns the nose to the ground, on its back or steep and slow; 1 is all
+  CARRIES = 330,      // knots: below this the wings no longer carry it all when steep
+  PULL_COSTS = 0.3,  // what a full pull takes from the speed, in weights of the plane
+  STEEP_FOLLOWS = 0.5, // PATH_FOLLOWS there, at BITES knots; slower wings need longer to bend the way of the plane, faster
+  BITES = 450,         // ones less. So after a pull the nose can be up and the plane still go down.
+  LONGEST = 1.4,
+  DROOPS = 1.0,        // how much of its weight bends the way of the plane there
   LEVELLING = 2.0;    // how firmly the wings and the nose settle at level, for L and the autopilot; more is firmer
 
 // Rough air (flight_bumps): the most it shakes the plane, in degrees, slow rocking and quick jolts; how often a second.
@@ -37,6 +43,8 @@ enum { RAMP = 2, LEVEL = 0x20, STALL = 8, BRAKE = 2 };
 enum { GROUND = 20, TOP = 0x4000 };
 enum { SINK = 0x0c00 }; // what lift has to carry
 static const double TICK = 0.01;
+static const double FALL = 155;   // units a second a second: what WEIGHT comes to
+static const double WEIGHT = 254; // of the plane, as a force along its way when it points straight up or down
 
 static double sine(double a) { return sin(a * (PI / HALF)); }
 static double cosine(double a) { return cos(a * (PI / HALF)); }
@@ -52,6 +60,9 @@ static void follow(float *rate, double want, double build, double fade) {
   const bool more = fabs(want) >= fabs((double)*rate) && want * (double)*rate >= 0;
   *rate = (float)((double)*rate + (want - (double)*rate) * (1 - exp(-TICK / (more ? build : fade))));
 }
+
+// How steeply the plane moves up, in radians.
+static double slope_of(const float path[3]) { return atan2((double)path[1], hypot((double)path[0], (double)path[2])); }
 
 // A 16-bit angle and its fraction.
 static double angle_of(int32_t whole, float rest) { return s16(whole) + (double)rest; }
@@ -145,10 +156,13 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   const double c = cosine(bank), level = 1 - ease(40, 50, fabs(pitch) * 180 / HALF);
   const double steep = ease(40, 50, acos(fmin(1, fabs(c))) * 180 / PI);
   double heading = angle_of(s->heading, air->heading_rest);
-  // In a loop: on the back, or the nose well below the horizon, and pulling. Level flight and turns keep the original's rate.
-  const double loop = air->pull > 0 ? fmax(ease(0, 0.5, -c), ease(10, 25, -pitch * 180 / HALF) * ease(0.5, 0.8, fabs(c))) : 0;
-  const double slowed = s->speed + (fmin(s->speed, LOOP_SPEED * 8) - s->speed) * loop;
-  pitch += (double)air->pull * (1 - 0.75 * steep * level) * c * 128 / fmax(slowed, 2000) + (double)air->nod;
+  // How much this is steep flying, and what the weight does then: on the back it draws the nose through to the ground,
+  // and slow wings pull less (grip); so it does upright when the speed no longer carries the plane. (WEIGHT / 32 is speed in a tick, over the speed: an angle.)
+  const double tilt = fabs(pitch) * 180 / HALF, hanging = pitch > 0 ? ease(10, 20, tilt) * (1 - ease(120, 170, s->speed / 8.0)) : 0;
+  const double steeply = fmax(hanging, fmax(ease(20, 45, tilt), ease(0, 0.5, -c)));
+  const double wings = fmin(1, pow(s->speed / (CARRIES * 8), 2)), carried = wings * fmax(0, c), grip = 1 - steeply * (1 - wings);
+  const double falls = NOSE_FALLS * steeply * (1 - carried) * WEIGHT / 32 / fmax(s->speed, 1000) * cosine(pitch) * (HALF / PI);
+  pitch += (double)air->pull * grip * (1 - 0.75 * steep * level) * c * 128 / fmax(s->speed, 2000) + (double)air->nod - falls;
   if (stalled && pitch <= -QUARTER + 1) { heading += bank; bank = 0; pitch = -QUARTER + 1; }
   if (fabs(pitch) > QUARTER) { // over the vertical
     pitch = (pitch > 0 ? HALF : -HALF) - pitch;
@@ -169,7 +183,9 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   // Load factor, stall speed and top speed: the original's rules and tables.
   const int high = s->alt >> 8, fast = s->speed >> 9;
   const int most = fast >= 10 ? 15 : tables->limit[(high >> 3 & 7) * 10 + fast];
-  const int want = flight_g_target((int)lround(c * 32767), (int)lround((double)air->pull), most), g = s8(s->g);
+  // A pull loads the plane on its back as it does upright (the original has it at 0 g there, and full thrust for nothing).
+  const double felt = c < 0 && air->pull > 0 ? -c : c;
+  const int want = flight_g_target((int)lround(felt * 32767), (int)lround((double)air->pull), most), g = s8(s->g);
   s->g = (g + (want > g) - (want < g)) & 0xff;
   const int load = abs(s8(s->g)), over = load > 5 ? (load - 5) / 10 : 0;
   const int row = high >> 2; // 1024 units a row
@@ -182,8 +198,20 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   // The path follows.
   double way[3];
   path_wanted(s, ref, easy, pitch, bank, way);
-  const double part = air->moving ? 1 - exp(-TICK / PATH_FOLLOWS) : 1;
-  for (int i = 0; i < 3; i++) air->path[i] = (float)((double)air->path[i] + (way[i] - (double)air->path[i]) * part);
+  // Steep is also how the plane really moves, whatever its nose does by now: still going down after a pull-out, say.
+  // Not when slow: the stall and the landing stay as they are; nor in a steady climb or dive.
+  const double rises = air->moving ? slope_of(air->path) * 180 / PI : 0, above = pitch * 180 / HALF - rises;
+  const double quick = ease(180, 260, s->speed / 8.0);
+  const double heavy = fmax(steeply, quick * (rises < 0 ? ease(5, 14, -rises) * ease(2, 8, above) : ease(30, 45, rises)));
+  const double bends = fmax(PATH_FOLLOWS, fmin(LONGEST, STEEP_FOLLOWS * BITES * 8 / fmax(s->speed, 1)));
+  const double part = air->moving ? 1 - exp(-TICK / (PATH_FOLLOWS + (bends - PATH_FOLLOWS) * heavy)) : 1;
+  double next[3], length = 0;
+  for (int i = 0; i < 3; i++) next[i] = (double)air->path[i] + (way[i] - (double)air->path[i]) * part;
+  if (air->moving) next[1] -= DROOPS * heavy * FALL * TICK * TICK; // the weight bends it down
+  for (int i = 0; i < 3; i++) length += next[i] * next[i];
+  // Bent, not shortened: the plane covers what its speed says, or the speed would come cheap.
+  const double keep = length > 0 ? 1 + heavy * (s->speed / 512.0 / sqrt(length) - 1) : 1;
+  for (int i = 0; i < 3; i++) air->path[i] = (float)(next[i] * keep);
   air->moving = 1;
   move(&s->xExt, &s->x, &s->xLo, (double)air->path[0]);
   move(&s->zExt, &s->z, &s->zLo, (double)air->path[2]);
@@ -197,9 +225,13 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   const bool f29 = s->plane == PLANE_F29;
   const int drag = 63 - (s->alt >> 8) + ((((s->speed >= 0x1220 ? s->speed + 0x50 : s->speed) >> 1) * (f29 ? 5 : 6)) >> 8);
   const int thrust = s->throttle > 135 ? s->throttle - 135 : 0;
-  int force = thrust * 8 / (load > 10 ? load : 10) - 2 * (int)floor(sine(pitch) * 127.99) - drag - drag / 4;
+  // The weight pulls back or on by where the nose points, as in the original; in steep flying by where the plane goes, or
+  // height would come for nothing while the two differ.
+  const double slope = sine(pitch) + (sin(slope_of(air->path)) - sine(pitch)) * heavy;
+  int force = thrust * 8 / (load > 10 ? load : 10) - 2 * (int)floor(slope * 127.99) - drag - drag / 4;
   if (s->modes & BRAKE) force -= f29 ? 159 : 153;
   if (flaps) force -= 15;
+  force -= (int)lround(PULL_COSTS * WEIGHT * steeply * grip * fabs((double)air->pull) / 2048);
   int64_t speed = (int64_t)s->speed * 65536 + s->speedFrac + (int64_t)force * 2048;
   if (speed < 0) speed = 0;
   if (speed > 0x1fffffff) speed = 0x1fffffff;

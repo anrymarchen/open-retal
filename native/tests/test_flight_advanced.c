@@ -83,7 +83,7 @@ static double climbed(int m, int plane) { // full throttle and the nose at 20 de
 static double stall_speed(int m, int plane, int alt, bool flaps) {
   FlightState s = start(plane, 300, alt);
   s.throttle = 0; s.devices = flaps ? 2 : 0;
-  while (!(s.flags & 8) && s.speed > 0) { s.pitch = 0; s.alt = alt; s = step(m, s, NONE); }
+  for (int i = 0; i < 60 * SECOND && !(s.flags & 8) && s.speed > 0; i++) { s.pitch = 0; s.alt = alt; s = step(m, s, NONE); }
   return s.speed / 8.0;
 }
 static double fuel_used(int m) {
@@ -110,6 +110,9 @@ static double sink(int m, int knots, int bank, int pull, double *nose) {
   for (int i = 0; i < SECOND; i++) { best = step(m, best, NONE); best.speed = knots * 8; }
   return best.alt + best.altFrac / 65536.0 - from;
 }
+
+// Height, with what the speed is worth in height: 1.5625 units a second a knot, and a fall that gains 155 of them a second.
+static double energy(int alt, int knots) { return alt + pow(knots * 1.5625, 2) / 310; }
 
 // By how many degrees the picture turns from one state to the next, heading, pitch, bank and shaking together.
 static void axes(const FlightState *s, double out[2][3]) {
@@ -308,7 +311,7 @@ int main(int argc, char **argv) {
     lower = fmax(lower, low[0] - low[1]);
   }
   printf("autopilot from %d attitudes at 2500 units: lost %d and %d (%d only ours), level after %.1f and %.1f s on average; ours at most %.0f units lower\n", starts, lost[0], lost[1], only, sum[0] / starts, sum[1] / starts, lower);
-  holds("the autopilot saves whatever the original's saves", !only && lower < 450);
+  holds("the autopilot saves whatever the original's saves", !only && lower < 600);
 
   // Loops on full throttle, only pulling, both planes: in, over the top, out. The original ends in the ground from
   // 10,000 feet (2520 units) and 400 kt on. And the picture turns evenly all the way, the vertical too.
@@ -335,14 +338,43 @@ int main(int argc, char **argv) {
         over |= back;
         if (over && !back && signed16(a.pitch) >= 0) break;
       }
+      const bool round = over && fabs(signed16(a.bank)) <= 16384 && signed16(a.pitch) >= 0;
+      if (m && v >= 500 && round) holds("a loop gives next to nothing for free: speed and height together, but for what the engine adds high up", energy(a.alt, a.speed / 8) < energy(in, v) * 1.06);
+      if (m && v >= 500) holds("a loop from 500 kt goes round, slow over the top, and gets speed back coming down", round && fast < v * 0.68 && a.speed / 8 > fast * 1.25);
       printf("  %s top %4d %3d", m ? "advanced" : "original", top, fast);
       if (a.ending) { printf(", out    -"); low = 0; }
+      else if (!round) printf(", fell out of it");
       else printf(", out %4d %3d", a.alt, a.speed / 8);
       printf(" (%.1f g, %4d)", g / 10.0, low);
     }
     puts("");
     if (in >= 2500) holds("a loop from 10,000 feet comes out well above the ground", low > 1400);
   }
+
+  // Out of a dive: the nose is up and the plane still goes down for a while, longer when it is slow.
+  puts("pulled out of a dive, nose 40 down: how long the nose is up and the plane still sinks, and how far; original, advanced");
+  double sinks[2][3];
+  for (int v = 0; v < 3; v++) {
+    int deep[2] = { 0 };
+    for (int m = 0; m < 2; m++) {
+      FlightState a = start(0, 300 + 150 * v, 5000);
+      a.pitch = 0x10000 - 7282; a.throttle = 300;
+      for (int i = 0; i < SECOND; i++) a = step(m, a, NONE);
+      int from = 0, i = 0;
+      sinks[m][v] = 0;
+      for (; i < 10 * SECOND; i++) {
+        const FlightState was = a;
+        a = step(m, a, signed16(a.pitch) < 1820 ? UP : NONE); // to 10 degrees up
+        if (signed16(a.pitch) <= 0) continue;
+        if (!from) from = was.alt;
+        if (a.alt * 65536.0 + a.altFrac >= was.alt * 65536.0 + was.altFrac) break;
+        sinks[m][v] += STEP / 100.0;
+        deep[m] = from - a.alt;
+      }
+    }
+    printf("  %d kt: %.2f s, %d units; %.2f s, %d units\n", 300 + 150 * v, sinks[0][v], deep[0], sinks[1][v], deep[1]);
+  }
+  holds("nose up and still sinking", sinks[1][0] > 0.5 && sinks[1][1] > 0.25 && sinks[1][0] > sinks[1][2]);
 
   // Rough air: small, smooth, about nothing on average, calmer high up, none on the ground; the flight never knows.
   s = start(0, 450, 800);

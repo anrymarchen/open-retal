@@ -273,11 +273,17 @@ hold and load factor. They come from the same tables and mostly the same whole-n
   does the nose first and often stalls in a steep bank meanwhile: of 693 attitudes and speeds tried at 2500 units, it lost the
   plane from 214, the advanced model from none.
 
-- In a loop (on the back, or the nose more than 10 to 25 degrees down with the wings near level) a pull turns the nose as at 300 kt
-  at most. The original's nose turns ever slower the faster the plane goes: on full throttle it comes down at 850 kt, and a loop from
-  10,000 feet begun at 400 kt or more ends in the ground. Ours comes out 1480 to 2775 units up, either plane. The g limit, the stall
-  and the top have no part in it: 2.1 g at most, no stall, 240 to 540 kt over the top. The picture turns evenly through the vertical; the
-  views from behind swing round there, as the original's do, for they follow the heading. So a dive is pulled out of faster too.
+- Steep flying (the nose beyond 20 to 45 degrees, or the plane on its back) has weight. A pull costs speed; slow wings pull less;
+  the nose is drawn to the ground on the back, or when the speed no longer carries the plane; and the load factor is as high upside
+  down as upright (the original has 0 g there, so full thrust for nothing).
+- There the plane also goes where its weight takes it: the path bends late, later when slow, and sags; speed is lost and won by where
+  the plane goes, not where the nose points. So after a pull-out the nose is up and the plane still sinks: 0.56 s and 103 units at
+  300 kt, 0.32 s and 39 units at 450, next to none at 600. Not below 180 to 260 kt upright: the stall and the landing are as before.
+  Level flight, turns and steady climbs and dives are as before too.
+- A loop from 10,000 feet (2520 units) at 500 kt, full throttle: 200 kt over the top at 4031, out at 2775 with 448 kt; from 700 kt: 297 at
+  5141, out at 3701 with 509. From 300 kt it staggers over the top at 116 kt and drops through, out at 2303. The original gains speed in a loop, comes down at 850 kt, where its
+  nose turns slowly, and from 400 kt on ends in the ground. In a slow full roll at 500 kt the nose sinks about 10 degrees. The picture
+  turns evenly through the vertical; the views from behind swing round there, as the original's do, for they follow the heading.
 - Rough air (`flight_bumps`): slow rocking and quick small jolts, in gusts, all of it low down and a third high up, none on the
   wheels. It shakes the picture only, at most about 1.6 degrees of bank and a third of a degree of the nose: course, aim, autopilot
   and landing never know of it. Up to half as much again in a cloud; it fades while the autopilot flies. `ROUGHNESS` is its strength.
@@ -294,7 +300,7 @@ stall speed; its lift falls with the cosine of the bank. It looks held because a
 | 800 kt, 30 / 45 / 60 / 75 | 33 / 75 / 129 / 203 | 20 / 43 / 74 / 164 |
 
 **To tune:** the constants at the top of the file: times of roll, pull and path, the share of height given back, up to which bank,
-how far the nose sinks, how firmly it levels, the speed in a loop, and the size, pace and gusts of the rough air.
+how far the nose sinks, how firmly it levels, what weight does in steep flying, and the size, pace and gusts of the rough air.
 
 **Input.** Besides the arrows it takes a stick, `FlightControls.roll` and `pitch` from -1 to 1. The response is in proportion: half
 the stick, half the rate, for the turn too; all the way is the same as an arrow held, to the bit. A dead zone or a curve belongs to

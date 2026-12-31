@@ -39,7 +39,7 @@ rate, stay the same. It is as easy to fly as the original, or easier because mor
 - Enemies, missiles and the autopilot keep the original's rules. Missions must stay winnable with either model.
 
 Order, the owner flies each step before the next:
-- [x] 1. Inertia and bank. Built 2026-12-31; flown and liked by the owner. On request also loops: full throttle from 10,000 feet comes out. The owner, on the first try: hold the height a little less in a turn (given back: 70% to 55%). Measured on the way: the original does lose height in a bank;
+- [x] 1. Inertia and bank. Built 2026-12-31; flown and liked by the owner. On request also loops, with weight: speed goes into height and back, none for free. The owner, on the first try: hold the height a little less in a turn (given back: 70% to 55%). Measured on the way: the original does lose height in a bank;
   the advanced model loses about 60% as much, up to 60 degrees.
 - [ ] 2. The landing.
 - [ ] 3. Turbulence. Built 2026-12-31 before 2, at the owner's wish; to be flown. References: A-10 Attack!, A-10 Cuba!.
