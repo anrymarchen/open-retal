@@ -131,7 +131,7 @@ tick, so 50 times a second. At 5.0 g or more, or at -2.4 g or less, a depth goes
 The VGA palette, all of it, cockpit and HUD too: red + 2 * way, green and blue - 2 * depth, of 0..255, cut off there. The brightest
 white is left at 50. (Another video mode has three fixed palettes instead: from 1, from 50, and all black at 100. Not ported.)
 Only the picture: the controls go on working. A plain pull reads 2.1 g and one with Ctrl 2.7, so it takes a bank beyond about 80 degrees;
-red comes on the back, pushing with Ctrl. Both are the same for both flight models and in every look (`flight_blackout`, `flight_tint`);
+red comes on the back, pushing with Ctrl. It is so in the classic model; the advanced one darkens later (below). Every look has it (`flight_blackout`, `flight_tint`);
 none on the outcome screen, and it fades under a parachute.
 
 ### Heading
