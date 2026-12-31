@@ -34,6 +34,7 @@ typedef struct {
   int model_count, model_cap;
   Objects scenery, units, wrecks, weapons, decoys;
   Object cloud, plane, aircraft, bomber; // type codes 52h and 53h
+  Object plane_gear[GEAR_STEPS]; // the same with the landing gear out, a step at a time
   Sprite explosions[EXPLOSION_SIZES][EXPLOSION_FRAMES];
   // Our own shadows, for the enhanced looks: models in the air, to throw one, and flat ones.
   int plane_shadow, canopy_air, canopy_ground, pilot_air, pilot_ground;

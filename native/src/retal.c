@@ -153,8 +153,8 @@ static void find_face_colours(Bytes img, uint8_t out[34][2]) {
 //
 // A primitive list is a small program, drawn in order (painter's algorithm):
 // 14 = branch on whether a triangle faces the viewer (offset relative to the
-// offset word), 08 = jump, 00 = end. 0C (always followed by an 08) is not
-// understood; the jump behind it is checked but not taken.
+// offset word), 08 = jump (likewise), 00 = end. 0C, always followed by an 08, calls
+// that part while the landing gear is down (SS:0C32, which the G key flips) and goes on behind it.
 typedef struct { uint8_t marker, size, corners, ref, colour; } Fixed;
 static const Fixed FIXED[] = { { 0x04, 8, 3, 2, 1 }, { 0x24, 8, 3, 2, 1 }, { 0x28, 10, 4, 2, 1 }, { 0x1c, 6, 2, 2, 1 }, { 0x20, 6, 1, 2, 1 } };
 
@@ -191,15 +191,15 @@ Model *retal_parse_model(Bytes data, size_t start, bool allow_empty) {
     seen[q] = 1;
     const uint8_t marker = data.data[q];
     size_t size = 1;
-    Op op = { (int)q, -1, -1, -1, { -1, -1, -1 }, -1 };
+    Op op = { (int)q, -1, -1, -1, { -1, -1, -1 }, -1, false };
     if (marker == 0x00) {
-    } else if (marker == 0x08) { // jump, relative to its own position
+    } else if (marker == 0x08) { // jump, relative to its offset word
       ort_need(data.size, q, 3, "jump");
       size = 3;
       const int step = rd16(data.data + q + 1);
       if (!step) ort_fail("jump to itself at %zu", q);
-      op.next = (int)q + step;
-    } else if (marker == 0x0c) { // purpose unknown
+      op.next = (int)q + 1 + step;
+    } else if (marker == 0x0c) { // the landing gear
       ort_need(data.size, q, 7, "branch");
       if (data.data[q + 4] != 0x08) ort_fail("unknown branch form at %zu", q);
       size = 7;
@@ -242,6 +242,15 @@ Model *retal_parse_model(Bytes data, size_t start, bool allow_empty) {
   if (!m->nf && !allow_empty) ort_fail("model at %zu has no faces", start);
   m->end = (int)end;
   qsort(ops, (size_t)m->nops, sizeof *ops, by_position);
+  // The gear's part runs straight on from where its calls lead to its end.
+  for (int i = 0; i < m->nops; i++) if (ops[i].also >= 0) {
+    const Op *jump = bsearch(&(Op){ .at = ops[i].also }, ops, (size_t)m->nops, sizeof *ops, by_position);
+    const Op *o = jump ? bsearch(&(Op){ .at = jump->next }, ops, (size_t)m->nops, sizeof *ops, by_position) : NULL;
+    while (o && !o->gear) {
+      ops[o - ops].gear = true;
+      o = o->next >= 0 ? bsearch(&(Op){ .at = o->next }, ops, (size_t)m->nops, sizeof *ops, by_position) : NULL;
+    }
+  }
   // Keep only what is used.
   m->ops = ort_alloc((size_t)m->nops * sizeof *ops);
   memcpy(m->ops, ops, (size_t)m->nops * sizeof *ops);

@@ -237,7 +237,7 @@ void visible_build(Visible *out, const ClassicData *data, const Scene *scene, co
     double rows[3][3];
     frame_of(-own_plane->pitch * 2048 / 360, own_plane->heading * 2048 / 360, -(own_plane->bank * 2048 / 360), rows);
     const double pos[3] = { own_plane->x - 32768, -own_plane->altitude, own_plane->z - 32768 };
-    pick(&k, &data->plane, rows, pos, range, false);
+    pick(&k, scene->gear_out ? &data->plane_gear[scene->gear_out - 1] : &data->plane, rows, pos, range, false);
   }
   // The plane left behind, nose first: pose values, degrees. (A pose banks right wing down,
   // frame_of left wing down, hence the minus here and above.)

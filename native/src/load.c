@@ -1,6 +1,7 @@
 #include "load.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "jsmath.h"
@@ -11,12 +12,14 @@
 #define BALL_SCALE (1.35 / 256)
 enum { BALL_SIDES = 8, BALL_VERTS = 3 * BALL_SIDES + 2, BALL_FACES = 4 * BALL_SIDES };
 
-// The surfaces of every reachable primitive, each once: by position, the first one wins.
-static int surfaces(const Model *m, const Face **out) {
-  int n = 0;
+// The surfaces of every reachable primitive, each once: by position, the first one wins. The landing gear's come last.
+static int surfaces(const Model *m, const Face **out, int *gear) {
+  int n = 0, body = 0;
   uint16_t (*keys)[MAX_CORNERS + 1] = ort_alloc((size_t)m->nops * sizeof *keys);
-  for (int i = 0; i < m->nops; i++) {
-    if (m->ops[i].face < 0) continue;
+  for (int j = 0; j < 2 * m->nops; j++) {
+    const int i = j % m->nops;
+    if (j == m->nops) body = n;
+    if (m->ops[i].face < 0 || m->ops[i].gear != (j >= m->nops)) continue;
     const Face *f = &m->faces[m->ops[i].face];
     uint16_t key[MAX_CORNERS + 1] = { f->n };
     if (f->n > 2) { // the same ring of corners, wherever it starts
@@ -33,13 +36,14 @@ static int surfaces(const Model *m, const Face **out) {
     memcpy(keys[n], key, sizeof key);
     out[n++] = f;
   }
+  *gear = n - body;
   return n;
 }
 
 static MeshModel solid_model(const Model *m, const uint8_t face_colours[34][2]) {
   const Face **source = ort_alloc((size_t)m->nops * sizeof *source);
-  const int count = surfaces(m, source);
-  int balls = 0;
+  int gear, balls = 0;
+  const int count = surfaces(m, source, &gear);
   for (int i = 0; i < count; i++) balls += source[i]->size != 0;
   double (*verts)[3] = ort_alloc((size_t)(m->nv + balls * BALL_VERTS) * sizeof *verts);
   MeshFace *faces = ort_alloc((size_t)(count + balls * BALL_FACES) * sizeof *faces);
@@ -80,7 +84,34 @@ static MeshModel solid_model(const Model *m, const uint8_t face_colours[34][2]) 
 #undef AT
     }
   }
-  return (MeshModel){ (const double (*)[3])verts, nv, faces, nf };
+  return (MeshModel){ (const double (*)[3])verts, nv, faces, nf - gear, gear }; // no ball is part of a gear
+}
+
+// The player's plane with the gear partly or all the way out. The original knows only in and out.
+static Object with_gear(ClassicData *data, const Object *plane, int step) {
+  Object out = *plane;
+  for (int i = 0; i < OBJECT_LEVELS; i++) {
+    if (plane->levels[i].model < 0 || !data->models[plane->levels[i].model].gear) continue;
+    MeshModel m = data->models[plane->levels[i].model];
+    double (*verts)[3] = ort_alloc((size_t)m.nv * sizeof *verts);
+    memcpy(verts, m.verts, (size_t)m.nv * sizeof *verts);
+    bool *own = ort_alloc((size_t)m.nv * sizeof *own); // y is down: the highest is where it hangs
+    double top = INFINITY;
+    for (int f = m.nf; f < m.nf + m.gear; f++) for (int k = 0; k < m.faces[f].n; k++) {
+      const int v = m.faces[f].v[k];
+      own[v] = true;
+      if (verts[v][1] < top) top = verts[v][1];
+    }
+    for (int f = 0; f < m.nf; f++) for (int k = 0; k < m.faces[f].n; k++) own[m.faces[f].v[k]] = false; // the body stays
+    for (int v = 0; v < m.nv; v++) if (own[v]) verts[v][1] = top + (verts[v][1] - top) * step / GEAR_STEPS;
+    free(own);
+    m.verts = (const double (*)[3])verts;
+    m.nf += m.gear;
+    if (data->model_count >= data->model_cap) ort_fail("more models than room for");
+    data->models[data->model_count] = m;
+    out.levels[i].model = data->model_count++;
+  }
+  return out;
 }
 
 static Object object(ClassicData *data, const RawObject *o) {
@@ -127,7 +158,7 @@ static int shape(ClassicData *data, const Outline *outlines, int count, int grou
     }
   }
   if (data->model_count >= data->model_cap) ort_fail("more models than room for");
-  data->models[data->model_count] = (MeshModel){ (const double (*)[3])verts, nv, faces, nf };
+  data->models[data->model_count] = (MeshModel){ (const double (*)[3])verts, nv, faces, nf, 0 };
   return data->model_count++;
 }
 
@@ -272,7 +303,7 @@ void load_classic(ClassicData *data, const Game *game) {
   const Library player = world_parse_library(retal_resource(game, 1, 8), "RETAL.01 #8");
   const Library wrecks = world_parse_library(retal_resource(game, 1, 11), "RETAL.01 #11");
   if (player.count < 18) ort_fail("the player's library has only %d objects", player.count);
-  data->model_cap = OBJECT_LEVELS * (w->scenery.count + w->units.count + wrecks.count + player.count + 4);
+  data->model_cap = OBJECT_LEVELS * (w->scenery.count + w->units.count + wrecks.count + player.count + 4 + GEAR_STEPS);
   data->models = ort_alloc((size_t)data->model_cap * sizeof *data->models);
   data->scenery = objects(data, w->scenery.objects, w->scenery.count);
   data->cloud = object(data, &player.objects[4]);
@@ -282,6 +313,7 @@ void load_classic(ClassicData *data, const Game *game) {
   data->decoys = objects(data, player.objects + 5, 2);
   load_explosions(data, game);
   data->plane = object(data, &player.objects[0]); // the player's own, seen falling after ejecting
+  for (int i = 0; i < GEAR_STEPS; i++) data->plane_gear[i] = with_gear(data, &data->plane, i + 1);
   own_shadows(data, &player);
   data->units = objects(data, w->units.objects, w->units.count);
   // The quick mission's enemy: the aircraft of the unit library with type code 52h.

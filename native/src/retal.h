@@ -26,6 +26,7 @@ typedef struct {
   int next, also, branch; // -1: none
   int16_t test[3];        // vertex numbers of a facing test, -1: none
   int face;               // index in faces, -1: none
+  bool gear;              // of the landing gear, drawn only when it is down
 } Op;
 
 typedef struct {

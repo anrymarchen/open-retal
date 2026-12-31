@@ -8,8 +8,11 @@
 #include <stdint.h>
 #include <stddef.h>
 
+enum { GEAR_STEPS = 8 }; // our own movement of the landing gear, for the plane seen from outside
 typedef struct { int n; const uint16_t *v; int c; } MeshFace;
-typedef struct { const double (*verts)[3]; int nv; const MeshFace *faces; int nf; } MeshModel;
+typedef struct { const double (*verts)[3]; int nv; const MeshFace *faces; int nf;
+  int gear; // faces of the landing gear behind the nf others
+} MeshModel;
 // flags, for the enhanced pictures: throws no shadow; only throws one, unseen; is in the air.
 enum { MESH_NO_SHADOW = 1, MESH_SHADOW_ONLY = 2, MESH_AIRBORNE = 4 };
 // no_base: leave out the faces that lie flat at the model's foot.

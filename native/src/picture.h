@@ -32,6 +32,7 @@ typedef struct {
   bool ejected;             // the pilot hangs under the parachute
   bool external;            // eye is a camera outside (no cockpit or HUD), and plane is the player's
   Body plane;
+  int gear_out;             // of the plane: 0 in, to GEAR_STEPS all the way out
   bool bare;                // from the cockpit, but without its panel and HUD (the other views)
   uint8_t side;             // then: 0 to the rear, 1 left, 2 right
   bool full;                // then: nothing of the cockpit, the front over the whole screen (F5)

@@ -40,6 +40,7 @@ enum { REPEAT = 10, FIRST_REPEAT = 25 };
 typedef enum { PRESS_FIRE, PRESS_NEXT, PRESS_CHAFF, PRESS_FLARE, PRESS_SEARCH, PRESS_RADAR, PRESS_KINDS } Press;
 // An enhanced picture's enemy fades out on leaving the war zone, and in on coming back, over this.
 static const double FADE = 750;
+enum { GEAR_TICKS = 160 }; // the landing gear takes this long to come out or go in; ours, the original has no movement
 // The outcome screen takes over this long after the flight ends.
 enum { OUTCOME_MS = 2000 };
 // How long the panel says so when the mission's goals are met, and then to go back (F27C, F284); how often
@@ -62,6 +63,7 @@ typedef struct {
   int wreck_clock;
   double chute_altitude, waiting, clock; // ms not yet simulated; seconds flown
   int ticks_flown;
+  int gear_ticks; // how far the landing gear is out, to GEAR_TICKS
   Plane plane;
   int picture;  // PICTURE_IDS; Tab goes round
   int look;     // of the random picture: a new one for each flight
@@ -228,6 +230,7 @@ static void restart(Game_ *g) {
   g->done_at = 0;
   g->no_landing = g->extras = false;
   g->hint_until = 0;
+  g->gear_ticks = g->runway ? GEAR_TICKS : 0;
   g->flown = !g->runway;
   combat_free(&combat); // its shapes are the mission's
   mission_close(&mission);
@@ -386,6 +389,7 @@ static void simulate(Game_ *g, double ms, Actions act) {
   while (g->waiting >= STEP_MS && !g->now.ending) {
     const int ticks = g->original_flight ? ((g->odd = !g->odd) ? 3 : 2) : TICKS, step = 10 * ticks;
     g->ticks_flown += ticks;
+    g->gear_ticks = SDL_clamp(g->gear_ticks + (flight_pose(&g->now).gear ? ticks : -ticks), 0, GEAR_TICKS);
     if (g->arming && g->ticks_flown - g->armed_at > ARMED_TICKS) g->arming = false;
     if (g->chute) {
       g->event_count = 0;
@@ -469,7 +473,7 @@ static Scene scene_of(const Game_ *g) {
     : between(flight_pose(&g->before), flight_pose(&g->now), g->original_flight ? 1 : fmin(1, g->waiting / STEP_MS));
   Scene s = {
     .theatre = p.theatre, .eye = { p.x, p.z, p.altitude, p.heading, p.pitch, p.bank }, .speed = p.speed, .g = p.g,
-    .throttle = p.throttle, .fuel = p.fuel, .fuel_left = p.fuel_left, .stall = p.stall, .gear = p.gear, .flaps = p.flaps,
+    .throttle = p.throttle, .fuel = p.fuel, .fuel_left = p.fuel_left, .stall = p.stall, .gear = p.gear, .gear_out = (g->gear_ticks * GEAR_STEPS + GEAR_TICKS - 1) / GEAR_TICKS, .flaps = p.flaps,
     .brakes = p.brakes, .autopilot = p.autopilot, .wind_west = WIND_WEST * g->clock, .wind_south = WIND_SOUTH * g->clock,
     .unlimited = settings_of(g).unlimited, .eject_armed = g->arming, .clock = g->ticks_flown,
     .plane_shadows = g->plane_shadows, .no_clutter = g->no_clutter, .hud_off = g->hud_off, .page = { g->page[0], g->page[1], g->page[2] }, .target_camera = g->target_camera, .combat = &view, .enemy_fade = 1 - g->enemy_shade };
