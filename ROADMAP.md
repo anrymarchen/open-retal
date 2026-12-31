@@ -1,10 +1,10 @@
 # OpenRetal: roadmap
 
-Status: the faithful port and the enhanced looks are playable from start to end; 0.7.5 is released, 0.7.6 is built and waits for its release. Next: version 0.8, below. Last updated 2026-12-31.
+Status: the faithful port and the enhanced looks are playable from start to end; 0.7.6 is released for Windows. Next: version 0.8, below. Last updated 2026-12-31.
 
 ## Version 0.8 (the owner's list, 2026-12-31; planned, nothing built)
 
-0.7.5 is out (Windows, 2026-12-31). The order is a proposal: what others lean on comes first.
+0.7.6 is out (Windows, 2026-12-31). The order is a proposal: what others lean on comes first.
 
 | # | What | What is there already | To settle first |
 |---|---|---|---|
