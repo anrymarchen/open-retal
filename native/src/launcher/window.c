@@ -55,6 +55,7 @@ static const Item ITEMS[] = {
   { C_BUTTON, PAGE_PICTURE, ANY, true, "Defaults for this look", ID_DEFAULTS, 0, NULL },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Flight model", SET_MODEL, 0, "Classic|Advanced" },
   { C_CHECK, PAGE_FLIGHT, ANY, false, "For all planes", SET_ALL_PLANES, 0, NULL, SET_MODEL },
+  { C_CHECK, PAGE_FLIGHT, ANY, false, "Plane damage and debris", SET_DAMAGE, 0, NULL, SET_ALL_PLANES },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Steps", SET_ORIGINAL_FLIGHT, 0, "Smooth|Original steps" },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Turn speed", SET_TURN, 0, "40 frames a second|20 frames a second|12 frames a second|Once a frame" },
   { C_NOTE, PAGE_FLIGHT, ANY, false, "Turn speed has no effect with the original steps.", 0, 0, NULL },
@@ -116,6 +117,7 @@ static HWND make(Launcher *l, const wchar_t *kind, const char *text, DWORD style
 
 static bool shown(const Launcher *l, const Item *i, int page) {
   if (i->key == SET_FINALE && l->s->value[SET_PHASE] < 6) return false;
+  if (i->key == SET_DAMAGE && !l->s->value[SET_MODEL]) return false;
   return i->page == page && (!i->when || l->s->value[i->when]) && (i->looks & (1 << l->s->value[SET_LOOK])) && (!i->advanced || l->advanced);
 }
 

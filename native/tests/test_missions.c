@@ -200,6 +200,66 @@ static void stand(const ClassicData *data, const VisibleLook *look, double *shad
 // The enemy's planes flown by the advanced model: in every group, none ever inside another and none near the ground, though
 // many a mission has them begin on it, or several on one spot; hit, each still comes down.
 static FlightTables flight;
+// Planes that break: how a plane shot down over (x, z) ends. Everything it leaves, once all has come to rest.
+typedef struct { int scars, wet, lying, flying, wings, early; } Left;
+static Left shot_down(double x, double z, bool breaks) {
+  Left left = { 0 };
+  combat_arm(&combat, &state, &tables, &mission, 0, NULL);
+  combat.flight = &flight;
+  combat.breaks = breaks;
+  FlightState player = flight_start(&flight, false, mission.theatre, -1);
+  player.alt = 3000;
+  state.aircraft_count = 1;
+  Aircraft *a = &state.aircraft[0];
+  a->m.x = (int32_t)((uint32_t)(int)x << 16);
+  a->m.z = (int32_t)((uint32_t)(int)z << 16);
+  a->m.y = -(600 << 16);
+  combat_advance(&combat, &state, &player, NULL, 2);
+  if (breaks) { // until something comes off
+    for (int i = 0; i < 40 && !a->lost; i++) CHECK(breakup_hit(&combat, &state, a, false, true) == BREAK_DOWN);
+    CHECK(a->lost);
+    a->burning = true;
+  }
+  a->falling = true;
+  int steps = 0;
+  while (!a->gone && steps++ < 3000) combat_advance(&combat, &state, &player, NULL, 2);
+  CHECK(a->gone && state.kills == 1);
+  for (int k = 0; k < MAX_PIECES; k++) left.early += state.pieces[k].set;
+  for (int i = 0; i < 1500; i++) combat_advance(&combat, &state, &player, NULL, 2);
+  for (int k = 0; k < MAX_PIECES; k++) if (state.pieces[k].set) (*(state.pieces[k].still ? &left.lying : &left.flying))++;
+  left.scars = a->scar;
+  left.wet = a->wet;
+  left.wings = a->lost;
+  combat.breaks = false;
+  return left;
+}
+static void breaking(void) {
+  CHECK(data.breaks[0].parts > 30 && data.breaks[1].parts > 30 && data.scorch >= 0 && data.foam.nf > 0);
+  mission_open(&mission, &data, 2, 0, &game.img, NULL);
+  Left land = shot_down(3000, 3000, true);
+  CHECK(land.scars && !land.wet && land.lying > 30 && !land.flying && land.wings); // it stays there
+  Left off = shot_down(3000, 3000, false);
+  CHECK(!off.scars && !off.early && !off.lying && !off.wings); // turned off: nothing
+  // A missile blows one plane in ten up at once, then nearly half, then most.
+  int blown[3] = { 0 }, tries[3] = { 0 };
+  for (int n = 0; n < 1000; n++) {
+    Aircraft a = state.aircraft[0];
+    a.hits = a.lost = 0;
+    for (int i = 0; i < 3; i++) {
+      tries[i]++;
+      if (breakup_hit(&combat, &state, &a, true, true) == BREAK_BLOWN) { blown[i]++; break; }
+    }
+  }
+  CHECK(blown[0] > 60 && blown[0] < 140);
+  CHECK(blown[1] > tries[1] * 0.38 && blown[1] < tries[1] * 0.52);
+  CHECK(blown[2] > tries[2] * 0.73 && blown[2] < tries[2] * 0.87);
+  mission_close(&mission);
+  mission_open(&mission, &data, 1, 0, &game.img, NULL); // the sea
+  Left sea = shot_down(2000, 3000, true);
+  CHECK(sea.scars && sea.wet && sea.early > 30 && !sea.lying && !sea.flying); // sunk
+  mission_close(&mission);
+}
+
 static int flown_on(int seconds) {
   int planes = 0, inside = 0, low = 0;
   combat_arm(&combat, &state, &tables, &mission, 0, NULL);
@@ -284,6 +344,9 @@ int main(int argc, char **argv) {
 
   mission_open(&mission, &data, 2, 0, &game.img, NULL);
   int others = flown_on(30);
+  mission_close(&mission);
+  breaking();
+  mission_open(&mission, &data, 2, 0, &game.img, NULL);
   mission_close(&mission);
   int flown = 0, goals = 0, wrong_before = 0, trains = 0, missiles = 0;
   for (int t = 0; t < THEATRE_COUNT; t++) {

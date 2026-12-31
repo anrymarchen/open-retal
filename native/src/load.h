@@ -3,6 +3,7 @@
 // this source; art is read here.
 #ifndef ORT_LOAD_H
 #define ORT_LOAD_H
+#include "breaks.h"
 #include "mesh.h"
 #include "world.h"
 
@@ -34,6 +35,9 @@ typedef struct {
   int model_count, model_cap;
   Objects scenery, units, wrecks, weapons, decoys;
   Object cloud, plane, aircraft, bomber; // type codes 52h and 53h
+  Breaks breaks[2]; // the last two, broken
+  int scorch;       // the wrecks' object that is a black patch as a tank leaves one, or -1
+  MeshModel foam;   // the same, white: where a plane fell into water
   Object plane_gear[GEAR_STEPS]; // the same with the landing gear out, a step at a time
   Sprite explosions[EXPLOSION_SIZES][EXPLOSION_FRAMES];
   // Our own shadows, for the enhanced looks: models in the air, to throw one, and flat ones.

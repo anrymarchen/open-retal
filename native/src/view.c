@@ -25,6 +25,7 @@ typedef struct {
   const Scene *scene;
   Basis m;
   const ClassicData *data;
+  double gone; // of what is being drawn, the share that has faded away
 } Draw;
 
 static V3 to_view(const Draw *d, double x, double y, double z) { // game y is down
@@ -39,8 +40,11 @@ static V3 vertex(const Draw *d, const double *l) { return to_view(d, l[0], -l[1]
 static V3 screen(const Draw *d, V3 p) { return (V3){ { CX + p.v[0] * FX / p.v[2], d->cy - p.v[1] * FY / p.v[2], 1 / p.v[2] } }; }
 
 // mode 0: paint over; 1: depth test and write; 2: see-through (every other pixel)
+// What fades (d->gone) loses its pixels one after another, in the order of a pattern.
 static void plot(Draw *d, int x, int y, double depth, const int colours[3], int mode) {
+  static const uint8_t ORDER[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
   const int o = y * SCREEN_W + x, odd = (x + y) & 1;
+  if (d->gone > 0 && (ORDER[y & 3][x & 3] + 0.5) / 16 < d->gone) return;
   if (mode) {
     if (depth < d->depth[o]) return;
     if (mode == 1) d->depth[o] = (float)depth;
@@ -129,7 +133,9 @@ static void draw_list(Draw *d, const List *l, int kind, int from, int count, int
       int colours[3] = { 0, 0, c == FACE_CLOUD ? 15 : 0 };
       const bool see = c == FACE_SHADOW || c == FACE_CLOUD;
       if (!see) pair(d, c, colours);
+      d->gone = at[4] < 0 ? -at[4] : 0;
       triangle(d, pts, colours, see ? 2 : mode);
+      d->gone = 0;
     } else {
       int colours[3];
       pair(d, c, colours);
@@ -141,7 +147,7 @@ static void draw_list(Draw *d, const List *l, int kind, int from, int count, int
 void picture_world(const ClassicData *data, const Scene *scene, int rows, uint8_t *pixels) {
   static float depth[SCREEN_PIXELS];
   memset(depth, 0, sizeof depth);
-  Draw d = { pixels, depth, rows, rows / 2.0, scene, { { { 0 } } }, data };
+  Draw d = { pixels, depth, rows, rows / 2.0, scene, { { { 0 } } }, data, 0 };
   view_basis(&scene->eye, d.m.v);
   const Body *s = &scene->eye;
   const double *right = d.m.v[0], *up = d.m.v[1], *fwd = d.m.v[2];

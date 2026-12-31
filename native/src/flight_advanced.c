@@ -44,10 +44,13 @@ typedef struct { double pulls, wings, tail, roll, engine; int drag, brake, holds
 static const Plane_ PLANE[PLANES] = {
   [PLANE_F22] = { 1, 1, 1, 1, 1, 6, 153, 64 },
   [PLANE_F29] = { 1, 1, 1, 1, 1, 5, 159, 32 },
-  // The enemy's fighter: strong engine, but it turns a little wider, rolls a little slower and tires sooner when slow.
-  [PLANE_MIG] = { 0.9, 1.08, 1.05, 0.9, 1, 6, 153, 64 },
-  [PLANE_BOMBER] = { 0.45, 1.2, 1.1, 0.4, 0.9, 6, 153, 64 },
+  // The enemy's fighter: strong engine, but it turns, rolls and holds on when slow a little less well than the player's (owner).
+  [PLANE_MIG] = { 0.96, 1.045, 1.03, 0.93, 1, 6, 153, 64 },
+  [PLANE_BOMBER] = { 0.80, 1.13, 1.07, 0.55, 0.9, 6, 153, 64 },
 };
+
+// Broken planes. A wing that is gone lifts nothing, and the other rolls the plane over it; without its tail the nose tumbles.
+static const double SPINS = 280, TUMBLING = 110, TORN_DRAG = 45; // degrees a second at speed; the drag as the brakes' (153)
 
 // Rough air (flight_bumps): the most it shakes the plane, in degrees, slow rocking and quick jolts; how often a second.
 static const struct Shake { double slow, slow_rate, quick, quick_rate; }
@@ -207,6 +210,10 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
       air->roll = air->lead = air->side = 0;
     }
   }
+  const int lost = air->lost, torn = ((lost & LOST_LEFT) != 0) - ((lost & LOST_RIGHT) != 0); // 1: rolls to the left
+  const double wings = lost ? fmax(0.05, 1 - ((lost & LOST_LEFT) != 0) * 0.5 - ((lost & LOST_RIGHT) != 0) * 0.5) : 1;
+  const double tails = lost ? fmax(0.1, 1 - ((lost & LOST_TAIL_LEFT) != 0) * 0.45 - ((lost & LOST_TAIL_RIGHT) != 0) * 0.45) : 1;
+  if (torn) roll += torn * fmin(1, pow(s->speed / 8.0 / WINGS, 2)) * SPINS * (HALF / 180.0) * TICK;
   follow(&air->roll, roll, ROLL_BUILD, ROLL_FADE);
   follow(&air->pull, s->state == 12 || levelling ? 0 : back * (more ? 1.5 : 1), PULL_BUILD, PULL_FADE);
 
@@ -231,8 +238,8 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
 
   // The lift: with the stick let go, the weight, and in a bank a share of what that is short of; a pull adds to it.
   // Level, the wings carry one weight down to the stall speed; steep, nothing helps them.
-  const double carries = speed / fmax(stall, 1), gives = pow(knots / (WINGS * plane->wings), 2) * thin;
-  const double most = fmax(gives, (carries < 1 ? carries * carries : 1) * (1 - steep));
+  const double carries = speed / fmax(stall, 1), gives = pow(knots / (WINGS * plane->wings), 2) * thin * wings;
+  const double most = fmax(gives, (carries < 1 ? carries * carries : 1) * (1 - steep) * wings);
   const double c = flat > 0.001 ? up[1] / flat : 1; // the bank's cosine
   const double help = HELD * (1 - ease(HELD_TO, GONE_BY, acos(limit(c, 1)) * 180 / PI));
   const double rest = fmin(most, flat * (c > 0 ? 1 + help * (1 / fmax(c, 0.17) - 1) : ease(-0.5, 0, c)));
@@ -266,7 +273,7 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   unit(went_);
 
   // The nose goes with the way of the plane as far as the tail can hold it there.
-  const double tail = levelling && !stalled ? 1 : fmin(1, pow(knots / (TAIL * plane->tail), 2) * thin);
+  const double tail = levelling && !stalled ? 1 : fmin(1, pow(knots / (TAIL * plane->tail), 2) * thin) * tails;
   cross(way, along_, axis);
   double by_way = asin(limit(sqrt(dot(axis, axis)), 1));
   if (dot(way, along_) < 0) by_way = PI - by_way;
@@ -291,6 +298,7 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
     lift_nose = limit(done + lift_nose, most_turn) - done;
     turn_nose = limit(turn_nose, most_turn);
   }
+  if (wings < 1 || tails < 0.5) lift_nose += TUMBLING * (PI / 180) * TICK;
   raise(nose, top, lift_nose);
   turn_round(nose, top, turn_nose);
   cross(top, nose, right_);
@@ -331,6 +339,7 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   int force = (int)(thrust * 8 / load * cos(lead) * cos(side)) - 2 * (int)floor(way[1] * 127.99) - drag - drag / 4;
   if (s->modes & BRAKE) force -= plane->brake;
   if (flaps) force -= 15;
+  if (lost) force -= (int)(TORN_DRAG * (2 - wings - tails / 2));
   force -= (int)lround(WEIGHT * ((weight - 1) * way[1] + WINGS_COST * fmax(0, part * part - usual * usual + mush * fabs(mush)) * (1 - apart) + belly * sin(lead)));
   force += (int)lround(gained * (1 - ease(40, 90, knots)) / UNITS * 32);
   int64_t went = (int64_t)s->speed * 65536 + s->speedFrac + (int64_t)force * 2048;

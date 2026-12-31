@@ -271,7 +271,7 @@ Not the original's: `native/src/flight_advanced.c`, chosen with `flight-model 1`
 Advanced; also the menu bar in flight). As close to the original's feel as real flight allows (owner, 2026-12-31). Still the
 original's step: everything on the ground, take-off and landing rules. Not built: sprung wheels. The
 enemy's planes fly by the same laws, each kind with its own numbers (table `PLANE`), unless "For all planes" is off
-(`flight-all-planes 0`): docs/combat.md, "Flown by the advanced model". Missiles keep the original's motion.
+(`flight-all-planes 0`): docs/combat.md, "Flown by the advanced model" and "Planes that break". Missiles keep the original's motion.
 
 **The idea** is that of real flight models, such as JSBSim's F-16, in small (the principle; no code or data of theirs), and the owner's
 words: three vectors, thrust, inertia and gravity.

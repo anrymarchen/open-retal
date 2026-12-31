@@ -17,7 +17,8 @@ typedef struct { const double (*verts)[3]; int nv; const MeshFace *faces; int nf
 // flags, for the enhanced pictures: throws no shadow; only throws one, unseen; is in the air.
 enum { MESH_NO_SHADOW = 1, MESH_SHADOW_ONLY = 2, MESH_AIRBORNE = 4 };
 // no_base: leave out the faces that lie flat at the model's foot.
-typedef struct { const MeshModel *model; double pos[3]; int wreck, flags; bool no_base; } MeshRecord;
+// gone: how much of it has faded away, 0 to 1 (not of a wreck).
+typedef struct { const MeshModel *model; double pos[3]; int wreck, flags; bool no_base; double gone; } MeshRecord;
 // Where in solid and lines the flagged objects lie: [from, to).
 typedef struct { int flags; size_t solid[2], lines[2]; } MeshPart;
 

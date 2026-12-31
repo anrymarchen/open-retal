@@ -93,7 +93,7 @@ static void theatre_mesh(const ClassicData *d, int t) {
     const int16_t *pos = cloud ? place->clouds[i - place->scenery.count] : place->scenery.records[i].pos;
     int model = -1;
     for (int k = 0; k < OBJECT_LEVELS; k++) if (o->levels[k].model >= 0) model = o->levels[k].model;
-    if (model >= 0) records[n++] = (MeshRecord){ &d->models[model], { pos[0], pos[1], pos[2] }, i % 3 == 0, 0, false };
+    if (model >= 0) records[n++] = (MeshRecord){ &d->models[model], { pos[0], pos[1], pos[2] }, i % 3 == 0, 0, false, 0 };
   }
   double colours[50][3] = { { 0 } };
   for (int i = 0; i < 50; i++) colours[i][0] = i * 255;

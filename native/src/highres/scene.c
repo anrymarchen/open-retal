@@ -147,6 +147,8 @@ typedef struct {
   const View *view;
   Stream *s;
   double cy, line_pixel;
+  int water; // the palette's colour of the sea, or of lakes and rivers
+  bool fades; // what fades is see-through; without the looks it takes the colour of the water it sinks in
   double table[50][3];
 } Builder;
 
@@ -169,9 +171,11 @@ static void position(const double *l, double p[3]) { p[0] = l[0]; p[1] = l[1]; p
 static const double *colour_at(const Builder *b, const double *l) { return b->table[(int)js_round(l[3])]; }
 
 static void corner(Builder *b, const double *l) {
-  double p[3];
+  double p[3], c[3];
   position(l, p);
-  push(b->s, p, colour_at(b, l), l[6], 0, 0, l[4] > 0.5 ? 1 : 0);
+  memcpy(c, colour_at(b, l), sizeof c);
+  if (l[4] < 0 && !b->fades) for (int k = 0; k < 3; k++) c[k] -= (b->table[PALETTE_FROM + b->water][k] - c[k]) * l[4]; // l[4] is below nothing
+  push(b->s, p, c, l[6], 0, 0, l[4] > 0.5 ? 1 : l[4] < 0 && b->fades ? fmin(-1 - l[4], -0.01) : 0);
 }
 static void triangle(Builder *b, const double *l) { corner(b, l); corner(b, l + 7); corner(b, l + 14); }
 static void line_at(Builder *b, const double *l, double pixel) {
@@ -186,33 +190,38 @@ static void point_at(Builder *b, const double *l) {
   dot(b->s, b->view, p, colour_at(b, l), 1, l[6], 1);
 }
 
-// Whether the number at i of solid (lines = 0) or lines lies in a part with the flag.
-static bool in_part(const Mesh *m, int lines, size_t i, int flag) {
-  for (int k = 0; k < m->nparts; k++) {
-    const MeshPart *p = &m->parts[k];
+// The flags of the part that the number at i of solid (lines = 0) or lines lies in. Parts come in order and do not overlap;
+// `k` keeps the place from one number to the next, as there may be a thousand of them (pieces of planes).
+static int part_flags(const Mesh *m, int lines, size_t i, int *k) {
+  for (; *k < m->nparts; ++*k) {
+    const MeshPart *p = &m->parts[*k];
     const size_t *r = lines ? p->lines : p->solid;
-    if ((p->flags & flag) && i >= r[0] && i < r[1]) return true;
+    if (i < r[1]) return i >= r[0] ? p->flags : 0;
   }
-  return false;
+  return 0;
 }
 
 // Triangles of one kind (wanted: 0 for all but shadows and clouds, else that colour number).
 // part: -1 for all of them, 0 for those that throw a shadow, 1 for the rest. air: -1 for all.
 static void solid_triangles(Builder *b, int wanted, int part, bool hidden, int air) {
   const Mesh *m = &b->seen->mesh;
+  int at = 0;
   for (size_t i = 0; i < m->solid.n; i += 21) {
-    if (air >= 0 && in_part(m, 0, i, MESH_AIRBORNE) != (air != 0)) continue;
-    if (in_part(m, 0, i, MESH_SHADOW_ONLY) != hidden) continue;
-    if (part >= 0 && in_part(m, 0, i, MESH_NO_SHADOW) != (part != 0)) continue;
+    const int flags = part_flags(m, 0, i, &at);
+    if (air >= 0 && !!(flags & MESH_AIRBORNE) != (air != 0)) continue;
+    if (!!(flags & MESH_SHADOW_ONLY) != hidden) continue;
+    if (part >= 0 && !!(flags & MESH_NO_SHADOW) != (part != 0)) continue;
     const int c = (int)js_round(m->solid.v[i + 3]);
     if ((c == FACE_SHADOW_COLOUR || c == FACE_CLOUD_COLOUR ? c : 0) == wanted) triangle(b, m->solid.v + i);
   }
 }
 static void solid_lines(Builder *b, bool part, int air) {
   const Mesh *m = &b->seen->mesh;
+  int at = 0;
   for (size_t i = 0; i < m->lines.n; i += 14) {
-    if (in_part(m, 1, i, MESH_SHADOW_ONLY) || in_part(m, 1, i, MESH_NO_SHADOW) != part) continue;
-    if (air >= 0 && in_part(m, 1, i, MESH_AIRBORNE) != (air != 0)) continue;
+    const int flags = part_flags(m, 1, i, &at);
+    if ((flags & MESH_SHADOW_ONLY) || !!(flags & MESH_NO_SHADOW) != part) continue;
+    if (air >= 0 && !!(flags & MESH_AIRBORNE) != (air != 0)) continue;
     line_at(b, m->lines.v + i, b->line_pixel);
   }
 }
@@ -252,7 +261,7 @@ void scene_build(Built *out, const ClassicData *data, const Scene *scene, const 
   visible_build(&seen, data, scene, look);
   const Mesh *mesh = &seen.mesh;
   out->view = view_of(&scene->eye);
-  Builder b = { .seen = &seen, .view = &out->view, .s = stream, .cy = options->rows / 2.0, .line_pixel = options->line_pixel };
+  Builder b = { .seen = &seen, .view = &out->view, .s = stream, .cy = options->rows / 2.0, .line_pixel = options->line_pixel, .water = scene->theatre == 1 ? 11 : 13, .fades = options->looks };
   colour_table(data, scene->theatre, b.table);
   stream->n = 0;
 

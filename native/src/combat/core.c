@@ -294,29 +294,24 @@ static void fly(const Combat *c, CombatState *s, int dt, const Plane3 *player) {
     Aircraft *a = &s->aircraft[j];
     if (a->gone) continue;
     if (!c->flight) a->flown = false;
-    else if (!a->flown) pilot_takes(c->t, s, j);
+    else if (!a->flown) ai_takes(c->t, s, j);
     if (a->falling) {
-      if (a->flown) pilot_flies(c, s, j, player, dt);
+      if (a->flown) ai_flies(c, s, j, player, dt);
       else combat_steer(c->t, &a->m, dt, a->fall, 4, NULL);
       if (a->m.y < 0) continue;
       explode(s, a->m.x, 0, a->m.z, BLAST_HIT);
+      if (a->flown && c->breaks) breakup_crashed(c, s, a);
       s->kills++;
       s->splash = s->clock + SPLASH_TIME;
       a->gone = true;
       continue;
     }
     if (a->hunted && beat(s, dt, BEAT)) drop_decoy(c, s, a, j);
-    // The rules below read and set the speed it should have; flown by the advanced model that is only its wish.
-    if (a->flown) a->m.speed = a->wish;
-    if (threat_attack(c->t, s, a, player, dt, beat(s, dt, ATTACK_BEAT), hard)) {
-      // The original goes from point to point every frame while it is near them all; a plane with weight cannot.
-      if ((!a->flown || beat(s, dt, BEAT)) && combat_reached(&a->m, a->route[a->leg])) a->leg = (a->leg + 1) % 4;
-      threat_steer(c->t, a, dt, a->route[a->leg], hard);
-    }
-    if (a->flown) {
-      a->wish = a->m.speed;
-      pilot_flies(c, s, j, player, dt);
-    }
+    if (a->flown) { ai_flies(c, s, j, player, dt); continue; }
+    if (!threat_attack(c->t, s, a, player, dt, beat(s, dt, ATTACK_BEAT), hard)) continue;
+    const int leg = combat_reached(&a->m, a->route[a->leg]) ? (a->leg + 1) % 4 : a->leg;
+    a->leg = leg;
+    combat_steer(c->t, &a->m, dt, a->route[leg], 0, hard);
   }
 }
 
@@ -329,6 +324,28 @@ static void fell(Aircraft *a) {
   a->fall[0] = s16(ahead[0] + ((int32_t)(uint32_t)vx >> 16));
   a->fall[1] = 2;
   a->fall[2] = s16(ahead[1] + ((int32_t)(uint32_t)vz >> 16));
+}
+
+// A hit on one that the advanced model flies: pieces come off, and it may be blown up at once (breakup.c).
+static void hit_flown(const Combat *c, CombatState *s, int i, int weapon) {
+  Aircraft *a = &s->aircraft[i - c->object_count];
+  const int points = (a->bomber ? c->m->data.bomber : c->m->data.aircraft).points;
+  const bool was = a->falling;
+  bool down = was;
+  if (!was) {
+    const Strike hit = combat_strike(a->hp, c->m->data.weapons.items[weapon].strength, points, false, 0, false);
+    down = hit.destroyed;
+    a->hp = hit.hp;
+  }
+  const Broken broken = breakup_hit(c, s, a, weapon != WEAPON_CANNON, down);
+  if (broken == BREAK_NONE) return;
+  if (!was) { s->score += points; fell(a); a->burning = true; } // he is counted once
+  if (s->target == i) s->target = -1;
+  if (broken != BREAK_BLOWN) return;
+  explode(s, a->m.x, a->m.y, a->m.z, BLAST_HIT);
+  s->kills++;
+  s->splash = s->clock + SPLASH_TIME;
+  a->gone = true;
 }
 
 static bool loaded(const CombatState *s, int w) { return w == WEAPON_CANNON ? s->cannon > 0 : s->stores[w] > 0; }
@@ -409,6 +426,7 @@ static void damage_object(const Combat *c, CombatState *s, int i, int weapon) {
   const int damage = c->m->data.weapons.items[weapon].strength;
   if (i >= c->object_count) {
     Aircraft *a = &s->aircraft[i - c->object_count];
+    if (a->flown && c->breaks) { hit_flown(c, s, i, weapon); return; }
     if (a->falling) return; // the hit shows, but he is counted once
     const Strike hit = combat_strike(a->hp, damage, (a->bomber ? c->m->data.bomber : c->m->data.aircraft).points, false, 0, false);
     s->score += hit.score;
@@ -708,6 +726,7 @@ void combat_advance(const Combat *c, CombatState *s, const FlightState *flight, 
     was[j][0] = word16(s->aircraft[j].m.x); was[j][1] = word16(s->aircraft[j].m.y); was[j][2] = word16(s->aircraft[j].m.z);
   }
   drive(c, s, dt, &plane);
+  breakup_fly(c, s, dt);
   move(c, s, dt, &plane);
   // Nothing can be hit from outside the war zone.
   if (!plane.outside) hits(c, s, flight);

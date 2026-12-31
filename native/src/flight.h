@@ -29,7 +29,9 @@ typedef struct {
   float bank_rest, pitch_rest, heading_rest;  // fractions of the angles
   float path[3];                              // the plane's last movement in map units a tick: east, up, north; to look at only
   float calm;                                 // 1 while the autopilot flies, on its way there and back between
+  int32_t lost;                               // LOST_ bits: what has broken off. Never of the player's plane
 } FlightAir;
+enum { LOST_LEFT = 1, LOST_RIGHT = 2, LOST_TAIL_LEFT = 4, LOST_TAIL_RIGHT = 8, LOST_ALL = 16 }; // the wings, then the halves of the tail
 typedef struct {
 #define FIELD(name) int32_t name;
   FLIGHT_FIELDS(FIELD)

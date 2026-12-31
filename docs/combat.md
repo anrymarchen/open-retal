@@ -357,28 +357,46 @@ frame (FA12, F159), so bit 6 is set every 64 ticks and bit 7 every 128. So these
   and not checked against the game's wording.
 
 ### Flown by the advanced model (ours, optional)
-With the Advanced flight model and its "For all planes" (on by default; owner, 2026-12-31), `native/src/combat/pilot.c` flies
-them. Where they go, when they attack and what a hit does stay the rules above; a pilot moves stick and throttle, and
-`flight_advanced.c` does the rest, so they have weight, lose speed in turns and sink like the player's plane.
+With the Advanced flight model and its "For all planes" (on by default; owner, 2026-12-31) the enemy's planes have weight, lose
+speed in turns and sink like the player's. They have pilots of their own, `native/src/combat/ai.c`: the original's rules above know
+nothing of weight. A pilot only moves stick and throttle; `flight_advanced.c` does the rest. Nobody cheats.
 
 | At 4,000 ft, one arrow's pull | F-22 | MiG (52h) | Bomber (53h) | MiG, original's rules |
 |---|---|---|---|---|
-| turn over 10 s from 400 kt, degrees a second | 48 | 44 | 34 | up to 70, at any speed, losing none |
+| turn over 10 s from 400 kt, degrees a second (owner: 48, 46, 40) | 48 | 46 | 40 | up to 70, at any speed, losing none |
 | 90 degrees of roll, s | 1.3 | 1.4 | 2.0 | |
 | 250 to 450 kt, s | 2.9 | 2.9 | 3.5 | |
-| top speed, kt (what they ask for: at most 672) | 836 | 836 | 799 | 672 |
+| top speed, kt (in a fight they ask for at most 750) | 836 | 836 | 799 | 672 |
 
-They have no Ctrl: the player's hard pull is half as strong again. Different from the original on purpose:
+In a fight MiGs also have the player's Ctrl, the harder pull, but only a part of it (table `SKILLS`, by the enemy's level).
+- **Chase:** ahead of the player to cut the corner, nose on him for a shot, high and behind when about to shoot past, near 412 kt while
+  turning hard. The second to come goes round to his back.
+- **Evade:** with the player close behind, or a missile after him, a hard turn across the line, up or down with it, then the other way. It
+  takes a moment to notice (`SKILLS`). Chaff and flares as in the original.
+- **Fire:** within the original's reach, nose within 13 degrees, not while being hauled round; a pause after each missile, and only so
+  many in the air at once (`SKILLS`).
 - **They keep apart.** Two that would pass within 450 units in the next 3 s turn away from each other, and from the player;
   on patrol their heights are 100 units apart. Those a mission puts on one spot start side by side.
 - **They stay off the ground.** Many a mission places them at height 0, and the original's fly there. Ours start and fly
-  no lower than 200 units (800 ft), and pull out in time; a hard pull-out may touch 480 ft. They
-  let a player go who is below 128 units, as the original's give up below that height.
-- They fire when the nose is on the target in height too (13 degrees) and not being hauled round. So set, four of them fire as many
-  missiles at a turning player as the original's (38, 56, 58 in 16 minutes at rank 0, 2, 4, against 40, 51, 50); about half as many hit.
-- They go from one patrol point to the next at most every 128 ticks. Shot down, the engine is dead and the plane rolls over and falls.
+  no lower than 200 units (800 ft), and pull out in time; a hard pull-out may touch 700 ft.
 
-With Classic, or the box off, they move as the original's do, its faults included.
+Zulu Alert stays winnable (owner). A simple flown-by-program player against all 23 at level 1, 24 fights of 8 minutes, hits taken for each
+plane shot down: original's rules 1.65, these pilots 0.8, and 0.14 with the original's rules steering planes with weight.
+
+### Planes that break (ours, optional)
+"Plane damage and debris" (`plane-damage`, on by default; owner, 2026-12-31), for the enemy's planes that the advanced model flies.
+`native/src/combat/breakup.c` has the rules, `native/src/breaks.c` cuts the shapes from the player's own models as they load. The player's
+plane does not break, and never explodes in the air.
+- A missile blows a plane to pieces in the air 10 times in 100 on its first hit, 45 on its second, 80 from the third on, also when it is
+  already going down. Otherwise a wing or half the tail comes off with a torn edge. The cannon's rounds may do that too.
+- A wing that is gone lifts nothing: the plane rolls over it and tumbles down, burning. A lost wing counts as shot down.
+- On the ground: an explosion, the black patch that a tank leaves, and some 55 pieces, scattered the way the plane flew. They bounce, slide
+  and stay, 1,200 at most; then the oldest go.
+- In water, known by the colour of what lies there: the pieces fade as they sink, and the patch is white foam that spreads and fades. The
+  original picture has no see-through colours: there it loses its pixels one by one.
+- The pieces hit nothing and score nothing, and have random numbers of their own.
+
+With Classic, or "For all planes" off, they move as the original's do, its faults included.
 
 In the port, not as the original:
 - The quick mission's 23 aircraft appear at the program's fixed places (44A3h, copied in at 448Ah; x, height, z),

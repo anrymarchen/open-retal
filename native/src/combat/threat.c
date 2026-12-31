@@ -1,6 +1,5 @@
 // The enemy (port of src/combat/threat.js): ground launchers, attacking aircraft, their missiles,
 // what a hit breaks and how decoys draw a missile off (docs/combat.md).
-#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -11,12 +10,10 @@ enum { HIT_BOX = 40, MISSILE = 9 }; // its own entry in the life and speed table
 enum { WARN_TIME = 200, BURN_TIME = 0x600 };
 // An attack (377D, 3823): the headings and speeds it flies.
 enum { TOO_NEAR = 4, NOT_BEFORE = 200, IR_FROM = 0x10, IR_SPAN = 0x52, CHASE = 0xa0, SLOWEST = 0xc00, FASTEST = 0x1500 };
-enum { NOSE_ON = 0x48 };             // 13 degrees; with HAULING it fires as often as the original (docs/combat.md)
-static const double HAULING = 0.25;  // radians between its nose and its way
 
 // How near an aircraft must be to attack (the high word of the squared distance, 3780-37A7).
 // Stealth brings it in; the jammer can be heard from far off, stealth or not.
-static int near_of(const CombatState *s) {
+int threat_reach(const CombatState *s) {
   int near = 0x200 + ((s->level * 0x20 + (s->far_theatre ? 0x78 : 0)) & 0xff);
   if (!s->ecm) near += -0x1da + (s->stealth ? 0 : 0x9e);
   return near;
@@ -101,31 +98,20 @@ static void missile(const CombatTables *t, CombatState *s, int32_t x, int32_t y,
   warn(s, seeker == SEEKER_INFRARED ? WARN_INFRARED : WARN_RADAR);
 }
 
+void threat_shoot(const CombatTables *t, CombatState *s, const Aircraft *a, bool infrared) {
+  missile(t, s, a->m.x, a->m.y, a->m.z, a->m.pitch, a->m.heading, a->m.bank, infrared ? SEEKER_INFRARED : SEEKER_RADAR);
+}
+void threat_closing(CombatState *s) { warn(s, WARN_CLOSING); }
+
 static int clamp_speed(int target) { return target < SLOWEST ? SLOWEST : target > FASTEST ? FASTEST : target; }
 static int towards(int speed, int target, int dt) { const int v = clamp_speed(target); return v < speed ? v + 4 * dt : v - 4 * dt; }
-
-void threat_steer(const CombatTables *t, Aircraft *a, int dt, const int point[3], const Jink *jink) {
-  if (!a->flown) { combat_steer(t, &a->m, dt, point, 0, jink); return; }
-  memcpy(a->goal, point, sizeof a->goal);
-  if (jink && combat_hard(t, &a->m, point)) {
-    const int low = jink->random(jink->context), high = jink->random(jink->context);
-    combat_jink(&a->m, low, high, jink->level);
-  }
-}
-
-// The original looks only at the heading. A plane with weight sweeps its nose past the target on the way elsewhere, so it
-// also has to have it at the right height, and its wings must not be hauling it round.
-static bool settled(const CombatTables *t, const Aircraft *a, const int off[3]) {
-  const int up = (combat_atan2(t, off[1], (int)sqrt((double)off[0] * off[0] + (double)off[2] * off[2])) - a->m.pitch + 1024) & 0x7ff;
-  return abs(up - 1024) <= NOSE_ON && fabs((double)a->flight.air.lead) < HAULING;
-}
 
 bool threat_attack(const CombatTables *t, CombatState *s, Aircraft *a, const Plane3 *player, int dt, bool beat, const Jink *jink) {
   const int at[3] = { word16(player->x), word16(player->y), word16(player->z) };
   const int off[3] = { s16(at[0] - word16(a->m.x)), s16(at[1] - word16(a->m.y)), s16(at[2] - word16(a->m.z)) };
   const int d = (int)(((int64_t)off[0] * off[0] + (int64_t)off[1] * off[1] + (int64_t)off[2] * off[2]) / 65536);
   if (!a->attacking) {
-    if (d >= near_of(s) || d < TOO_NEAR || s->clock < NOT_BEFORE || !beat) return true;
+    if (d >= threat_reach(s) || d < TOO_NEAR || s->clock < NOT_BEFORE || !beat) return true;
     a->attacking = true;
     a->firing = false;
     warn(s, WARN_CLOSING);
@@ -142,7 +128,7 @@ bool threat_attack(const CombatTables *t, CombatState *s, Aircraft *a, const Pla
   const int span = (d - IR_FROM) & 0xffff;
   const int error = abs((combat_atan2(t, off[0], off[2]) & 0x7ff) - a->m.heading);
   Aircraft n = *a;
-  threat_steer(t, &n, dt, at, jink);
+  combat_steer(t, &n.m, dt, at, 0, jink);
   n.infrared = span < IR_SPAN;
   if (span >= CHASE || player->outside) {
     if (s16(word16(n.m.y)) < -256) { n.m.speed = towards(n.m.speed, 0x6300, dt); *a = n; return false; }
@@ -150,12 +136,11 @@ bool threat_attack(const CombatTables *t, CombatState *s, Aircraft *a, const Pla
     return PATROL();
   }
   if (error >= 0x7e) { n.m.speed = towards(n.m.speed, 0x6300, dt); *a = n; return false; }
-  // Flown by the advanced model it keeps off the ground itself, so it is the plane being down there that ends it.
-  if (s16(n.flown ? at[1] : word16(n.m.y)) >= -128) { *a = n; return PATROL(); }
+  if (s16(word16(n.m.y)) >= -128) { *a = n; return PATROL(); }
   if (error >= 0x54) { *a = n; return false; }
   s->lock_until = s->clock + 0x32; // its nose is on the plane (38E1)
   n.m.speed = towards(n.m.speed, player->speed + 0x10, dt);
-  n.firing = error <= 1 && (!n.flown || settled(t, a, off));
+  n.firing = error <= 1;
   *a = n;
   return false;
 #undef PATROL
@@ -180,7 +165,7 @@ bool threat_threatened(const CombatState *s, const Plane3 *plane, const Unit *un
     const Aircraft *a = &s->aircraft[i];
     if (a->gone || a->falling) continue;
     const int64_t dx = s16(px - word16(a->m.x)), dy = s16(py - word16(a->m.y)), dz = s16(pz - word16(a->m.z));
-    if ((double)(dx * dx + dy * dy + dz * dz) / 65536 < near_of(s)) return true;
+    if ((double)(dx * dx + dy * dy + dz * dz) / 65536 < threat_reach(s)) return true;
   }
   return launcher(units, count, px, pz, s->level) != NULL;
 }

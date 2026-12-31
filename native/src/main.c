@@ -394,6 +394,7 @@ static Actions read_actions(void) {
 
 static void simulate(Game_ *g, double ms, Actions act) {
   combat.flight = g->settings.value[SET_MODEL] && g->settings.value[SET_ALL_PLANES] ? &tables : NULL;
+  combat.breaks = g->settings.value[SET_DAMAGE];
   g->waiting += ms;
   while (g->waiting >= STEP_MS && !g->now.ending) {
     const int ticks = g->original_flight ? ((g->odd = !g->odd) ? 3 : 2) : TICKS, step = 10 * ticks;
@@ -923,6 +924,7 @@ static void show_menu(Screen *screen, Game_ *g, bool print) {
   CHOICE("Gameplay", "Flight model: Classic", SET_MODEL, 0, false);
   CHOICE("Gameplay", "Flight model: Advanced", SET_MODEL, 1, false);
   SWITCH("Gameplay", "Advanced for all planes", SET_ALL_PLANES, !now[SET_MODEL]);
+  SWITCH("Gameplay", "Plane damage and debris", SET_DAMAGE, !now[SET_MODEL] || !now[SET_ALL_PLANES]);
   LINE("Gameplay");
   CHOICE("Gameplay", "Smooth steps", SET_ORIGINAL_FLIGHT, 0, false);
   CHOICE("Gameplay", "Original steps", SET_ORIGINAL_FLIGHT, 1, false);
@@ -1201,6 +1203,7 @@ static const char HELP[] =
   "  --mission N        0 the quick mission (enemy aircraft, default), else a group of ground units\n"
   "  --set flight-model 1  the Advanced flight model; 0, the default, is Classic, the original's\n"
   "  --set flight-all-planes 0  with Advanced: the enemy's planes still fly as in the original\n"
+  "  --set plane-damage 0  with both: they lose no wings and leave no debris\n"
   "  --original-flight  the original's step and turn rate, not the smooth flight\n"
   "  --picture NAME     original, clear (Enhanced), evening, rich, rich2 or random (the menus' default);\n"
   "                     Tab and Shift+Tab change it in flight\n"

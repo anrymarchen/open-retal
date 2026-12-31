@@ -380,6 +380,18 @@ void load_classic(ClassicData *data, const Game *game) {
   data->bomber = data->aircraft;
   for (int i = 0; i < w->units.count; i++) if (w->units.objects[i].code == 0x53) data->bomber = data->units.items[i];
 
+  const Object *enemies[2] = { &data->aircraft, &data->bomber };
+  for (int i = 0; i < 2; i++) {
+    const int model = enemies[i]->levels[OBJECT_LEVELS - 1].model;
+    if (model >= 0) breaks_make(&data->breaks[i], &data->models[model]);
+  }
+  data->scorch = -1;
+  for (int i = 0; i < data->wrecks.count && data->scorch < 0; i++) if (data->wrecks.items[i].code == 0xff99) data->scorch = i;
+  if (data->scorch >= 0) {
+    const int model = data->wrecks.items[data->scorch].levels[OBJECT_LEVELS - 1].model;
+    if (model >= 0) data->foam = breaks_foam(&data->models[model]);
+  }
+
   // EF0B: the F-22 is objects 0 and 1, itself and its shadow, the F-29 2 and 3.
   data->own[0].plane = data->plane;
   memcpy(data->own[0].gear, data->plane_gear, sizeof data->plane_gear);

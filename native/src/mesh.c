@@ -93,6 +93,7 @@ static void place(Mesh *out, Flat *flat, const MeshRecord *r, const double (*col
     const int number = count < 3 ? LINES_FROM + (f->c & 15) : f->c;
     memcpy(col, colours[number < 50 ? number : 0], sizeof col);
     if (r->wreck) col[1] = 255;
+    else if (r->gone > 0) col[1] = -255 * r->gone; // and what fades, below nothing
     // With parts that stand free the order may only settle what truly lies together, or the body hides
     // them, or they show through it.
     const bool loose = model->loose && n >= model->loose;
@@ -128,6 +129,7 @@ static void place(Mesh *out, Flat *flat, const MeshRecord *r, const double (*col
         if (lone && hull >= 0) {
           memcpy(far_col, colours[hull < 50 ? hull : 0], sizeof far_col);
           if (r->wreck) far_col[1] = 255;
+          else if (r->gone > 0) far_col[1] = -255 * r->gone;
           for (int k = 0; k < 3; k++) put(solid, back[k], far_col, 0.03 * radius);
         }
       }

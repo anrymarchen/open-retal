@@ -48,7 +48,12 @@ static int level_for(const Object *object, double distance, bool unlimited) {
   return OBJECT_LEVELS - 1;
 }
 
-enum { TURNED_MAX = 4 + ROUND_SLOTS + MISSILE_SLOTS + MAX_AIRCRAFT + MAX_INCOMING };
+enum { TURNED_MAX = 4 + ROUND_SLOTS + MISSILE_SLOTS + MAX_AIRCRAFT + MAX_INCOMING + MAX_PIECES };
+// Pieces of planes farther away than so many times their size are too small to see; and the fire of a falling plane.
+static const double PIECE_SEEN = 260;
+// The fire of a plane that goes down: puffs along the way it came, smaller than an explosion so that the plane shows.
+enum { FIRE_BEATS = 40, FIRE_PUFFS = 4 };
+static const double FIRE_SMALLER = 4, FIRE_FAR = 1200, FIRE_APART = 0.09; // seconds of flight between two of them
 
 typedef struct {
   const ClassicData *data;
@@ -98,11 +103,25 @@ static bool pick_standing(Picking *k, const Object *object, double rows[3][3], c
     for (int i = 0; i < m->nv; i++) if (m->verts[i][1] > low) low = m->verts[i][1];
     y = -low;
   }
-  k->records[k->count++] = (MeshRecord){ turn_model(k, &k->data->models[l->model], rows), { x, y, z }, 0, 0, false };
+  k->records[k->count++] = (MeshRecord){ turn_model(k, &k->data->models[l->model], rows), { x, y, z }, 0, 0, false, 0 };
   return true;
 }
 static bool pick(Picking *k, const Object *object, double rows[3][3], const double *pos, double reach, bool across) {
   return pick_standing(k, object, rows, pos, reach, across, false);
+}
+
+// A piece of a plane.
+static void pick_piece(Picking *k, const Piece *p, double reach) {
+  const Breaks *b = &k->data->breaks[p->bomber];
+  const Body *s = &k->scene->eye;
+  if (p->part >= b->parts || k->turned_count >= TURNED_MAX) return;
+  const double x = view_nearest(p->at[0] - 32768, 0), z = view_nearest(p->at[2] - 32768, 0), dx = x - s->x, dz = z - s->z, dy = p->at[1] - s->altitude;
+  if (fmax(fabs(dx), fabs(dz)) > reach || dx * dx + dy * dy + dz * dz > pow(PIECE_SEEN * b->size[p->part], 2)) return;
+  if (dx * k->forward[0] + dy * k->forward[1] + dz * k->forward[2] < -100) return; // behind
+  double rows[3][3];
+  for (int i = 0; i < 3; i++) { rows[i][0] = p->rows[i][0]; rows[i][1] = -p->rows[i][1]; rows[i][2] = p->rows[i][2]; } // height down
+  k->records[k->count++] = (MeshRecord){ turn_model(k, &b->part[p->part], rows), { x, -p->at[1], z }, 0, MESH_NO_SHADOW, false,
+    p->gone_at ? fmin(fmax(1 - (p->gone_at - k->scene->combat->clock) / (0.6 * SINKING), 0), 1) : 0 };
 }
 
 // One of our own shadows: a single model, in the air (to throw) or flat on the ground.
@@ -141,12 +160,12 @@ static bool burst_size(double depth, int kind, int remaining, int *size, int *fr
 
 // An explosion at a place (pose units, height down), kept if it is to be seen.
 static void burst_at(Visible *out, const ClassicData *data, const Body *s, const double m[3][3], double px, double py, double pz,
-    int kind, int remaining, double range) {
+    int kind, int remaining, double range, double smaller) {
   const double x = view_nearest(px, s->x), z = view_nearest(pz, s->z), dx = x - s->x, dz = z - s->z;
   if (fmax(fabs(dx), fabs(dz)) > range) return;
   const double depth = dx * m[2][0] + (-py - s->altitude) * m[2][1] + dz * m[2][2];
   int size, frame;
-  if (!burst_size(depth, kind, remaining, &size, &frame)) return;
+  if (!burst_size(depth * smaller, kind, remaining, &size, &frame)) return;
   int at = out->burst_count++; // farthest first, equals in the order they came
   for (; at > 0 && out->bursts[at - 1].depth < depth; at--) out->bursts[at] = out->bursts[at - 1];
   out->bursts[at] = (Burst){ { x, py, z }, depth, data->explosions[size][frame] };
@@ -170,7 +189,7 @@ void visible_build(Visible *out, const ClassicData *data, const Scene *scene, co
   const int most = theatre->scenery.count + theatre->cloud_count + TURNED_MAX + MAX_DECOYS + 8;
   out->dots = ort_alloc((size_t)most * sizeof *out->dots);
   out->puffs = ort_alloc((size_t)most * sizeof *out->puffs);
-  out->bursts = ort_alloc((BLAST_SLOTS + 1) * sizeof *out->bursts);
+  out->bursts = ort_alloc((BLAST_SLOTS + 1 + MAX_AIRCRAFT * FIRE_PUFFS) * sizeof *out->bursts);
   static Picking k; // too big for the stack
   k = (Picking){ .data = data, .scene = scene, .forward = { m[2][0], m[2][1], m[2][2] },
     .records = ort_alloc((size_t)most * sizeof(MeshRecord)), .out = out };
@@ -204,6 +223,25 @@ void visible_build(Visible *out, const ClassicData *data, const Scene *scene, co
     else if (no_shadow(data->scenery.items[r->type].code)) k.records[k.count - 1].flags |= MESH_NO_SHADOW;
   }
 
+  // Where planes came down: the black patches that tanks leave, and the pieces that lie there.
+  if (!hidden && !ghosts && fight) {
+    for (int i = 0; i < fight->aircraft_count && data->scorch >= 0; i++) {
+      const Aircraft *p = &fight->aircraft[i];
+      if (!p->scar) continue;
+      const double pos[3] = { p->scar_x - 32768, 0, p->scar_z - 32768 };
+      if (!p->wet) {
+        if (pick(&k, &data->wrecks.items[data->scorch], NULL, pos, range, false)) k.records[k.count - 1].wreck = 1;
+        continue;
+      }
+      // In water: foam, which spreads and fades.
+      const double age = (combat->clock - p->scar_at) / (double)FOAMING, wide = 0.5 + 1.2 * sqrt(fmax(age, 0));
+      const double x = view_nearest(pos[0], 0), z = view_nearest(pos[2], 0);
+      if (age >= 1 || !data->foam.nf || k.turned_count >= TURNED_MAX || fmax(fabs(x - s->x), fabs(z - s->z)) > range) continue;
+      double rows[3][3] = { { wide, 0, 0 }, { 0, 1, 0 }, { 0, 0, wide } };
+      k.records[k.count++] = (MeshRecord){ turn_model(&k, &data->foam, rows), { x, 0, z }, 0, 0, false, fmax(age, 0) };
+    }
+    for (int i = 0; i < MAX_PIECES; i++) if (fight->pieces[i].set && fight->pieces[i].still) pick_piece(&k, &fight->pieces[i], range);
+  }
   const int grounded = k.count;
   const Body *a = &scene->abandoned;
   const Body *own_plane = scene->external ? &scene->plane : s; // else the eye is in it
@@ -284,8 +322,21 @@ void visible_build(Visible *out, const ClassicData *data, const Scene *scene, co
         if (p->gone) continue;
         const double pos[3] = PLACE(p->m);
         frame_of(p->m.pitch, p->m.heading, p->m.bank, rows);
-        pick(&k, p->bomber ? &data->bomber : &data->aircraft, rows, pos, range, false);
+        const Object *whole = p->bomber ? &data->bomber : &data->aircraft;
+        if (pick(&k, whole, rows, pos, range, false) && p->lost && data->breaks[p->bomber].parts) {
+          free(k.turned_verts[--k.turned_count]); // the broken one in its place
+          k.records[k.count - 1].model = turn_model(&k, &data->breaks[p->bomber].body[p->lost], rows);
+        }
+        if (p->flown && p->falling && p->burning) {
+          const double away = hypot(hypot(view_nearest(pos[0], s->x) - s->x, view_nearest(pos[2], s->z) - s->z), -pos[1] - s->altitude);
+          for (int n = 0; n < FIRE_PUFFS; n++) {
+            const double back = (n + 0.6) * FIRE_APART * 100; // ticks
+            burst_at(out, data, s, (const double (*)[3])m, pos[0] - p->flight.air.path[0] * back, pos[1] + p->flight.air.path[1] * back,
+              pos[2] - p->flight.air.path[2] * back, 1, 60 - (combat->clock + i * 7 + n * 11) % FIRE_BEATS, range, away < FIRE_FAR ? FIRE_SMALLER : 1);
+          }
+        }
       }
+      for (int i = 0; i < MAX_PIECES; i++) if (fight->pieces[i].set && !fight->pieces[i].still) pick_piece(&k, &fight->pieces[i], range);
       for (int i = 0; i < fight->incoming_count; i++) {
         const Incoming *in = &fight->incoming[i];
         const double pos[3] = PLACE(in->m);
@@ -308,13 +359,18 @@ void visible_build(Visible *out, const ClassicData *data, const Scene *scene, co
       const Blast *e = &fight->explosions[i];
       if (!e->set) continue;
       const double pos[3] = PLACE(*e);
-      burst_at(out, data, s, (const double (*)[3])m, pos[0], pos[1], pos[2], e->kind, e->expiry - combat->clock, range);
+      burst_at(out, data, s, (const double (*)[3])m, pos[0], pos[1], pos[2], e->kind, e->expiry - combat->clock, range, 1);
     }
+  }
+  for (int i = 0; !ghosts && !no_enemy && fight && i < fight->aircraft_count; i++) { // and where the enemy's did
+    const Aircraft *p = &fight->aircraft[i];
+    const int since = combat->clock - p->scar_at;
+    if (p->scar && since < (p->wet ? 64 : BURNING)) burst_at(out, data, s, (const double (*)[3])m, p->scar_x - 32768, 0, p->scar_z - 32768, 0, 63 - since % 64, range, 1);
   }
   // The explosion where the plane left behind came down, as one more of the fight's own.
   const int age = (combat ? combat->clock : scene->clock) - scene->wreck_clock;
   if (!ghosts && scene->has_wreck && age >= 0 && age < BURNING) {
-    burst_at(out, data, s, (const double (*)[3])m, scene->wreck_x - 32768, 0, scene->wreck_z - 32768, 0, 63 - age % 64, range);
+    burst_at(out, data, s, (const double (*)[3])m, scene->wreck_x - 32768, 0, scene->wreck_z - 32768, 0, 63 - age % 64, range, 1);
   }
   for (int i = grounded; i < k.count; i++) k.records[i].flags |= MESH_AIRBORNE;
 

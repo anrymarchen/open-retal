@@ -4,7 +4,7 @@
 // map off the placed objects' file positions.
 #ifndef ORT_COMBAT_H
 #define ORT_COMBAT_H
-#include "../flight.h"
+#include "../flight_advanced.h"
 #include "../picture.h"
 
 // ---- the original's weapon arithmetic (docs/combat.md), rules.c --------------------------------
@@ -45,8 +45,6 @@ bool combat_missile_step(const CombatTables *t, Mover *m, int start, bool homing
 // The hard turn's chance change draws two random numbers, only when the turn is hard.
 typedef struct { int (*random)(void *context); void *context; int level; } Jink;
 void combat_steer(const CombatTables *t, Mover *a, int dt, const int point[3], int lean_shift, const Jink *jink);
-// Whether the point is so far round that it is a hard turn.
-bool combat_hard(const CombatTables *t, const Mover *a, const int point[3]);
 void combat_jink(Mover *a, int low, int high, int level);
 void combat_patrol(int x, int y, int z, int out[4][3]);
 bool combat_reached(const Mover *a, const int p[3]);
@@ -126,15 +124,25 @@ typedef struct {
   bool bomber; // type code 53h, with a shape of its own
   bool hunted, dropped, falling, gone, attacking, firing, infrared;
   int fall[3];
-  // Flown by the advanced model (pilot.c): its flight, the speed it wants, and where it goes.
-  bool flown;
-  int wish, goal[3];
+  // Flown by the advanced model (ai.c): its flight, and what its pilot is about.
+  bool flown, evading;
+  int side, until, alert, ready; // of a turn away: which way and how long; how long in danger; when the next missile may go
   FlightState flight;
+  // What is broken (breakup.c): LOST_ bits, how many missiles have hit it, and where it came down and when.
+  int lost, hits;
+  bool scar, wet, burning; // wet: it came down in water; burning: on its way down
+  int scar_x, scar_z, scar_at;
 } Aircraft;
 typedef struct { bool set, removed, has_y; int shape, hp, y; } Changed;
 typedef struct { bool set; int shape; Vehicle v; } Moved; // shape -1: as placed
 
 typedef enum { WARN_NONE, WARN_EJECT, WARN_INFRARED, WARN_RADAR, WARN_CLOSING, WARN_STRUCTURE, WARN_REPAIRED } Warning;
+
+// A piece of a plane: which one (data.breaks), its place (map units, height up), its way (a second), and how it lies: the rows
+// are where its right, down and nose point; it turns by `rate` radians a second round `axis` until it lies still.
+enum { MAX_PIECES = 1200, SINKING = 600, FOAMING = 1500 }; // ticks: a piece fades away in water, the foam does
+// gone_at: when it has sunk, 0 on land.
+typedef struct { bool set, bomber, still; int part, gone_at; double at[3], v[3], rows[3][3], axis[3], rate; } Piece;
 
 typedef struct {
   int theatre, clock, weapon, stores[9], cannon, chaff, flare, side;
@@ -163,6 +171,8 @@ typedef struct {
   int last[3];
   Incoming incoming[MAX_INCOMING];
   int incoming_count;
+  Piece pieces[MAX_PIECES]; // the oldest go when there are more
+  int next_piece, chips;    // chips: the random numbers of the pieces, which nothing else depends on
   int damage, broken, fire_lamps, fire_at, blast_at, warn, seed, decoy_id;
 } CombatState;
 
@@ -172,6 +182,7 @@ typedef struct {
   bool original_scoring, counting;
   // The shapes: the mission's scenery, the wrecks, then the aircraft.
   const Object **shapes;
+  bool breaks; // ours, a choice: the aircraft that the advanced model flies lose parts and leave pieces (breakup.c)
   const FlightTables *flight; // set: the aircraft fly by the advanced model; NULL: as the original's. May change in flight
   int shape_count, air_shape, bomber_shape, first_wreck, object_count; // placed objects of the theatre
 } Combat;
@@ -234,8 +245,10 @@ void threat_damaged(CombatState *s);
 void threat_rammed(CombatState *s);   // flown into an aircraft
 bool threat_repaired(CombatState *s); // the plane's check of itself; true when it brought something back
 void threat_burn(CombatState *s, const Plane3 *plane, Explode explode);
-// Towards a point: the original's motion, or for the pilot of the advanced model to fly (pilot.c).
-void threat_steer(const CombatTables *t, Aircraft *a, int dt, const int point[3], const Jink *jink);
+// For ai.c: how near an aircraft must be to attack (squared distance / 65536), its missile leaves, the warning of its attack.
+int threat_reach(const CombatState *s);
+void threat_shoot(const CombatTables *t, CombatState *s, const Aircraft *a, bool infrared);
+void threat_closing(CombatState *s);
 // One frame of an aircraft that attacks or may start to. Returns whether it still has to fly its patrol.
 bool threat_attack(const CombatTables *t, CombatState *s, Aircraft *a, const Plane3 *player, int dt, bool beat, const Jink *jink);
 bool threat_threatened(const CombatState *s, const Plane3 *plane, const Unit *units, int count);
@@ -244,10 +257,16 @@ const Unit *threat_launch(const CombatTables *t, CombatState *s, const Plane3 *p
 void threat_fly(const CombatTables *t, CombatState *s, const Plane3 *plane, int dt, Explode explode);
 void threat_decoyed(CombatState *s, const Decoy *decoy);
 
-// ---- the enemy's aircraft in the advanced model, pilot.c ------------------------------------------
-void pilot_takes(const CombatTables *t, CombatState *s, int j); // aircraft j, from the original's motion, as it is now
-// One frame of aircraft j towards its goal (falling: down).
-void pilot_flies(const Combat *c, CombatState *s, int j, const Plane3 *player, int dt);
+// ---- the enemy's aircraft in the advanced model, ai.c and breakup.c -------------------------------
+void ai_takes(const CombatTables *t, CombatState *s, int j); // aircraft j, from the original's motion, as it is now
+void ai_flies(const Combat *c, CombatState *s, int j, const Plane3 *player, int dt); // one frame; falling: down
+// A hit on an aircraft that the advanced model flies. What it does to it: nothing to see, something breaks off, or it is
+// blown to pieces in the air. down: it cannot fly any more, by its strength or for what it lost.
+typedef enum { BREAK_NONE, BREAK_DOWN, BREAK_BLOWN } Broken;
+Broken breakup_hit(const Combat *c, CombatState *s, Aircraft *a, bool missile, bool down);
+void breakup_blown(const Combat *c, CombatState *s, const Aircraft *a);   // to pieces in the air
+void breakup_crashed(const Combat *c, CombatState *s, Aircraft *a);       // on the ground: a black patch, pieces all over
+void breakup_fly(const Combat *c, CombatState *s, int dt);                // the pieces
 
 // ---- outcomes and progress, campaign.c ----------------------------------------------------------
 typedef struct { int code, x, z; bool destroyed; } Tally;
