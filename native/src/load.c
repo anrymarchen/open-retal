@@ -84,7 +84,7 @@ static MeshModel solid_model(const Model *m, const uint8_t face_colours[34][2]) 
 #undef AT
     }
   }
-  return (MeshModel){ (const double (*)[3])verts, nv, faces, nf - gear, gear }; // no ball is part of a gear
+  return (MeshModel){ (const double (*)[3])verts, nv, faces, nf - gear, gear, gear ? nf - gear : 0 }; // no ball is part of a gear
 }
 
 // The player's plane with the gear partly or all the way out. The original knows only in and out.
@@ -106,6 +106,7 @@ static Object with_gear(ClassicData *data, const Object *plane, int step) {
     for (int v = 0; v < m.nv; v++) if (own[v]) verts[v][1] = top + (verts[v][1] - top) * step / GEAR_STEPS;
     free(own);
     m.verts = (const double (*)[3])verts;
+    m.loose = m.nf;
     m.nf += m.gear;
     if (data->model_count >= data->model_cap) ort_fail("more models than room for");
     data->models[data->model_count] = m;
@@ -158,7 +159,7 @@ static int shape(ClassicData *data, const Outline *outlines, int count, int grou
     }
   }
   if (data->model_count >= data->model_cap) ort_fail("more models than room for");
-  data->models[data->model_count] = (MeshModel){ (const double (*)[3])verts, nv, faces, nf, 0 };
+  data->models[data->model_count] = (MeshModel){ (const double (*)[3])verts, nv, faces, nf, 0, 0 };
   return data->model_count++;
 }
 

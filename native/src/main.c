@@ -985,6 +985,9 @@ static bool play(Screen *screen, Game_ *g, const char *file) {
       const MissionText *text = front_mission(g->fly.mission);
       for (int i = 0; i < combat.object_count; i++) for (int k = 0; k < text->goal_count; k++)
         if (combat_object(&combat, &fight, i).code == text->goals[k].code && !combat_object(&combat, &fight, i).wreck) combat_wreck(&combat, &fight, i);
+    } else if (!strncmp(line, "turn ", 5)) { // the plane's heading and bank, in 65536ths of a circle
+      int heading, bank;
+      if (sscanf(line + 5, "%d %d", &heading, &bank) == 2) g->now.heading = heading, g->now.bank = bank, g->before = g->now;
     } else if (!strcmp(line, "full")) { // as on a Full HD screen; the window itself stays hidden
       ok = SDL_SetWindowSize(screen->window, 1920, 1080) && SDL_SyncWindow(screen->window);
       scale_fill(true);

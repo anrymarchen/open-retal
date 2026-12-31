@@ -93,10 +93,13 @@ static void place(Mesh *out, Flat *flat, const MeshRecord *r, const double (*col
     const int number = count < 3 ? LINES_FROM + (f->c & 15) : f->c;
     memcpy(col, colours[number < 50 ? number : 0], sizeof col);
     if (r->wreck) col[1] = 255;
-    const double bias = -0.15 * (n < 100 ? n : 100);
+    // With parts that stand free the order may only settle what truly lies together, or the body hides
+    // them, or they show through it.
+    const bool loose = model->loose && n >= model->loose;
+    const double bias = loose ? 0 : (model->loose ? -0.01 : -0.15) * (n < 100 ? n : 100);
     if (count == 1) { put(on_ground ? &flat->points : &out->points, p[0], col, bias); continue; }
     if (count == 2) {
-      for (int i = 0; i < 2; i++) put(on_ground ? &flat->lines : &out->lines, p[i], col, bias - 2);
+      for (int i = 0; i < 2; i++) put(on_ground ? &flat->lines : &out->lines, p[i], col, loose ? 0 : bias - (model->loose ? 0.1 : 2));
       continue;
     }
     const Corners key = corners_of(f);
