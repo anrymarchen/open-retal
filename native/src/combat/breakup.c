@@ -72,9 +72,9 @@ static double chance(CombatState *s) { // 0 to 1; a row of its own, so that the 
 static double around(CombatState *s) { return chance(s) * 2 - 1; }
 
 // Where the plane's right, down and nose point: east, up, north.
-static void frame_of_plane(const Aircraft *a, double out[3][3]) {
+static void frame_of_plane(const FlightState *f, double out[3][3]) {
   double nose[3], top[3];
-  flight_axes(&a->flight, nose, top);
+  flight_axes(f, nose, top);
   for (int i = 0; i < 3; i++) {
     out[0][i] = top[(i + 1) % 3] * nose[(i + 2) % 3] - top[(i + 2) % 3] * nose[(i + 1) % 3];
     out[1][i] = -top[i];
@@ -82,20 +82,31 @@ static void frame_of_plane(const Aircraft *a, double out[3][3]) {
   }
 }
 
-static Piece *throw_part(const Combat *c, CombatState *s, const Aircraft *a, int part, const double frame[3][3]) {
-  const Breaks *b = &c->m->data.breaks[a->bomber];
+// What comes apart, as it is at that moment: which plane (data.breaks), its place, its way (a second) and how it lies.
+typedef struct { int kind, lost; double at[3], v[3], frame[3][3]; } Whole;
+
+static Whole whole_of(CombatState *s, const Aircraft *a) {
+  Whole w = { .kind = a->bomber, .lost = a->lost, .at = { a->m.x / 65536.0, -a->m.y / 65536.0, a->m.z / 65536.0 } };
+  for (int i = 0; i < 3; i++) w.v[i] = (double)a->flight.air.path[i] * 100;
+  frame_of_plane(&a->flight, w.frame);
+  if (!s->chips) s->chips = 1 + s->clock % 60000;
+  return w;
+}
+
+static Piece *throw_part(const Combat *c, CombatState *s, const Whole *w, int part) {
+  const Breaks *b = &c->m->data.breaks[w->kind];
+  const double (*frame)[3] = w->frame;
   if (part >= b->parts) return NULL;
   Piece *p = &s->pieces[s->next_piece];
   s->next_piece = (s->next_piece + 1) % MAX_PIECES;
-  *p = (Piece){ .set = true, .bomber = a->bomber, .part = part };
-  const double at[3] = { a->m.x / 65536.0, -a->m.y / 65536.0, a->m.z / 65536.0 };
+  *p = (Piece){ .set = true, .kind = w->kind, .part = part };
   for (int i = 0; i < 3; i++) {
-    p->at[i] = at[i];
+    p->at[i] = w->at[i];
     for (int k = 0; k < 3; k++) {
       p->at[i] += b->centre[part][k] * frame[k][i];
       p->rows[k][i] = b->lies[part][k][0] * frame[0][i] + b->lies[part][k][1] * frame[1][i] + b->lies[part][k][2] * frame[2][i];
     }
-    p->v[i] = (double)a->flight.air.path[i] * 100;
+    p->v[i] = w->v[i];
   }
   double l = 0;
   for (int i = 0; i < 3; i++) { p->axis[i] = around(s); l += p->axis[i] * p->axis[i]; }
@@ -111,13 +122,12 @@ static bool tear(const Combat *c, CombatState *s, Aircraft *a, int which) {
   int part = which + (chance(s) < 0.5);
   if (a->lost >> part & 1) part ^= 1;
   if (a->lost >> part & 1) return false;
-  double frame[3][3];
-  frame_of_plane(a, frame);
+  const Whole w = whole_of(s, a);
   a->lost |= 1 << part;
-  Piece *p = throw_part(c, s, a, part, (const double (*)[3])frame);
-  for (int i = 0; p && i < 3; i++) p->v[i] += frame[0][i] * (part & 1 ? 90 : -90) - frame[1][i] * 70; // out and up from the plane
+  Piece *p = throw_part(c, s, &w, part);
+  for (int i = 0; p && i < 3; i++) p->v[i] += w.frame[0][i] * (part & 1 ? 90 : -90) - w.frame[1][i] * 70; // out and up from the plane
   for (int k = 0; k < 4; k++) { // and a few plates of the body with it
-    p = throw_part(c, s, a, BREAK_BIG + (int)(chance(s) * (BREAK_PARTS - BREAK_BIG)), (const double (*)[3])frame);
+    p = throw_part(c, s, &w, BREAK_BIG + (int)(chance(s) * (BREAK_PARTS - BREAK_BIG)));
     for (int i = 0; p && i < 3; i++) p->v[i] = p->v[i] * 0.9 + around(s) * 120;
   }
   return true;
@@ -147,29 +157,20 @@ Broken breakup_hit(const Combat *c, CombatState *s, Aircraft *a, bool missile, b
 }
 
 void breakup_blown(const Combat *c, CombatState *s, const Aircraft *a) {
-  double frame[3][3];
-  frame_of_plane(a, frame);
-  if (!s->chips) s->chips = 1 + s->clock % 60000;
-  for (int part = 0; part < c->m->data.breaks[a->bomber].parts; part++) {
-    if (part < BREAK_BIG && (a->lost >> part & 1)) continue;
-    Piece *p = throw_part(c, s, a, part, (const double (*)[3])frame);
+  const Whole w = whole_of(s, a);
+  for (int part = 0; part < c->m->data.breaks[w.kind].parts; part++) {
+    if (part < BREAK_BIG && (w.lost >> part & 1)) continue;
+    Piece *p = throw_part(c, s, &w, part);
     const double hard = BLAST_THROWS * (part < BREAK_BIG ? 0.5 : 0.3 + 0.7 * chance(s));
     for (int i = 0; i < 3; i++) p->v[i] = p->v[i] * 0.8 + around(s) * hard;
   }
 }
 
-void breakup_crashed(const Combat *c, CombatState *s, Aircraft *a) {
-  double frame[3][3];
-  frame_of_plane(a, frame);
-  if (!s->chips) s->chips = 1 + s->clock % 60000;
-  a->scar = true;
-  a->scar_x = word16(a->m.x);
-  a->scar_z = word16(a->m.z);
-  a->scar_at = s->clock;
-  a->wet = wet_at(c, s, a->scar_x, a->scar_z);
-  for (int part = 0; part < c->m->data.breaks[a->bomber].parts; part++) {
-    if (part < BREAK_BIG && (a->lost >> part & 1)) continue;
-    Piece *p = throw_part(c, s, a, part, (const double (*)[3])frame);
+static Scar crash(const Combat *c, CombatState *s, const Whole *w) {
+  const int x = (int)w->at[0] & 0xffff, z = (int)w->at[2] & 0xffff;
+  for (int part = 0; part < c->m->data.breaks[w->kind].parts; part++) {
+    if (part < BREAK_BIG && (w->lost >> part & 1)) continue;
+    Piece *p = throw_part(c, s, w, part);
     const double big = part < BREAK_BIG ? 0.6 : 1, keeps = KEEPS * (0.1 + 0.9 * chance(s)) * big, east = p->v[0], north = p->v[2];
     const double side = around(s) * ASIDE * big, fast = fmax(hypot(east, north), 1);
     p->v[0] = east * keeps + north / fast * side;
@@ -177,6 +178,17 @@ void breakup_crashed(const Combat *c, CombatState *s, Aircraft *a) {
     p->v[1] = JUMPS * big * (0.15 + 0.85 * chance(s));
     p->at[1] = fmax(p->at[1], 2);
   }
+  return (Scar){ true, wet_at(c, s, x, z), x, z, s->clock };
+}
+void breakup_crashed(const Combat *c, CombatState *s, Aircraft *a) {
+  const Whole w = whole_of(s, a);
+  a->scar = crash(c, s, &w);
+}
+void breakup_player(const Combat *c, CombatState *s, const FlightState *f, const double v[3]) {
+  Whole w = { .kind = f->plane == PLANE_F29 ? 3 : 2, .at = { f->x, f->alt + f->altFrac / 65536.0, f->z }, .v = { v[0], v[1], v[2] } };
+  frame_of_plane(f, w.frame);
+  if (!s->chips) s->chips = 1 + s->clock % 60000;
+  s->scar = crash(c, s, &w);
 }
 
 // Turns a piece round its axis.
@@ -196,7 +208,7 @@ static void settle_down(const Combat *c, CombatState *s, Piece *p) {
   const double e = sin(heading), n = cos(heading), k = cos(leans), l = sin(leans);
   const double rows[3][3] = { { n, 0, -e }, { e * l, -k, n * l }, { e * k, l, n * k } };
   memcpy(p->rows, rows, sizeof rows);
-  p->at[1] = c->m->data.breaks[p->bomber].size[p->part] * l;
+  p->at[1] = c->m->data.breaks[p->kind].size[p->part] * l;
   p->v[0] = p->v[1] = p->v[2] = p->rate = 0;
   p->still = true;
 }

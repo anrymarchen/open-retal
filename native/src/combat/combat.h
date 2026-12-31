@@ -107,6 +107,8 @@ enum { LOAD_STORES = 99, LOAD_CANNON = 176, LOAD_CHAFF = 9, LOAD_FLARE = 9 };
 enum { BLAST_HIT = 0, BLAST_CANNON = 1 };
 
 typedef struct { bool set; int32_t x, y, z; int v[3], prev[3], expiry; bool moved; } Round;
+// Where a plane came down (map units), and when. wet: in water.
+typedef struct { bool set, wet; int x, z, at; } Scar;
 typedef struct {
   Mover m;
   int weapon, target; // target: an object's number, -1: none
@@ -130,8 +132,7 @@ typedef struct {
   FlightState flight;
   // What is broken (breakup.c): LOST_ bits, how many missiles have hit it, and where it came down and when.
   int lost, hits;
-  bool scar, wet; // wet: it came down in water
-  int scar_x, scar_z, scar_at;
+  Scar scar;
 } Aircraft;
 typedef struct { bool set, removed, has_y; int shape, hp, y; } Changed;
 typedef struct { bool set; int shape; Vehicle v; } Moved; // shape -1: as placed
@@ -142,7 +143,7 @@ typedef enum { WARN_NONE, WARN_EJECT, WARN_INFRARED, WARN_RADAR, WARN_CLOSING, W
 // are where its right, down and nose point; it turns by `rate` radians a second round `axis` until it lies still.
 enum { MAX_PIECES = 1200, SINKING = 600, FOAMING = 1500 }; // ticks: a piece fades away in water, the foam does
 // gone_at: when it has sunk, 0 on land.
-typedef struct { bool set, bomber, still; int part, gone_at; double at[3], v[3], rows[3][3], axis[3], rate; } Piece;
+typedef struct { bool set, still; int kind, part, gone_at; double at[3], v[3], rows[3][3], axis[3], rate; } Piece;
 
 typedef struct {
   int theatre, clock, weapon, stores[9], cannon, chaff, flare, side;
@@ -172,6 +173,7 @@ typedef struct {
   Incoming incoming[MAX_INCOMING];
   int incoming_count;
   Piece pieces[MAX_PIECES]; // the oldest go when there are more
+  Scar scar;                // where the player's own plane came down
   int next_piece, chips;    // chips: the random numbers of the pieces, which nothing else depends on
   int damage, broken, fire_lamps, fire_at, blast_at, warn, seed, decoy_id;
 } CombatState;
@@ -197,6 +199,8 @@ void combat_arm(Combat *c, CombatState *s, const CombatTables *t, const Mission 
 
 typedef struct { bool fire, next, chaff, flare, search, radar; } CombatControls; // presses in this frame
 // One frame. flight: the flight state after its step.
+// The fight stands still, as the player's flight is over, but what is thrown and explodes goes on.
+void combat_settles(const Combat *c, CombatState *s, int ticks);
 void combat_advance(const Combat *c, CombatState *s, const FlightState *flight, const CombatControls *controls, int ticks);
 
 // What combat damage does to the flight: a dead engine or a fuel leak; flying into an object ends it.
@@ -266,6 +270,7 @@ typedef enum { BREAK_NONE, BREAK_DOWN, BREAK_BLOWN } Broken;
 Broken breakup_hit(const Combat *c, CombatState *s, Aircraft *a, bool missile, bool down);
 void breakup_blown(const Combat *c, CombatState *s, const Aircraft *a);   // to pieces in the air
 void breakup_crashed(const Combat *c, CombatState *s, Aircraft *a);       // on the ground: a black patch, pieces all over
+void breakup_player(const Combat *c, CombatState *s, const FlightState *f, const double v[3]); // the player's, there and at that speed
 void breakup_fly(const Combat *c, CombatState *s, int dt);                // the pieces
 
 // ---- outcomes and progress, campaign.c ----------------------------------------------------------

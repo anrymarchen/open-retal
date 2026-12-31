@@ -366,11 +366,12 @@ nothing of weight. A pilot only moves stick and throttle; `flight_advanced.c` do
 | turn over 10 s from 400 kt, degrees a second (owner: 48, 46, 40) | 48 | 46 | 40 | up to 70, at any speed, losing none |
 | 90 degrees of roll, s | 1.3 | 1.4 | 2.0 | |
 | 250 to 450 kt, s | 2.9 | 2.9 | 3.5 | |
-| top speed, kt (in a fight they ask for at most 750) | 836 | 836 | 799 | 672 |
+| top speed, kt (in a fight they ask for at most 750) | 810 | 810 | 810 | 672 |
 
 In a fight MiGs also have the player's Ctrl, the harder pull, but only a part of it (table `SKILLS`, by the enemy's level).
 - **Chase:** ahead of the player to cut the corner, nose on him for a shot, high and behind when about to shoot past, near 412 kt while
-  turning hard. The second to come goes round to his back.
+  turning hard. In front of him with no shot, a MiG goes round to his back from its own side; the second to come goes round wider.
+  A bit bolder since 2026-12-31 (owner): also a harder pull and less time to notice (`SKILLS`).
 - **Evade:** with the player close behind, or a missile after him, a hard turn across the line, up or down with it, then the other way. It
   takes a moment to notice (`SKILLS`). Chaff and flares as in the original.
 - **Fire:** within the original's reach, nose within 13 degrees, not while being hauled round; a pause after each missile, and only so
@@ -378,15 +379,18 @@ In a fight MiGs also have the player's Ctrl, the harder pull, but only a part of
 - **They keep apart.** Two that would pass within 450 units in the next 3 s turn away from each other, and from the player;
   on patrol their heights are 100 units apart. Those a mission puts on one spot start side by side.
 - **They stay off the ground.** Many a mission places them at height 0, and the original's fly there. Ours start and fly
-  no lower than 200 units (800 ft), and pull out in time; a hard pull-out may touch 700 ft.
+  no lower than 200 units (800 ft), and pull out in time; a hard pull-out may touch 650 ft. Below 1,500 units they do not
+  stay on their backs.
 
 Zulu Alert stays winnable (owner). A simple flown-by-program player against all 23 at level 1, 24 fights of 8 minutes, hits taken for each
-plane shot down: original's rules 1.65, these pilots 0.8, and 0.14 with the original's rules steering planes with weight.
+plane shot down: original's rules 1.65, these pilots 0.7 to 0.85, and 0.14 with the original's rules steering planes with weight.
 
 ### Planes that break (ours, optional)
 "Plane damage and debris" (`plane-damage`, on by default; owner, 2026-12-31), for the enemy's planes that the advanced model flies.
 `native/src/combat/breakup.c` has the rules, `native/src/breaks.c` cuts the shapes from the player's own models as they load. The player's
-plane does not break, and never explodes in the air.
+plane never explodes or breaks in the air, but its crash leaves the same patch and pieces (`breakup_player`; owner, 2026-12-31), also after
+the pilot has ejected, and it burns. The crash is then shown from behind and above for 4.5 s, as from the cockpit none of it would be seen;
+the fight stands still and only the pieces move (`combat_settles`).
 - A missile blows a plane to pieces in the air 10 times in 100 on its first hit, 45 on its second, 80 from the third on, also when it is
   already going down. Otherwise a wing or half the tail comes off with a torn edge. The cannon's rounds may do that too.
 - A lost wing counts as shot down. The plane goes down as any other, its engine dead, rolling to the side of the wing that is gone
@@ -397,6 +401,8 @@ plane does not break, and never explodes in the air.
   and stay, 1,200 at most; then the oldest go.
 - In water, known by the colour of what lies there: the pieces fade as they sink, and the patch is white foam that spreads and fades. The
   original picture has no see-through colours: there it loses its pixels one by one.
+- The lock stays on a plane that falls, until it blows up, comes down or leaves the picture; T lets go of it (owner, 2026-12-31). So for all
+  planes that the advanced model flies. The original lets go at the hit.
 - The pieces hit nothing and score nothing, and have random numbers of their own.
 
 With Classic, or "For all planes" off, they move as the original's do, its faults included.

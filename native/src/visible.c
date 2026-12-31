@@ -109,7 +109,7 @@ static bool pick(Picking *k, const Object *object, double rows[3][3], const doub
 
 // A piece of a plane.
 static void pick_piece(Picking *k, const Piece *p, double reach) {
-  const Breaks *b = &k->data->breaks[p->bomber];
+  const Breaks *b = &k->data->breaks[p->kind];
   const Body *s = &k->scene->eye;
   if (p->part >= b->parts || k->turned_count >= TURNED_MAX) return;
   const double x = view_nearest(p->at[0] - 32768, 0), z = view_nearest(p->at[2] - 32768, 0), dx = x - s->x, dz = z - s->z, dy = p->at[1] - s->altitude;
@@ -222,16 +222,16 @@ void visible_build(Visible *out, const ClassicData *data, const Scene *scene, co
 
   // Where planes came down: the black patches that tanks leave, and the pieces that lie there.
   if (!hidden && !ghosts && fight) {
-    for (int i = 0; i < fight->aircraft_count && data->scorch >= 0; i++) {
-      const Aircraft *p = &fight->aircraft[i];
-      if (!p->scar) continue;
-      const double pos[3] = { p->scar_x - 32768, 0, p->scar_z - 32768 };
+    for (int i = -1; i < fight->aircraft_count && data->scorch >= 0; i++) { // -1: the player's own
+      const Scar *p = i < 0 ? &fight->scar : &fight->aircraft[i].scar;
+      if (!p->set) continue;
+      const double pos[3] = { p->x - 32768, 0, p->z - 32768 };
       if (!p->wet) {
         if (pick(&k, &data->wrecks.items[data->scorch], NULL, pos, range, false)) k.records[k.count - 1].wreck = 1;
         continue;
       }
       // In water: foam, which spreads and fades.
-      const double age = (combat->clock - p->scar_at) / (double)FOAMING, wide = 0.5 + 1.2 * sqrt(fmax(age, 0));
+      const double age = (combat->clock - p->at) / (double)FOAMING, wide = 0.5 + 1.2 * sqrt(fmax(age, 0));
       const double x = view_nearest(pos[0], 0), z = view_nearest(pos[2], 0);
       if (age >= 1 || !data->foam.nf || k.turned_count >= TURNED_MAX || fmax(fabs(x - s->x), fabs(z - s->z)) > range) continue;
       double rows[3][3] = { { wide, 0, 0 }, { 0, 1, 0 }, { 0, 0, wide } };
@@ -257,7 +257,7 @@ void visible_build(Visible *out, const ClassicData *data, const Scene *scene, co
       double facing[3][3] = { { n, 0, -e }, { 0, 1, 0 }, { e, 0, n } };
       cast(&k, thrown ? data->canopy_air : data->canopy_ground, x, z, thrown ? s->altitude + 4.5 : 0, level, thrown, range);
       cast(&k, thrown ? data->pilot_air : data->pilot_ground, x, z, thrown ? s->altitude + 0.8 : 0, facing, thrown, range);
-    } else if (!(scene->external && thrown)) { // seen from outside, the plane itself throws it
+    } else if (!scene->in_pieces && !(scene->external && thrown)) { // seen from outside, the plane itself throws it
       const Body *p = own_plane;
       double rows[3][3];
       frame_of(thrown ? -(p->pitch * 2048 / 360) : 0, p->heading * 2048 / 360, thrown ? -(p->bank * 2048 / 360) : 0, rows);
@@ -280,7 +280,7 @@ void visible_build(Visible *out, const ClassicData *data, const Scene *scene, co
     }
   }
   // The player's own plane, seen by the free camera.
-  if (scene->external) {
+  if (scene->external && !scene->in_pieces) {
     double rows[3][3];
     frame_of(-own_plane->pitch * 2048 / 360, own_plane->heading * 2048 / 360, -(own_plane->bank * 2048 / 360), rows);
     const double pos[3] = { own_plane->x - 32768, -settled(own_plane, look), own_plane->z - 32768 };

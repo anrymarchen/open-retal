@@ -227,8 +227,8 @@ static Left shot_down(double x, double z, bool breaks) {
   for (int k = 0; k < MAX_PIECES; k++) left.early += state.pieces[k].set;
   for (int i = 0; i < 1500; i++) combat_advance(&combat, &state, &player, NULL, 2);
   for (int k = 0; k < MAX_PIECES; k++) if (state.pieces[k].set) (*(state.pieces[k].still ? &left.lying : &left.flying))++;
-  left.scars = a->scar;
-  left.wet = a->wet;
+  left.scars = a->scar.set;
+  left.wet = a->scar.wet;
   left.wings = a->lost;
   combat.breaks = false;
   return left;
@@ -247,10 +247,59 @@ static int rolls(int lost) {
   for (int i = 0; i < 75; i++) combat_advance(&combat, &state, &player, NULL, 2);
   return (int16_t)(uint16_t)a->flight.bank;
 }
+// The lock on a plane that falls, straight ahead: kept until it is down, and T lets go of it.
+static void lock_kept(bool all_planes) {
+  combat_arm(&combat, &state, &tables, &mission, 0, NULL);
+  combat.flight = all_planes ? &flight : NULL;
+  combat.breaks = true;
+  FlightState player = flight_start(&flight, false, mission.theatre, -1);
+  player.alt = 1500;
+  player.heading = player.pitch = player.bank = 0;
+  state.aircraft_count = 1;
+  Aircraft *a = &state.aircraft[0];
+  a->m.x = (int32_t)((uint32_t)player.x << 16); a->m.z = (int32_t)((uint32_t)(player.z + 1500) << 16); a->m.y = -(1500 << 16);
+  state.weapon = 3;
+  const int it = combat.object_count;
+  combat_advance(&combat, &state, &player, NULL, 2);
+  CHECK(state.target == it);
+  a->falling = true;
+  a->hp = 0;
+  for (int i = 0; i < 5; i++) combat_advance(&combat, &state, &player, NULL, 2);
+  CHECK(state.target == (all_planes ? it : -1)); // the original's lets go
+  const CombatControls search = { .search = true };
+  combat_advance(&combat, &state, &player, &search, 2);
+  CHECK(state.target == -1);
+  combat_advance(&combat, &state, &player, NULL, 2);
+  CHECK(state.target == -1);
+  state.target = it;
+  a->gone = true;
+  combat_advance(&combat, &state, &player, NULL, 2);
+  CHECK(state.target == -1);
+  combat.breaks = false;
+}
+// The player's own plane into the ground, or the sea: pieces and a patch, and they come to rest though the flight is over.
+static void own_crash(bool wet) {
+  for (int plane = 0; plane < 2; plane++) {
+    combat_arm(&combat, &state, &tables, &mission, 0, NULL);
+    FlightState player = flight_start(&flight, false, mission.theatre, -1);
+    player.plane = plane;
+    player.x = 2000; player.z = 3000; player.alt = 20;
+    breakup_player(&combat, &state, &player, (const double[3]){ 0, -200, 600 });
+    int set = 0, still = 0;
+    for (int k = 0; k < MAX_PIECES; k++) set += state.pieces[k].set;
+    CHECK(state.scar.set && state.scar.wet == wet && state.scar.x == 2000 && set > 40);
+    for (int i = 0; i < 1500; i++) combat_settles(&combat, &state, 2);
+    for (int k = set = 0; k < MAX_PIECES; k++) set += state.pieces[k].set, still += state.pieces[k].set && state.pieces[k].still;
+    CHECK(wet ? !set : set > 40 && still == set);
+  }
+}
 static void breaking(void) {
   CHECK(data.breaks[0].parts > 30 && data.breaks[1].parts > 30 && data.scorch >= 0 && data.foam.nf > 0);
   mission_open(&mission, &data, 2, 0, &game.img, NULL);
   CHECK(rolls(LOST_LEFT) > 5000 && rolls(LOST_RIGHT) < -5000); // over the side of the wing that is gone
+  lock_kept(true);
+  lock_kept(false);
+  own_crash(false);
   Left land = shot_down(3000, 3000, true);
   CHECK(land.scars && !land.wet && land.lying > 30 && !land.flying && land.wings); // it stays there
   Left off = shot_down(3000, 3000, false);
@@ -270,6 +319,7 @@ static void breaking(void) {
   CHECK(blown[2] > tries[2] * 0.73 && blown[2] < tries[2] * 0.87);
   mission_close(&mission);
   mission_open(&mission, &data, 1, 0, &game.img, NULL); // the sea
+  own_crash(true);
   Left sea = shot_down(2000, 3000, true);
   CHECK(sea.scars && sea.wet && sea.early > 30 && !sea.lying && !sea.flying); // sunk
   mission_close(&mission);

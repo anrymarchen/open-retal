@@ -290,6 +290,12 @@ words: three vectors, thrust, inertia and gravity.
   after 2 s of 9 g, black after 10; at 6.5 g 4.5 and 22 (`flight_strain`). Trained pilots pass out after about 10 s of 7 g and more.
   Red starts at the original's -2.4 g and is full in 1.33 s, not 2 (`RED_FASTER`): negative g is the harder to bear (owner).
 
+**No steps** (owner, 2026-12-31). The original's top speed and stall speed are tables with one number for each 4,096 ft and each g: 612 kt,
+then at once 692, 788, 896. Here they go gradually from the middle of one to the middle of the next (`between`), and near the top speed
+the air holds the plane back more and more (`NEAR_TOP`) instead of stopping it dead. Steps that are left, for the owner to decide: with
+the nose level the plane starts to sink at once by some 290 ft a second when it gets faster than about 92 kt (the original's lift, 4/3 of the stall
+speed); at the stall speed the roll stops answering at once; the speed ends at 1,023 kt (a steep dive) and the height at 65,535 ft.
+
 **The same as the original**, in `native/tests/test_flight_advanced.c`, which flies both and prints the table: roll rate, nose rate
 from 500 kt on, turn with a pull at 400 kt (up to 16% less), climb and sink with the wings level, thrust, drag, top speed, stall speed,
 brake, fuel, damage, speed hold. **Not the same, for it would not be real:** its nose rate below 500 kt (at 300 kt it gives 60 degrees a

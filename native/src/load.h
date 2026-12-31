@@ -35,7 +35,7 @@ typedef struct {
   int model_count, model_cap;
   Objects scenery, units, wrecks, weapons, decoys;
   Object cloud, plane, aircraft, bomber; // type codes 52h and 53h
-  Breaks breaks[2]; // the last two, broken
+  Breaks breaks[4]; // the last two, broken; then the player's F-22 and F-29
   int scorch;       // the wrecks' object that is a black patch as a tank leaves one, or -1
   MeshModel foam;   // the same, white: where a plane fell into water
   Object plane_gear[GEAR_STEPS]; // the same with the landing gear out, a step at a time

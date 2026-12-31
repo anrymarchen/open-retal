@@ -35,6 +35,8 @@ static const double
   // Steep flying: the way of the plane beyond 20 to 45 degrees up or down.
   HEAVIER = 1.35,     // the weight there along the way, against the original's: what speed it takes and gives
   WINGS_COST = 1.0,   // what wings at their limit take from the speed, in weights; by the square of the angle
+  NEAR_TOP = 0.93,    // the share of the top speed from which the air holds the plane back more and more, until at the top speed
+                      // it takes all that a full throttle gives: no wall there (owner, 2026-12-31)
   G_SHOWN = 9.5 / 4.8, // the g to read for each weight a pull adds: 6 to 7 g for an arrow, up to 9 for Ctrl
   LEVELLING = 2.0;    // how firmly the wings and the nose settle at level, for L and the autopilot; more is firmer
 
@@ -150,11 +152,21 @@ static void keep_angle(double a, int32_t *whole, float *rest) {
 
 // The original's climb and sink at this speed with the nose level, in units a tick; a bank tilts the lift. ref: its
 // stall reference at 1 g (it stalls a quarter below).
-static double climbs(double speed, int ref, double upright_) {
+static double climbs(double speed, double ref, double upright_) {
   double lift = 0;
   if (speed >= ref) lift = ((speed - ref) / 64 - 0.5) * 126 * fmax(0, upright_);
   else if (speed >= ref - ref / 4) lift = (speed - ref + ref / 4) / ref * 0x3000;
   return (lift - SINK) / 4096;
+}
+
+// The original's tables hold one number for each 1024 units of height, and for each g: here it goes gradually from the
+// middle of one to the middle of the next (owner, 2026-12-31: no steps in the advanced model). column: 0 is 1 g.
+static double between(const uint8_t *table, double alt, double column) {
+  const double r = fmax(0, fmin(8, alt / 1024 - 0.5)), k = fmax(0, fmin(7, column));
+  const int row = (int)fmin(7, floor(r)), col = (int)fmin(6, floor(k));
+  const double down = r - row, along = k - col;
+  const uint8_t *a = table + row * 8 + col, *b = a + 8;
+  return (a[0] * (1 - along) + a[1] * along) * (1 - down) + (b[0] * (1 - along) + b[1] * along) * down;
 }
 
 static void move(int32_t *ext, int32_t *whole, int32_t *low, double by) {
@@ -217,9 +229,9 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   follow(&air->pull, s->state == 12 || levelling ? 0 : back * (more ? 1.5 : 1), PULL_BUILD, PULL_FADE);
 
   // The original's tables: the stall speed and the top speed.
-  const int high = s->alt >> 8, row = high >> 2 < 8 ? high >> 2 : 8; // 1024 units a row
   const bool flaps = (s->devices & 3) == 2;
-  const int ref = (tables->ref[row * 8] - (flaps ? 23 : 0)) * 32, stall = ref - ref / 4;
+  const double height = s->alt + s->altFrac / 65536.0;
+  const double ref = (between(tables->ref, height, 0) - (flaps ? 23 : 0)) * 32, stall = ref * 0.75;
   const double speed = s->speed + s->speedFrac / 65536.0, units = speed * UNITS, knots = speed / 8;
   const double thin = exp(-s->alt / THIN_AIR);
 
@@ -316,8 +328,9 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   // The g to read is that of the lift; what a load costs of the thrust and the top speed is as in the original.
   const double shown = levelling ? 1 : lift > 1 ? 1 + (lift - 1) * G_SHOWN : lift;
   s->g = (int)lround(10 * fmax(-3, fmin(9, shown))) & 0xff;
-  s->ceiling = tables->ceil[row * 8 + (int)fmin(7, (load - 5) / 10)] * 32;
-  s->flags = s->speed < stall ? s->flags | STALL : s->flags & ~STALL; // too slow to fly, and nothing else
+  const double top_speed = between(tables->ceil, height, (load - 10) / 10) * 32;
+  s->ceiling = (int)lround(top_speed);
+  s->flags = speed < stall ? s->flags | STALL : s->flags & ~STALL; // too slow to fly, and nothing else
 
   const double far = speed / 512;
   for (int i = 0; i < 3; i++) air->path[i] = (float)(way[i] * far);
@@ -332,20 +345,22 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   s->alt = (int32_t)(alt >> 16);
   s->altFrac = (int32_t)(alt & 0xffff);
 
-  // Thrust against drag, in the original's whole numbers: the same speeds to the knot.
-  const int drag = 63 - (s->alt >> 8) + ((((s->speed >= 0x1220 ? s->speed + 0x50 : s->speed) >> 1) * plane->drag) >> 8);
-  int force = (int)(thrust * 8 / load * cos(lead) * cos(side)) - 2 * (int)floor(way[1] * 127.99) - drag - drag / 4;
+  // Thrust against drag, by the original's numbers but without their steps.
+  const double drag = 1.25 * (63 - height / 256 + (speed + 0x50 * ease(570, 590, knots)) / 2 * plane->drag / 256);
+  double force = thrust * 8 / load * cos(lead) * cos(side) - 2 * way[1] * 127.99 - drag;
   if (s->modes & BRAKE) force -= plane->brake;
   if (flaps) force -= 15;
   force -= TORN_DRAG * torn;
-  force -= (int)lround(WEIGHT * ((weight - 1) * way[1] + WINGS_COST * fmax(0, part * part - usual * usual + mush * fabs(mush)) * (1 - apart) + belly * sin(lead)));
-  force += (int)lround(gained * (1 - ease(40, 90, knots)) / UNITS * 32);
-  int64_t went = (int64_t)s->speed * 65536 + s->speedFrac + (int64_t)force * 2048;
+  force -= WEIGHT * ((weight - 1) * way[1] + WINGS_COST * fmax(0, part * part - usual * usual + mush * fabs(mush)) * (1 - apart) + belly * sin(lead));
+  force += gained * (1 - ease(40, 90, knots)) / UNITS * 32;
+  // Near the top speed the air takes more and more, but never more than the original above it (6 a tick).
+  const double past = fmax(0, speed - NEAR_TOP * top_speed) / fmax((1 - NEAR_TOP) * top_speed, 1);
+  force -= fmin(6 * 32, fmax(20, (500 - 135) * plane->engine * 8 / load - drag) * past * past);
+  int64_t went = (int64_t)s->speed * 65536 + s->speedFrac + llround(force * 2048);
   if (went < 0) went = 0;
   if (went > 0x1fffffff) went = 0x1fffffff;
   s->speedFrac = (int32_t)(went & 0xffff);
   s->speed = (int32_t)(went >> 16);
-  if (s->speed > s->ceiling) s->speed = s->speed - 6 > s->ceiling ? s->speed - 6 : s->ceiling;
 
   s->tick++;
   s->options = s->tick % plane->holds ? 0 : 0x40;

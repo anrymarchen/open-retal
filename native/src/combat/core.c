@@ -340,8 +340,7 @@ static void hit_flown(const Combat *c, CombatState *s, int i, int weapon) {
   const Broken broken = breakup_hit(c, s, a, weapon != WEAPON_CANNON, down);
   if (broken == BREAK_NONE) return;
   if (!was) { s->score += points; fell(a); } // he is counted once
-  if (s->target == i) s->target = -1;
-  if (broken != BREAK_BLOWN) return;
+  if (broken != BREAK_BLOWN) return; // the lock stays on it as it falls
   explode(s, a->m.x, a->m.y, a->m.z, BLAST_HIT);
   s->kills++;
   s->splash = s->clock + SPLASH_TIME;
@@ -432,7 +431,7 @@ static void damage_object(const Combat *c, CombatState *s, int i, int weapon) {
     s->score += hit.score;
     if (hit.destroyed) {
       fell(a);
-      if (s->target == i) s->target = -1;
+      if (s->target == i && !a->flown) s->target = -1; // of ours it stays in the lock as it falls
     } else a->hp = hit.hp;
     return;
   }
@@ -593,7 +592,9 @@ static bool drawn(const Combat *c, const CombatState *s, const FlightState *f, i
   const Thing o = combat_object(c, s, i);
   // Not the copy of an object wrapped across the edge of the map.
   if (abs(s16(o.x) - s16(f->x)) > 32767 || abs(s16(o.z) - s16(f->z)) > 32767) return false;
-  if (o.gone || outside_zone(whole(f->xExt, f->x), whole(f->zExt, f->z))) return false;
+  // A plane flown by the advanced model stays in the lock until it blows up or comes down (owner, 2026-12-31); T lets go of it.
+  const Aircraft *a = i >= c->object_count ? &s->aircraft[i - c->object_count] : NULL;
+  if ((o.gone && !(a && a->flown && a->falling && !a->gone)) || outside_zone(whole(f->xExt, f->x), whole(f->zExt, f->z))) return false;
   const int reach = RANGE + f->alt;
   const int dx = abs(s16(o.x) - s16(f->x)), dz = abs(s16(o.z) - s16(f->z));
   if ((dx > dz ? dx : dz) > reach) return false;
@@ -752,6 +753,12 @@ void combat_advance(const Combat *c, CombatState *s, const FlightState *flight, 
   keys(c, s, flight, controls ? controls : &none);
   if (s->missile_count) s->tracked = s->clock;
   if (plane.outside) s->target = -1; // nothing to lock from outside the war zone
+}
+
+void combat_settles(const Combat *c, CombatState *s, int ticks) {
+  s->clock += ticks;
+  breakup_fly(c, s, ticks);
+  for (int i = 0; i < BLAST_SLOTS; i++) if (s->explosions[i].set && s->clock >= s->explosions[i].expiry) s->explosions[i].set = false;
 }
 
 void combat_hurt(const CombatState *s, FlightState *flight, int ticks) {

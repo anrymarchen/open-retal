@@ -401,6 +401,7 @@ void load_classic(ClassicData *data, const Game *game) {
   for (int i = 0; i < GEAR_STEPS; i++) data->own[1].gear[i] = with_gear(data, &data->own[1].plane, i + 1);
   data->own[1].shadow = object(data, &player.objects[3]).levels[OBJECT_LEVELS - 1].model;
   if (data->own[1].shadow < 0 || data->own[1].plane.levels[OBJECT_LEVELS - 1].model < 0) ort_fail("the second plane has no model");
+  for (int i = 0; i < 2; i++) breaks_plates(&data->breaks[2 + i], &data->models[data->own[i].plane.levels[OBJECT_LEVELS - 1].model]);
 
   find_names(game->img, &data->names);
   text_load(game->img, &data->text);

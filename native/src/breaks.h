@@ -17,6 +17,8 @@ typedef struct {
 } Breaks;
 
 void breaks_make(Breaks *out, const MeshModel *plane);
+// Of a plane that only ever breaks on the ground: all its faces, the four largest first, and no broken bodies.
+void breaks_plates(Breaks *out, const MeshModel *plane);
 
 // The same flat patch in white, as foam on water.
 MeshModel breaks_foam(const MeshModel *patch);

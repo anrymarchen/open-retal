@@ -15,9 +15,10 @@ static const struct Skill {
   int reacts;    // ticks until he notices that somebody is behind him
   int reload;    // ticks between two of his missiles
   int most;      // missiles in the air at the player at once, by all of them
-} SKILLS[5] = { { 0.35, 130, 1400, 1 }, { 0.5, 105, 1500, 1 }, { 0.7, 60, 850, 2 }, { 0.8, 45, 700, 3 }, { 0.9, 30, 550, 3 } };
+} SKILLS[5] = { { 0.5, 110, 1400, 1 }, { 0.65, 90, 1500, 1 }, { 0.8, 52, 850, 2 }, { 0.9, 40, 700, 3 }, { 1.0, 28, 550, 3 } };
 static const double
   LOWEST = 200,        // units of height (4 feet each) a pilot goes down to
+  OVER_FROM = 1500,    // units: lower than this he does not stay on his back
   LOOK_DOWN = 1.3,     // seconds of his dive kept in hand above that, and what rolling upright takes, besides the pull-out
   STEEPEST = 0.5,      // the steepest he dives, as the sine: 30 degrees
   APART = 450,         // units: planes that would pass nearer than this turn away from each other
@@ -173,8 +174,8 @@ static int evade(CombatState *s, Aircraft *a, const Sight *w, double want[3]) {
   return w->units < CORNER * UNITS ? FASTEST : CORNER;
 }
 
-// After the player: ahead of him to cut the corner, straight at him for a shot, behind him when too close. The second to
-// come goes round to his back while the first keeps him busy.
+// After the player: ahead of him to cut the corner, straight at him for a shot, behind him when too close; in front of him with no
+// shot, round to his back. The second to come goes round wider to his back while the first keeps him busy.
 static int chase(const CombatState *s, const Aircraft *a, int j, const Plane3 *player, const Sight *w, double want[3]) {
   int before = 0;
   for (int k = 0; k < s->aircraft_count; k++) {
@@ -187,6 +188,7 @@ static int chase(const CombatState *s, const Aircraft *a, int j, const Plane3 *p
   if (w->on > 0.8 && w->far > TOO_CLOSE) ahead *= 0.25;             // nearly on him: the nose goes on the target
   if (w->far < TOO_CLOSE) { ahead = -0.5 * his; over = 150; }       // about to shoot past: high and behind
   if (before && w->far > 2200) { ahead = -1200; aside = 900 * a->side; }
+  else if (w->hers > 0 && w->on < 0.8 && w->far > TOO_CLOSE) ahead = -600, aside = 500 * a->side; // in front of him and the shot gone: round to his back, from his own side
   want[0] = w->off[0] + w->his[0] * ahead + w->his[2] * aside;
   want[1] = w->off[1] + w->his[1] * ahead + over;
   want[2] = w->off[2] + w->his[2] * ahead - w->his[0] * aside;
@@ -216,10 +218,10 @@ static FlightControls steer(FlightState *f, const Sight *w, double want[3], cons
   const double pulls = reach.pull * (1 + 0.5 * hard), able = pulls * limit((knots - 150) / 130, 0.25, 1) * thin;
   // The height a pull-out takes from here. Without it, up is the only way.
   const double down = limit(-fmin(w->going[1] / fmax(w->units, 1), w->nose[1]), 0, 1), round = w->units * w->units / (fmax(fmin(able, reach.pull), 0.5) * FALL);
-  const double spare = w->at[1] - LOWEST - round * (1 - sqrt(1 - down * down)) * 1.3
+  const double spare = w->at[1] - LOWEST - round * (1 - sqrt(1 - down * down)) * 1.7
     - down * w->units * (LOOK_DOWN + acos(limit(w->top[1], -1, 1)) / DEGREE / reach.roll)
     - fmax(0, 280 - knots); // slow, the wings have less to pull out with
-  const bool low = spare < 0;
+  const bool low = spare < 0 || (w->top[1] < -0.2 && w->at[1] < OVER_FROM); // on his back low down the nose would drop before he is upright
   if (low) { // straight on and up
     const double flat = fmax(hypot(w->nose[0], w->nose[2]), 0.01);
     want[0] = w->nose[0] / flat + apart[0]; want[1] = limit(-spare / 200, 0, 0.5) + fmax(apart[1], 0); want[2] = w->nose[2] / flat + apart[2];

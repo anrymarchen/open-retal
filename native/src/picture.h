@@ -43,6 +43,7 @@ typedef struct {
   bool has_wreck;           // the plane left behind has come down
   double wreck_x, wreck_z;  // where, in pose units
   int wreck_clock;          // when
+  bool in_pieces;           // the player's plane is: there is none to draw
   int clock;                // ticks, for blinking
   uint8_t page[3];          // left, middle and right display: the original's page less one
   bool target_camera;       // the middle display's camera is ours, on the target (parked), not the missile's

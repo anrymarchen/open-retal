@@ -183,6 +183,38 @@ void breaks_make(Breaks *out, const MeshModel *plane) {
   }
 }
 
+void breaks_plates(Breaks *out, const MeshModel *plane) {
+  memset(out, 0, sizeof *out);
+  bool *done = ort_alloc((size_t)plane->nf * sizeof *done);
+  memset(done, 0, (size_t)plane->nf * sizeof *done);
+  static Builder b;
+  while (out->parts < BREAK_PARTS) {
+    int next = -1;
+    double most = 0, thin[3] = { 0, 1, 0 };
+    for (int n = 0; n < plane->nf; n++) {
+      const MeshFace *f = &plane->faces[n];
+      if (done[n] || f->n < 3 || f->n > 16) continue;
+      double p[16][3], wide[3] = { 0 };
+      for (int i = 0; i < f->n; i++) memcpy(p[i], plane->verts[f->v[i]], sizeof p[i]);
+      for (int i = 0; i < f->n; i++) for (int k = 0; k < 3; k++) {
+        const double *a = p[i], *e = p[(i + 1) % f->n];
+        wide[k] += a[(k + 1) % 3] * e[(k + 2) % 3] - a[(k + 2) % 3] * e[(k + 1) % 3];
+      }
+      const double area = sqrt(wide[0] * wide[0] + wide[1] * wide[1] + wide[2] * wide[2]);
+      if (next >= 0 ? area <= most : area <= 0) continue;
+      next = n;
+      most = area;
+      normal_of((const double (*)[3])p, f->n, thin);
+    }
+    if (next < 0) break;
+    done[next] = true;
+    b.nv = b.nf = 0;
+    same_face(&b, plane, &plane->faces[next]);
+    add_part(out, &b, thin);
+  }
+  free(done);
+}
+
 MeshModel breaks_foam(const MeshModel *patch) {
   enum { WHITE = 34 + 15 }; // a face colour from 34 on is the palette's
   static Builder b;

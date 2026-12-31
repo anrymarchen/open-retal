@@ -65,13 +65,13 @@ static double speed_after(int m, int plane, int from, int alt, int throttle, boo
 }
 // Units a second up at this pitch and speed.
 static double climb(int m, int plane, int knots, double pitch) {
-  FlightState s = start(plane, knots, 3000);
+  FlightState s = start(plane, knots, 3584);
   double up = 0;
   for (int i = 0; i < 4 * SECOND; i++) {
     s.pitch = (int32_t)lround(pitch * 32768 / 180) & 0xffff; s.speed = knots * 8;
     s = step(m, s, NONE);
-    if (i >= 2 * SECOND) up += s.alt - 3000 + s.altFrac / 65536.0;
-    s.alt = 3000; s.altFrac = 0;
+    if (i >= 2 * SECOND) up += s.alt - 3584 + s.altFrac / 65536.0;
+    s.alt = 3584; s.altFrac = 0;
   }
   return up / 2;
 }
@@ -179,14 +179,23 @@ int main(int argc, char **argv) {
   puts("");
 
   static const char *const planes[2] = { "F-22", "F-29" };
+  // The original's numbers for each 1024 units of height, at the middle of them; between them no step.
+  double most_step = 0, before_step = speed_after(1, 0, 500, 200, 500, false, 60);
+  for (int alt = 250; alt <= 9000; alt += 50) {
+    const double now = speed_after(1, 0, 500, alt, 500, false, 60);
+    most_step = fmax(most_step, fabs(now - before_step));
+    before_step = now;
+  }
+  printf("top speed: at most %.1f kt more or less in 200 ft of height\n", most_step);
+  holds("the top speed changes gradually with height", most_step < 12);
   for (int p = 0; p < 2; p++) {
 #define NAMED(...) (snprintf(name, sizeof name, __VA_ARGS__), name)
-    for (int alt = 1000; alt <= 15000; alt = alt == 1000 ? 3000 : alt + 6000)
+    for (int alt = 1536; alt <= 15872; alt += alt == 1536 ? 2048 : 5700)
       SAME(NAMED("%s: top speed at %d units, kt", planes[p], alt), 1, 0, speed_after(m, p, 500, alt, 500, false, 120));
     SAME(NAMED("%s: from 300 kt, 3 s of full throttle", planes[p]), 1, 0, speed_after(m, p, 300, 3000, 500, false, 3));
     SAME(NAMED("%s: from 500 kt, 3 s of brake, no throttle", planes[p]), 1, 0, speed_after(m, p, 500, 3000, 0, true, 3));
     SAME(NAMED("%s: units climbed in 20 s, nose at 20 degrees", planes[p]), 3, 0, climbed(m, p));
-    SAME(NAMED("%s: stall speed at 1000 units, kt", planes[p]), 1, 1, stall_speed(m, p, 1000, false));
+    SAME(NAMED("%s: stall speed at 1536 units, kt", planes[p]), 1, 1, stall_speed(m, p, 1536, false));
     SAME(NAMED("%s: the same with flaps", planes[p]), 1, 1, stall_speed(m, p, 1000, true));
     SAME(NAMED("%s: stall speed at 9000 units", planes[p]), 1, 1, stall_speed(m, p, 9000, false));
   }
