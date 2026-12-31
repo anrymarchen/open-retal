@@ -68,12 +68,12 @@ static void dot(Stream *s, const View *view, const double p[3], const double col
 // original's appear.
 static double grid_size(double depth) { return fmax(0.4, fmin(1, GRID_REACH / fmax(depth, 1))); }
 
-// How solid it is: wholly where the original has dots, then evenly less. Three of four are gone at `reach`, the
+// How solid it is: wholly up to half as far as the original has dots, then evenly less. Three of four are gone at `reach`, the
 // others go on for half as far again, so that the distance does not fill up with dots.
 static double grid_opacity(double x, double z, const Body *eye, double near, double reach) {
   const bool lasts = !((int)(x / GRID) & 1) && !((int)(z / GRID) & 1);
   const double end = lasts ? 1.5 * reach : reach, away = fmax(fabs(x - eye->x), fabs(z - eye->z));
-  return fmax(0, fmin(1, (end - away) / (end - near)));
+  return fmax(0, fmin(1, (end - away) / (end - near / 2)));
 }
 
 // At 320x200 a dot fills one whole pixel: between two it would come and go with every small move.
