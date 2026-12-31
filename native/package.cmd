@@ -19,6 +19,7 @@ copy /y "%OUT%\build\SDL3.dll" "%OUT%\%NAME%" >nul || exit /b 1
 copy /y "%OUT%\source\README.md" "%OUT%\%NAME%" >nul || exit /b 1
 copy /y "%OUT%\source\LICENSE" "%OUT%\%NAME%\LICENSE.txt" >nul || exit /b 1
 copy /y "%SDL%\LICENSE.txt" "%OUT%\%NAME%\LICENSE-SDL.txt" >nul || exit /b 1
+xcopy /e /i /q "%OUT%\source\docs\images" "%OUT%\%NAME%\docs\images" >nul || exit /b 1
 xcopy /e /i /q "%OUT%\source\game" "%OUT%\%NAME%\game" >nul || exit /b 1
 xcopy /e /i /q "%OUT%\source\override" "%OUT%\%NAME%\override" >nul || exit /b 1
 %SystemRoot%\System32\tar.exe -a -cf "%OUT%\%NAME%.zip" -C "%OUT%" "%NAME%" || exit /b 1

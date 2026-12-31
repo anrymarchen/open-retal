@@ -1,3 +1,5 @@
+![OpenRetal, Classics Reloaded: the jet low over the desert at sunset](docs/images/cover.jpg)
+
 # OpenRetal
 
 It's 1989. The jet is from the future. The soundtrack goes far harder than it has any right to.

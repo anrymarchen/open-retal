@@ -96,9 +96,9 @@ typedef struct {
   Settings *s;
   const char *root;
   HFONT font;
-  HWND window, tabs, control[ITEM_COUNT], label[ITEM_COUNT], fly, quit;
+  HWND window, tabs, control[ITEM_COUNT], label[ITEM_COUNT], fly, quit, cover;
   bool advanced, done, play;
-  int dpi;
+  int dpi, cover_height;
 } Launcher;
 
 static int px(const Launcher *l, int v) { return MulDiv(v, l->dpi, 96); }
@@ -129,10 +129,33 @@ static void fill(Launcher *l) {
   }
 }
 
+// The cover (cover.png, built into the program) as wide as the window, or none.
+static HBITMAP load_cover(int width, int *height) {
+  const HRSRC at = FindResourceW(NULL, L"COVER", (LPCWSTR)RT_RCDATA);
+  const HGLOBAL held = at ? LoadResource(NULL, at) : NULL;
+  SDL_Surface *picture = held ? SDL_LoadPNG_IO(SDL_IOFromConstMem(LockResource(held), SizeofResource(NULL, at)), true) : NULL;
+  if (!picture) return NULL;
+  const int h = picture->h * width / picture->w;
+  SDL_Surface *sized = SDL_ScaleSurface(picture, width, h, SDL_SCALEMODE_LINEAR);
+  SDL_DestroySurface(picture);
+  if (!sized) return NULL;
+  BITMAPINFO info = { .bmiHeader = { sizeof(BITMAPINFOHEADER), width, -h, 1, 32, BI_RGB, 0, 0, 0, 0, 0 } };
+  void *pixels = NULL;
+  HBITMAP out = CreateDIBSection(NULL, &info, DIB_RGB_COLORS, &pixels, NULL, 0);
+  if (out && !SDL_ConvertPixels(width, h, sized->format, sized->pixels, sized->pitch, SDL_PIXELFORMAT_XRGB8888, pixels, width * 4)) {
+    DeleteObject(out);
+    out = NULL;
+  }
+  SDL_DestroySurface(sized);
+  *height = out ? h : 0;
+  return out;
+}
+
 // What the current tab and look show, one under another; the window fits the tallest tab's needs.
-static void layout(Launcher *l) {
+// top: the cover's height. False when the window would be taller than the screen.
+static bool arrange(Launcher *l, int top) {
   const int page = (int)SendMessageW(l->tabs, TCM_GETCURSEL, 0, 0), width = px(l, 460), left = px(l, 20), row = px(l, 28);
-  int y = px(l, 46), above = y; // above: where the last row began
+  int y = top + px(l, 46), above = y; // above: where the last row began
   for (int k = 0; k < ITEM_COUNT; k++) {
     const Item *i = &ITEMS[k];
     const int show = shown(l, i, page) ? SW_SHOW : SW_HIDE;
@@ -163,12 +186,19 @@ static void layout(Launcher *l) {
   y += px(l, 14);
   MoveWindow(l->quit, width - px(l, 210), y, px(l, 90), row, TRUE);
   MoveWindow(l->fly, width - px(l, 110), y, px(l, 90), row, TRUE);
-  MoveWindow(l->tabs, px(l, 8), px(l, 8), width - px(l, 16), px(l, 28), TRUE);
+  MoveWindow(l->tabs, px(l, 8), top + px(l, 8), width - px(l, 16), px(l, 28), TRUE);
   RECT r = { 0, 0, width, y + row + px(l, 14) };
   AdjustWindowRect(&r, (DWORD)GetWindowLongPtrW(l->window, GWL_STYLE), FALSE);
+  RECT area;
+  if (top && SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0) && r.bottom - r.top > area.bottom - area.top) return false;
+  if (l->cover) ShowWindow(l->cover, top ? SW_SHOW : SW_HIDE);
   SetWindowPos(l->window, NULL, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
   RedrawWindow(l->window, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+  return true;
 }
+
+// The settings come before the cover on a small screen.
+static void layout(Launcher *l) { if (!arrange(l, l->cover_height)) arrange(l, 0); }
 
 // The Extras cost the pilot the score: asked first.
 static bool may_turn_on(const Launcher *l, int key) {
@@ -370,6 +400,11 @@ bool launcher_show(Settings *s, const char *root, const char *shot) {
     NULL, NULL, kind.hInstance, NULL);
   if (!l.window) { SetThreadDpiAwarenessContext(before); return true; } // the game starts as saved
   SetWindowLongPtrW(l.window, GWLP_USERDATA, (LONG_PTR)&l);
+  HBITMAP cover = load_cover(px(&l, 460), &l.cover_height);
+  if (cover) {
+    l.cover = make(&l, L"STATIC", "OpenRetal", SS_BITMAP, 0);
+    SendMessageW(l.cover, STM_SETIMAGE, IMAGE_BITMAP, (LPARAM)cover);
+  }
   l.tabs = make(&l, WC_TABCONTROLW, "", WS_VISIBLE | WS_TABSTOP, ID_TABS);
   static const wchar_t *const PAGES[PAGE_COUNT] = { L"Picture", L"Gameplay", L"Controls", L"Sound", L"Extras" };
   for (int i = 0; i < PAGE_COUNT; i++) {
@@ -410,7 +445,7 @@ bool launcher_show(Settings *s, const char *root, const char *shot) {
   // In the middle of the screen.
   RECT r, area;
   if (GetWindowRect(l.window, &r) && SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0))
-    SetWindowPos(l.window, NULL, (area.left + area.right - (r.right - r.left)) / 2, (area.top + area.bottom - px(&l, 600)) / 2,
+    SetWindowPos(l.window, NULL, (area.left + area.right - (r.right - r.left)) / 2, (area.top + area.bottom - px(&l, 600) - l.cover_height) / 2,
       0, 0, SWP_NOSIZE | SWP_NOZORDER);
   ShowWindow(l.window, shot ? SW_SHOWNOACTIVATE : SW_SHOW);
   if (shot) { // every tab, with the advanced settings open, in each look
@@ -475,6 +510,7 @@ bool launcher_show(Settings *s, const char *root, const char *shot) {
   DestroyWindow(l.window);
   pump();
   if (font) DeleteObject(font);
+  if (cover) DeleteObject(cover);
   SetThreadDpiAwarenessContext(before);
   return l.play;
 }

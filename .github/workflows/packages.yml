@@ -38,6 +38,7 @@ jobs:
           to="openretal-0.7.4-${{ matrix.name }}"
           mkdir "$to"
           cp build/release/openretal README.md LICENSE "$to/"
+          mkdir -p "$to/docs" && cp -r docs/images "$to/docs/"
           cp "$RUNNER_TEMP/sdl/LICENSE.txt" "$to/LICENSE-SDL.txt"
           cp -R game override "$to/"
           tar czf "$to.tar.gz" "$to"
