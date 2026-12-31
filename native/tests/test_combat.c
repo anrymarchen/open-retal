@@ -708,9 +708,14 @@ static void testing_aids(void) {
   assist_fight(&s, false, true);
   CHECK(s.stores[0] == LOAD_STORES && s.stores[8] == LOAD_STORES && s.cannon == LOAD_CANNON && s.chaff == LOAD_CHAFF && s.flare == LOAD_FLARE);
   const FlightState before = { .alt = 5, .pitch = 900, .bank = 40, .speed = 300 };
-  FlightState now = { .ending = 1, .reason = REASON_GEAR };
+  FlightState now = { .ending = 1, .reason = REASON_RUNWAY };
   assist_flight(&now, &before);
   CHECK(!now.ending && now.reason == REASON_NONE && now.alt == 200 && !now.pitch && !now.bank && now.speed == 300);
+  for (int reason = REASON_BANK; reason <= REASON_OVERSPEED; reason++) { // on a runway it stays down
+    FlightState down = { .ending = 1, .reason = reason, .alt = 20, .bank = 900, .speed = 700 };
+    assist_flight(&down, &before);
+    CHECK(!down.ending && down.reason == REASON_NONE && down.alt == 20 && !down.bank && down.devices == 0x200 && down.speed == 700);
+  }
   FlightState flying = { .alt = 7 };
   assist_flight(&flying, &before);
   CHECK(flying.alt == 7);

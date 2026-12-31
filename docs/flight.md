@@ -257,8 +257,8 @@ So the F-29 is the faster one and brakes harder. The JavaScript version flies th
 ## The advanced model (ours, optional)
 
 Not the original's: `native/src/flight_advanced.c`, chosen with `flight-model 1` (launcher, Gameplay, Flight model: Classic or Advanced; also the menu bar in
-flight). Built so far: inertia and banking. Still the original's step: everything on the ground, take-off and landing rules. Not
-built: sprung wheels, turbulence. Enemies and missiles do not know which model flies.
+flight). Built so far: inertia and banking, loops, rough air. Still the original's step: everything on the ground, take-off and landing rules. Not
+built: sprung wheels. Enemies and missiles do not know which model flies.
 
 **The same as the original:** steady roll, pitch and turn rates, thrust, drag, top speed, stall speed, brake, fuel, damage, speed
 hold and load factor. They come from the same tables and mostly the same whole-number formulas.
@@ -273,6 +273,13 @@ hold and load factor. They come from the same tables and mostly the same whole-n
   does the nose first and often stalls in a steep bank meanwhile: of 693 attitudes and speeds tried at 2500 units, it lost the
   plane from 214, the advanced model from none.
 
+- In a loop (on the back, or the nose more than 10 to 25 degrees down with the wings near level) a pull turns the nose as at 300 kt
+  at most. The original's nose turns ever slower the faster the plane goes: on full throttle it comes down at 850 kt, and a loop from
+  10,000 feet begun at 400 kt or more ends in the ground. Ours comes out 1500 to 2760 units up. So a dive is pulled out of faster too.
+- Rough air (`flight_bumps`): slow rocking and quick small jolts, in gusts, all of it low down and a third high up, none on the
+  wheels. It shakes the picture only, at most about 1.6 degrees of bank and a third of a degree of the nose: course, aim, autopilot
+  and landing never know of it. Clouds make no difference yet.
+
 **The original does not hold the height in a bank.** Its load factor (10/cos) is only a reading that costs thrust and raises the
 stall speed; its lift falls with the cosine of the bank. It looks held because at speed the plane climbs with the nose level: at
 800 kt it still climbs at a bank of 60. Height lost against wings level, units a second (F-22, 2100 to 2400 units up):
@@ -284,7 +291,7 @@ stall speed; its lift falls with the cosine of the bank. It looks held because a
 | 800 kt, 30 / 45 / 60 / 75 | 33 / 75 / 129 / 203 | 20 / 43 / 74 / 164 |
 
 **To tune:** the constants at the top of the file: times of roll, pull and path, the share of height given back, up to which bank,
-how far the nose sinks, how firmly it levels.
+how far the nose sinks, how firmly it levels, the speed in a loop, and the size, pace and gusts of the rough air.
 
 **Input.** Besides the arrows it takes a stick, `FlightControls.roll` and `pitch` from -1 to 1. The response is in proportion: half
 the stick, half the rate, for the turn too; all the way is the same as an arrow held, to the bit. A dead zone or a curve belongs to

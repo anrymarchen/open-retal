@@ -5,6 +5,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "assist.h"
 #include "check.h"
 #include "files.h"
 #include "flight.h"
@@ -293,6 +294,59 @@ int main(int argc, char **argv) {
   }
   printf("autopilot from %d attitudes at 2500 units: lost %d and %d (%d only ours), level after %.1f and %.1f s on average; ours at most %.0f units lower\n", starts, lost[0], lost[1], only, sum[0] / starts, sum[1] / starts, lower);
   holds("the autopilot saves whatever the original's saves", !only && lower < 450);
+
+  // A loop on full throttle from 10,000 feet (2520), only pulling. The original ends in the ground from 400 kt on.
+  puts("loop from 2520 units, full throttle: lowest (0: into the ground), how high after it; original, advanced");
+  for (int v = 300; v <= 800; v += 100) {
+    int low[2], after[2];
+    for (int m = 0; m < 2; m++) {
+      FlightState a = start(0, v, 2520);
+      a.throttle = 500;
+      low[m] = a.alt;
+      for (int i = 0, over = 0; i < 15 * SECOND && !a.ending; i++) {
+        a = step(m, a, UP);
+        low[m] = a.alt < low[m] ? a.alt : low[m];
+        const bool back = fabs(signed16(a.bank)) > 16384;
+        if (back) over = 1;
+        if (over && !back && signed16(a.pitch) >= 0) break;
+      }
+      after[m] = a.ending ? 0 : a.alt;
+      if (a.ending) low[m] = 0;
+    }
+    printf("  %d kt: %5d %5d, %5d %5d\n", v, low[0], after[0], low[1], after[1]);
+    holds("a loop from 10,000 feet comes out well above the ground", low[1] > 1400);
+  }
+
+  // Rough air: small, smooth, about nothing on average, calmer high up, none on the ground; the flight never knows.
+  s = start(0, 450, 800);
+  double most[2] = { 0 }, mean = 0, jump = 0, was_bank = flight_bumps(&s).bank;
+  for (int high = 0; high < 2; high++) for (s.tick = 0; s.tick < 60000; s.tick++) {
+    s.alt = high ? 9000 : 800;
+    const Bumps b = flight_bumps(&s);
+    most[high] = fmax(most[high], fabs(b.bank));
+    if (!high) { mean += b.bank / 60000; if (s.tick) jump = fmax(jump, fabs(b.bank - was_bank)); }
+    was_bank = b.bank;
+    if (fabs(b.pitch) > 0.4 || fabs(b.heading) > 0.2) { holds("the nose is hardly shaken", false); break; }
+  }
+  printf("rough air, 10 minutes: bank up to %.2f degrees low down, %.2f high up; mean %.3f; at most %.3f in 1/100 s\n", most[0], most[1], mean, jump);
+  holds("rough air is mild and smooth", most[0] > 0.6 && most[0] < 1.8 && most[1] < 0.7 && fabs(mean) < 0.05 && jump < 0.12);
+  s.alt = 20;
+  holds("none on the ground", flight_bumps(&s).bank == 0);
+
+  // God mode: the gear up, crooked and nose first, but on the runway: it stays down and stops, in either model.
+  for (int m = 0; m < 2; m++) {
+    FlightState a = flight_start(&tables, true, 2, -1);
+    a.alt = 60; a.speed = 1500; a.pitch = 0x10000 - 2600; a.bank = 1500; a.auto_ = 1; a.modes = 2; a.throttle = 0; a.devices = 0;
+    int down = 0;
+    for (int i = 0; i < 20 * SECOND; i++) {
+      const FlightState was = a;
+      a = step(m, a, NONE);
+      assist_flight(&a, &was);
+      if (a.alt == 20) down = 1;
+      if (down) holds("god mode: down is down", a.alt == 20 && !a.ending);
+    }
+    holds("god mode: it stops", down && !a.speed);
+  }
 
   // Take-off, and a landing braked to a stop: the original's rules.
   const FlightEvent go[] = { { EVENT_BRAKE, 0 }, { EVENT_FULL, 0 } };

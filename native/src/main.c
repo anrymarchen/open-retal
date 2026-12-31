@@ -453,6 +453,10 @@ static void simulate(Game_ *g, double ms, Actions act) {
       if (fight.repaired) sound_event(sound, &(SoundEvent){ .kind = SOUND_BEEP }); // B2DB
     }
     if (g->god || g->ammo || (g->fly.mission && g->settings.value[SET_UNLOCK])) g->extras = true;
+    if (g->god && g->now.ending && g->now.reason == REASON_RUNWAY) {
+      snprintf(g->hint, sizeof g->hint, "GOD MODE: NOT ON A RUNWAY, BACK INTO THE AIR");
+      g->hint_until = g->ticks_flown + HINT_TICKS;
+    }
     if (g->god) assist_flight(&g->now, &g->before);
     if (g->now.alt > 20) g->flown = true; // 953D
     if (!g->done_at && g->ticks_flown / GOALS_TICKS != (g->ticks_flown - ticks) / GOALS_TICKS && goals_met(g)) {
@@ -480,9 +484,18 @@ static Pose between(Pose a, Pose b, double t) {
   return p;
 }
 
+// The pose for the picture: the advanced flight's rough air shakes it.
+static Pose shaken(const Game_ *g, const FlightState *s) {
+  Pose p = flight_pose(s);
+  if (!g->settings.value[SET_MODEL] || g->chute) return p;
+  const Bumps b = flight_bumps(s);
+  p.bank += b.bank; p.pitch += b.pitch; p.heading += b.heading;
+  return p;
+}
+
 static Scene scene_of(const Game_ *g) {
   const Pose p = g->now.ending ? flight_pose(&g->now)
-    : between(flight_pose(&g->before), flight_pose(&g->now), g->original_flight ? 1 : fmin(1, g->waiting / STEP_MS));
+    : between(shaken(g, &g->before), shaken(g, &g->now), g->original_flight ? 1 : fmin(1, g->waiting / STEP_MS));
   Scene s = {
     .theatre = p.theatre, .eye = { p.x, p.z, p.altitude, p.heading, p.pitch, p.bank }, .speed = p.speed, .g = p.g,
     .throttle = p.throttle, .fuel = p.fuel, .fuel_left = p.fuel_left, .stall = p.stall, .gear = p.gear, .gear_out = (g->gear_ticks * GEAR_STEPS + GEAR_TICKS - 1) / GEAR_TICKS, .flaps = p.flaps,

@@ -4,6 +4,15 @@ enum { SAFE_ALTITUDE = 200 }; // high enough to pull away from the ground
 
 void assist_flight(FlightState *now, const FlightState *before) {
   if (!now->ending || now->reason == REASON_NUKED) return;
+  if (now->reason >= REASON_BANK && now->reason <= REASON_OVERSPEED) { // on a runway, only not well
+    if (now->reason == REASON_PITCH) now->pitch = 0;
+    now->devices = (now->devices & 0xff) | 0x0200; // the gear down and whole
+    now->bank = now->groundBank = 0;
+    now->auto_ |= 0x10; // landed
+    now->ending = 0;
+    now->reason = REASON_NONE;
+    return;
+  }
   *now = *before;
   now->ending = 0;
   now->reason = REASON_NONE;

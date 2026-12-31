@@ -14,7 +14,18 @@ static const double
   HEIGHT_HELD = 0.55, // the share of the lift lost by a bank that the game gives back: 1 is all of it, 0 none
   HELD_TO = 60,       // degrees of bank up to which it gives that much; from there to 90 ever less
   NOSE_SINKS = 1.5,   // degrees the nose drops by itself on the way to a bank of 90; half of it by 60
+  LOOP_SPEED = 300,   // knots: on the way over and down in a loop a pull turns the nose as if the plane were no faster,
+                      // or full throttle makes the lower half far wider than the upper one and it ends in the ground
   LEVELLING = 2.0;    // how firmly the wings and the nose settle at level, for L and the autopilot; more is firmer
+
+// Rough air (flight_bumps): the most it shakes the plane, in degrees, slow rocking and quick jolts; how often a second.
+static const struct Shake { double slow, slow_rate, quick, quick_rate; }
+  SHAKE_BANK = { 1.2, 0.6, 0.5, 2.6 }, SHAKE_NOSE = { 0.20, 0.8, 0.14, 3.1 }, SHAKE_HEADING = { 0.12, 0.5, 0.05, 2.2 };
+static const double
+  ROUGH_LOW = 1.0, ROUGH_HIGH = 0.35, // all of it up to LOW_AIR units of height (4 feet each), so much from HIGH_AIR on
+  LOW_AIR = 1000, HIGH_AIR = 6000,
+  CALM = 0.25,                        // between the gusts, which come and go every so many seconds
+  GUSTS = 7;
 
 // ---- The original's numbers (flight.c) -------------------------------------------------------------
 #define PI 3.14159265358979323846
@@ -130,7 +141,10 @@ static void fly(const FlightTables *tables, FlightState *s, int keys, bool more,
   const double c = cosine(bank), level = 1 - ease(40, 50, fabs(pitch) * 180 / HALF);
   const double steep = ease(40, 50, acos(fmin(1, fabs(c))) * 180 / PI);
   double heading = angle_of(s->heading, air->heading_rest);
-  pitch += (double)air->pull * (1 - 0.75 * steep * level) * c * 128 / fmax(s->speed, 2000) + (double)air->nod;
+  // In a loop: on the back, or the nose well below the horizon, and pulling. Level flight and turns keep the original's rate.
+  const double loop = air->pull > 0 ? fmax(ease(0, 0.5, -c), ease(10, 25, -pitch * 180 / HALF) * ease(0.5, 0.8, fabs(c))) : 0;
+  const double slowed = s->speed + (fmin(s->speed, LOOP_SPEED * 8) - s->speed) * loop;
+  pitch += (double)air->pull * (1 - 0.75 * steep * level) * c * 128 / fmax(slowed, 2000) + (double)air->nod;
   if (stalled && pitch <= -QUARTER + 1) { heading += bank; bank = 0; pitch = -QUARTER + 1; }
   if (fabs(pitch) > QUARTER) { // over the vertical
     pitch = (pitch > 0 ? HALF : -HALF) - pitch;
@@ -219,4 +233,27 @@ FlightState flight_advance_advanced(const FlightTables *tables, const FlightStat
     left--;
   }
   return s;
+}
+
+// ---- Rough air -------------------------------------------------------------------------------------
+// A smooth curve through random points from -1 to 1, one a unit of t; which: another curve.
+static double point(int64_t i, uint32_t which) {
+  uint32_t h = (uint32_t)i * 0x9e3779b1u ^ which * 0x85ebca6bu;
+  h ^= h >> 15; h *= 0x2c1b3c6du; h ^= h >> 12; h *= 0x297a2d39u; h ^= h >> 15;
+  return h / 2147483647.5 - 1;
+}
+static double wander(double t, uint32_t which) {
+  const double from = floor(t), a = point((int64_t)from, which), b = point((int64_t)from + 1, which);
+  return a + (b - a) * ease(0, 1, t - from);
+}
+static double shake(const struct Shake *k, double t, uint32_t which) {
+  return k->slow * wander(t * 2 * k->slow_rate, which) + k->quick * wander(t * 2 * k->quick_rate, which + 1); // two points a swing
+}
+
+Bumps flight_bumps(const FlightState *s) {
+  const double t = s->tick * TICK, height = s->alt;
+  const double rough = (ROUGH_LOW + (ROUGH_HIGH - ROUGH_LOW) * ease(LOW_AIR, HIGH_AIR, height))
+    * ease(GROUND, 120, height) * ease(80 * 8, 300 * 8, s->speed)  // none on the wheels, little when slow
+    * (CALM + (1 - CALM) * ease(-0.5, 0.8, wander(t / GUSTS, 7)));
+  return (Bumps){ rough * shake(&SHAKE_BANK, t, 1), rough * shake(&SHAKE_NOSE, t, 3), rough * shake(&SHAKE_HEADING, t, 5) };
 }
