@@ -67,7 +67,7 @@ int main(void) {
   menu_debrief(&M, &S, &(FlightResult){ .id = 4, .success = true, .ending = ENDING_LANDED, .score = 6000, .kills = 2 });
   CHECK(S.screen == SCREEN_DEBRIEF && !S.mission && S.progress.completed == 1 && S.progress.score == 300);
 
-  char text[2048];
+  static char text[SAVE_ROOM];
   // With the launcher's Extras: the mission counts, the score does not, and the pilot is barred, also once saved.
   T = S;
   menu_debrief(&M, &T, &(FlightResult){ .success = true, .ending = ENDING_LANDED, .score = 900, .kills = 2, .extras = true });
@@ -85,6 +85,24 @@ int main(void) {
   CHECK(menu_save(&S, text, sizeof text) == strlen(text));
   menu_restore(&M, &T, text);
   CHECK(!strcmp(T.name, "A") && T.theatre == 1 && T.load.counts[0] == 1 && T.progress.score == 300 && T.progress.done_count == 1 && T.progress.luck == LUCK_START + 1);
+
+  // A second pilot starts afresh, the first stays on file, also once saved; his name brings him back.
+  T = S;
+  S.screen = SCREEN_MAIN;
+  digit(1);
+  menu_press(&M, &S, (MenuKey){ .kind = MK_OTHER, .ch = 'b' });
+  menu_press(&M, &S, (MenuKey){ .kind = MK_ENTER });
+  menu_press(&M, &S, (MenuKey){ .kind = MK_Y });
+  CHECK(!strcmp(S.name, "B") && !S.progress.score && S.other_count == 1);
+  menu_save(&S, text, sizeof text);
+  menu_restore(&M, &S, text);
+  CHECK(!strcmp(S.name, "B") && !S.progress.score && S.other_count == 1 && S.others[0].progress.score == 300 && S.others[0].rank == T.rank);
+  S.screen = SCREEN_MAIN;
+  digit(1);
+  menu_press(&M, &S, (MenuKey){ .kind = MK_FUNCTION, .number = 6 });
+  menu_press(&M, &S, (MenuKey){ .kind = MK_ENTER });
+  CHECK(S.screen == SCREEN_FILE_OK && !strcmp(S.name, "A") && S.progress.score == 300 && S.other_count == 1 && !strcmp(S.others[0].name, "B"));
+  S = T;
 
   // Killed by the cruise missile in god mode: the file and the mission stay, to try again.
   T = S, T.mission = 4;

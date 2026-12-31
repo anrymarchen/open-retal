@@ -86,6 +86,41 @@ static void set_name(MenuState *s, const char *name) {
   memcpy(s->name, copy, sizeof copy);
 }
 
+// The enrolment screen opens on the pilot flying.
+static void enrol(MenuState *s) {
+  snprintf(s->filed, sizeof s->filed, "%s", s->name);
+  s->filed_rank = s->rank;
+  s->offered = true;
+  s->screen = SCREEN_ENROL;
+}
+
+static int on_file(const MenuState *s, const char *name) {
+  for (int i = 0; i < s->other_count; i++) if (!strcmp(s->others[i].name, name)) return i;
+  return -1;
+}
+
+// Puts the pilot who was flying on file; false when there is no room. The program's own needs a file only once he has flown.
+static bool put_away(const MenuData *menu, MenuState *s) {
+  const Progress *p = &s->progress;
+  if (!s->filed[0] || (!strcmp(s->filed, menu->default_pilot) && !p->score && !p->kills && !p->completed)) return true;
+  if (s->other_count == PILOTS_MAX) return false;
+  PilotFile *f = &s->others[s->other_count++];
+  *f = (PilotFile){ .rank = s->filed_rank, .progress = *p };
+  snprintf(f->name, sizeof f->name, "%s", s->filed);
+  return true;
+}
+
+// Takes a pilot on file, and puts the one who was flying in his place.
+static void take_over(const MenuData *menu, MenuState *s, int i) {
+  const PilotFile f = s->others[i];
+  memmove(&s->others[i], &s->others[i + 1], (size_t)(s->other_count - i - 1) * sizeof f);
+  s->other_count--;
+  put_away(menu, s);
+  s->rank = f.rank;
+  s->progress = f.progress;
+  s->mission = 0;
+}
+
 // The missions of the list: the stage's that the rank allows, or with everything unlocked all of the chosen phase's.
 static int listed(const MenuData *menu, const MenuState *s, int ids[OFFERED_MAX]) {
   if (!s->unlocked) return campaign_offered(&menu->campaign, s->theatre, &s->progress, s->rank, ids);
@@ -119,12 +154,17 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
     case SCREEN_MOUNTAIN: TO(SCREEN_COMMAND);
     case SCREEN_COMMAND: // as the original, the pilot is asked for at every start
       if (!s->name[0]) set_name(s, menu->default_pilot); // the original's own pilot is there to take
-      snprintf(s->filed, sizeof s->filed, "%s", s->name);
-      s->offered = true;
-      TO(SCREEN_ENROL);
+      enrol(s);
+      return fly;
     case SCREEN_ENROL: {
       if (key.kind == MK_FUNCTION && key.number >= 1 && key.number <= 5) s->rank = key.number - 1;
-      else if (back) {
+      else if (key.kind == MK_FUNCTION && key.number == 6 && s->other_count) { // ours: the next pilot on file
+        const int i = on_file(s, s->name) + 1;
+        set_name(s, i < s->other_count ? s->others[i].name : s->filed);
+        s->rank = i < s->other_count ? s->others[i].rank : s->filed_rank;
+        s->offered = true;
+      } else if (back) { // nobody else after all
+        if (s->filed[0]) { set_name(s, s->filed); s->rank = s->filed_rank; }
         set_name(s, s->name);
         if (!s->name[0]) set_name(s, menu->default_pilot);
         TO(SCREEN_MAIN);
@@ -132,7 +172,11 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
         if (!s->name[strspn(s->name, " ")]) return fly;
         set_name(s, s->name);
         // A pilot on file needs no asking; a new one does.
-        TO(strcmp(s->name, s->filed) ? SCREEN_CONFIRM : SCREEN_FILE_OK);
+        if (!strcmp(s->name, s->filed)) TO(SCREEN_FILE_OK);
+        const int i = on_file(s, s->name);
+        if (i < 0) TO(SCREEN_CONFIRM);
+        take_over(menu, s, i);
+        TO(SCREEN_FILE_OK);
       } else if (key.kind == MK_BACKSPACE) {
         s->offered = false;
         if (s->name[0]) s->name[strlen(s->name) - 1] = 0;
@@ -151,13 +195,18 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
       return fly;
     }
     case SCREEN_CONFIRM:
-      if (key.kind == MK_Y) { set_name(s, s->name); s->progress.barred = false; TO(SCREEN_MAIN); } // another pilot
+      if (key.kind == MK_Y) { // another pilot, with a file of his own
+        if (!put_away(menu, s)) { set_name(s, s->filed); s->rank = s->filed_rank; TO(SCREEN_ENROL); }
+        s->progress = (Progress){ .service = SERVICE_START, .luck = LUCK_START };
+        s->mission = 0;
+        TO(SCREEN_MAIN);
+      }
       if (key.kind == MK_N || back) { set_name(s, s->filed); s->offered = true; TO(SCREEN_ENROL); }
       return fly;
     case SCREEN_FILE_OK: TO(SCREEN_MAIN);
     case SCREEN_MAIN:
       if (back) TO(SCREEN_QUIT);
-      if (n == 1) { snprintf(s->filed, sizeof s->filed, "%s", s->name); s->offered = true; TO(SCREEN_ENROL); }
+      if (n == 1) { enrol(s); return fly; }
       if (n == 2) TO(SCREEN_THEATRE);
       if (n == 3) TO(SCREEN_PLANE);
       if (n == 4) TO(SCREEN_ARM);
@@ -414,21 +463,25 @@ static void armament(Ink *k, const MenuState *s) {
 
 static void best_pilots(Ink *k, const MenuState *s) {
   const MenuData *m = k->menu;
-  Pilot table[TOP_PILOTS + 1];
+  Pilot table[TOP_PILOTS + 1 + PILOTS_MAX];
   int count = 0;
-  for (int i = 0; i <= TOP_PILOTS; i++) {
+  for (int i = 0; i <= TOP_PILOTS + s->other_count; i++) {
     Pilot p;
     if (i < TOP_PILOTS) p = m->pilots[i];
-    else if (s->progress.score && !s->progress.barred) {
+    else if (i > TOP_PILOTS && s->others[i - TOP_PILOTS - 1].progress.score && !s->others[i - TOP_PILOTS - 1].progress.barred) {
+      const PilotFile *f = &s->others[i - TOP_PILOTS - 1];
+      p = (Pilot){ .score = f->progress.score, .rank = f->rank };
+      snprintf(p.name, sizeof p.name, "%s", f->name);
+    } else if (i == TOP_PILOTS && s->progress.score && !s->progress.barred) {
       p = (Pilot){ .score = s->progress.score, .rank = s->rank };
       snprintf(p.name, sizeof p.name, "%s", s->name);
-    } else break;
+    } else continue;
     int at = count++; // after every pilot with as many points
     while (at && table[at - 1].score < p.score) { table[at] = table[at - 1]; at--; }
     table[at] = p;
   }
   bold(k, m->words.top_title, 80, 18);
-  for (int i = 0; i < count; i++) {
+  for (int i = 0; i < count && i <= TOP_PILOTS; i++) {
     const Pilot *p = &table[i];
     const int y = 44 + 15 * i;
     const char *rank = p->rank >= 0 && p->rank < 5 ? m->words.ranks[p->rank] : "";
@@ -620,18 +673,24 @@ size_t menu_save(const MenuState *state, char *text, size_t room) {
   // A closed file is gone at once, while the outcome still shows it: leaving the game there saves nobody.
   MenuState after = *state;
   if (after.verdict.closed) strike_off(&after);
+  // A name half typed is nobody's yet.
+  if ((after.screen == SCREEN_ENROL || after.screen == SCREEN_CONFIRM) && after.filed[0]) { set_name(&after, after.filed); after.rank = after.filed_rank; }
   const MenuState *s = &after;
   size_t n = 0;
 #define PUT(...) do { if (n < room) n += (size_t)snprintf(text + n, room - n, __VA_ARGS__); } while (0)
-  const Progress *p = &s->progress;
   PUT("openretal-menu 1\nname %s\nrank %d\ntheatre %d\nplane %d\nstations", s->name, s->rank, s->theatre, s->plane);
   for (int i = 0; i < STATIONS; i++) PUT(" %d %d", s->load.stations[i].weapon, s->load.stations[i].count);
-  PUT("\nstage %d %d %d %d\ndone", p->stage[0], p->stage[1], p->stage[2], p->stage[3]);
+  PUT("\n");
+  for (int f = -1; f < s->other_count; f++) {
+  const Progress *p = f < 0 ? &s->progress : &s->others[f].progress;
+  if (f >= 0) PUT("pilot %s\nrank %d\n", s->others[f].name, s->others[f].rank);
+  PUT("stage %d %d %d %d\ndone", p->stage[0], p->stage[1], p->stage[2], p->stage[3]);
   for (int i = 0; i < p->done_count; i++) PUT(" %d", p->done[i]);
   PUT("\nawards");
   for (int i = 0; i < p->award_count; i++) PUT(" %d", p->awards[i]);
   if (p->barred) PUT("\nbarred 1");
   PUT("\ncompleted %d\nkills %d\nscore %d\nservice %d\nluck %d\n", p->completed, p->kills, p->score, p->service, p->luck);
+  }
 #undef PUT
   return n < room ? n : room - 1;
 }
@@ -655,6 +714,7 @@ void menu_restore(const MenuData *menu, MenuState *s, const char *text) {
   const size_t title = text ? strcspn(text, "\n") : 0;
   if (title < 7 || strncmp(text + title - 7, "-menu 1", 7)) return;
   Progress *p = &s->progress;
+  int *rank = &s->rank;
   for (const char *at = text + title + (text[title] == '\n'); *at; ) {
     const size_t len = strcspn(at, "\r\n");
     char line[700], key[16] = "";
@@ -664,18 +724,24 @@ void menu_restore(const MenuData *menu, MenuState *s, const char *text) {
     int used = 0, v[MISSIONS];
     if (sscanf(line, "%15s%n", key, &used) != 1) continue;
     const char *rest = line + used;
-    if (!strcmp(key, "name")) {
+    if (!strcmp(key, "name") || !strcmp(key, "pilot")) { // pilot: what follows is of another on file
       char name[NAME_LENGTH + 1];
       int n = 0;
       for (const char *c = rest + (*rest == ' '); *c && n < NAME_LENGTH; c++)
         if ((*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == ' ' || *c == '.' || *c == '\'') name[n++] = *c;
       name[n] = 0;
-      set_name(s, name);
+      if (key[0] == 'n') { set_name(s, name); continue; }
+      if (s->other_count == PILOTS_MAX) break;
+      PilotFile *f = &s->others[s->other_count++];
+      *f = (PilotFile){ .progress = { .service = SERVICE_START, .luck = LUCK_START } };
+      memcpy(f->name, name, (size_t)n + 1);
+      p = &f->progress;
+      rank = &f->rank;
       continue;
     }
     const int count = numbers(rest, v, MISSIONS);
     const int first = count ? v[0] : -1;
-    if (!strcmp(key, "rank") && first >= 0 && first < 5) s->rank = first;
+    if (!strcmp(key, "rank") && first >= 0 && first < 5) *rank = first;
     else if (!strcmp(key, "theatre") && first >= 0 && first < THEATRE_COUNT) s->theatre = first;
     else if (!strcmp(key, "plane") && first >= 0 && first < 2) s->plane = first;
     else if (!strcmp(key, "stations") && count == 2 * STATIONS) {
@@ -692,5 +758,9 @@ void menu_restore(const MenuData *menu, MenuState *s, const char *text) {
     else if (!strcmp(key, "service") && count) p->service = first;
     else if (!strcmp(key, "luck") && count) p->luck = first;
   }
-  campaign_check(p);
+  campaign_check(&s->progress);
+  for (int i = 0; i < s->other_count; i++) {
+    campaign_check(&s->others[i].progress);
+    if (!s->others[i].name[0]) s->others[i--] = s->others[--s->other_count];
+  }
 }

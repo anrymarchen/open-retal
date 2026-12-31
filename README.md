@@ -71,6 +71,9 @@ has to change. More in [docs/releases.md](docs/releases.md).
 | Tab | change the picture | O | mission hint, if turned on |
 | P | pause | Esc | eject. Think first. |
 
+Up to 32 pilots can be on file. On the enrolment screen type a new name for a new pilot, or a known one to bring that
+pilot back; F6 goes through the pilots on file.
+
 ## From the terminal
 
 You don't need any of this to play: the game starts in the enhanced look, and Tab changes it. On macOS and Linux, which

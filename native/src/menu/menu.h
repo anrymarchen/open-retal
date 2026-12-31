@@ -74,6 +74,10 @@ typedef enum {
   SCREEN_ENDING, SCREEN_ENDING_HALF, SCREEN_ENDING_TOLD // the end of a war: its picture, then one part of its words, then both
 } MenuScreen;
 
+// A pilot on file who is not the one flying.
+typedef struct { char name[NAME_LENGTH + 3]; int rank; Progress progress; } PilotFile;
+enum { PILOTS_MAX = 32, SAVE_ROOM = 32768 }; // room for menu_save's text
+
 typedef struct {
   MenuScreen screen;
   char name[NAME_LENGTH + 3]; // the program's own pilot is a letter or two longer
@@ -81,6 +85,9 @@ typedef struct {
   Load load;
   const char *note; // or NULL
   char filed[NAME_LENGTH + 3]; // the pilot on file when the enrolment screen was opened
+  int filed_rank;
+  PilotFile others[PILOTS_MAX];
+  int other_count;
   // Not kept: any phase of the war may be flown, whatever the rank. phase from 0; one past a theatre's last is its last.
   bool unlocked;
   int phase;

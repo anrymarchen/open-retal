@@ -63,7 +63,7 @@ bool front_open(const Game *game, const char *root, char *error, size_t error_si
 }
 
 static void keep(void) {
-  char text[2048];
+  static char text[SAVE_ROOM];
   const size_t n = menu_save(&state, text, sizeof text);
   const char *path = saved_path();
   if (!path || !SDL_SaveFile(path, text, n)) SDL_Log("Progress could not be saved: %s", SDL_GetError());
