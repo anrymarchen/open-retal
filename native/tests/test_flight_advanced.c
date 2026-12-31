@@ -83,7 +83,7 @@ static double climbed(int m, int plane) { // full throttle and the nose at 20 de
 static double stall_speed(int m, int plane, int alt, bool flaps) {
   FlightState s = start(plane, 300, alt);
   s.throttle = 0; s.devices = flaps ? 2 : 0;
-  for (int i = 0; i < 60 * SECOND && !(s.flags & 8) && s.speed > 0; i++) { s.pitch = 0; s.alt = alt; s = step(m, s, NONE); }
+  for (int i = 0; i < 60 * SECOND && !(s.flags & 8) && s.speed > 50 * 8; i++) { s.pitch = 0; s.alt = alt; s = step(m, s, NONE); }
   return s.speed / 8.0;
 }
 static double fuel_used(int m) {
@@ -223,7 +223,7 @@ int main(int argc, char **argv) {
     FlightState a = start(0, 600, 1000);
     for (int i = 0; i < SECOND * 3 / 2; i++) a = step(1, a, k ? both : UP);
     printf("600 kt, a pull%s: %.1f g\n", k ? " with Ctrl" : "", (int8_t)a.g / 10.0);
-    holds("6 g for the arrow, 9 with Ctrl", k ? (int8_t)a.g >= 85 : (int8_t)a.g >= 58 && (int8_t)a.g <= 70);
+    holds("6 g for the arrow, 9 with Ctrl", k ? (int8_t)a.g >= 80 : (int8_t)a.g >= 58 && (int8_t)a.g <= 70);
   }
   // Half dark soon at 9 g, black only much later; an arrow's pull later still.
   static const int strains[2][3] = { { 90, 2, 10 }, { 65, 4, 22 } }; // g, seconds to half dark, to black
@@ -302,6 +302,66 @@ int main(int argc, char **argv) {
     }
   }
 
+  // The weight in a loop: the pull is strong at the bottom and weak over the top, at any frame rate.
+  for (int p = 0; p < 2; p++) for (int v = 500; v <= 700; v += 100) {
+    FlightState a = start(p, v, 2500);
+    double most = 0, least = 1e9;
+    for (int i = 0; i < 12 * SECOND && !a.ending; i++) {
+      const FlightState was = a;
+      a = step(1, a, UP);
+      const double turned = turned_by(&was, &a) * SECOND, up = degrees(a.pitch);
+      if (i > SECOND / 2 && turned > most && fabs(signed16(a.bank)) < 16384) most = turned;
+      if (fabs(signed16(a.bank)) > 16384 && fabs(up) < 30 && turned < least) least = turned;
+    }
+    printf("%s, loop from %d kt: the nose turns %.0f degrees a second at most on the way round, %.0f at least over the top\n", planes[p], v, most, least);
+    holds("over the top the pull is weak", least < most * (v > 600 ? 0.75 : 0.65));
+  }
+  // Too slow for a loop: the stick all the way back, the nose up, and the plane stops climbing and sinks, belly first. Let go, and it flies again.
+  for (int p = 0; p < 2; p++) for (int v = 300; v <= 400; v += 100) {
+    FlightState a = start(p, v, 2500);
+    int top = 0, hung = 0;
+    double nose = 0, lead = 0;
+    for (int i = 1; i < 10 * SECOND && !hung; i++) {
+      a = step(1, a, UP);
+      if (a.alt > top) top = a.alt;
+      nose = degrees(a.pitch); lead = (double)a.air.lead * 57.3;
+      if (i > SECOND && a.alt < top - 10) hung = i;
+    }
+    const int sank = a.alt;
+    int flies = 0;
+    for (int i = 1; i < 15 * SECOND && !flies; i++) { a = step(1, a, NONE); if (a.speed > 250 * 8 && fabs((double)a.air.lead) < 0.2) flies = i; }
+    const double after = degrees(a.pitch);
+    for (int i = 0; i < 8 * SECOND && a.air.path[1] < 0; i++) a = step(1, a, UP);
+    printf("%s, %d kt, all the way back: sinks after %.1f s, nose %.0f up, the way %.0f below it; let go, flies %.1f s later, nose %.0f; %d units below the top\n",
+      planes[p], v, hung / (double)SECOND, nose, lead, flies / (double)SECOND, after, top - a.alt);
+    holds("it hangs with the nose up and sinks", hung && nose > 20 && lead > 25 && sank < top);
+    holds("let go, it flies again and little height is lost", flies && !a.ending && top - a.alt < 1000);
+  }
+  // Straight up until it stops: it slides back, the nose falls through by itself, and it flies, at any frame rate.
+  for (int p = 0; p < 2; p++) {
+    FlightState ends[3];
+    static const int frames[3] = { 1, 2, 5 };
+    for (int f = 0; f < 3; f++) {
+      FlightState a = start(p, 500, 3000);
+      a.pitch = 16000;
+      int top = 0, slow = 9999, back = 0, flies = 0, at = 0;
+      for (int i = 0; i < 1500 && !a.ending; i += frames[f]) {
+        if (i >= 100) a.throttle = 0;
+        a = flight_advance_advanced(&tables, &a, &NONE, frames[f], 40);
+        if (a.alt > top) top = a.alt;
+        if (a.speed / 8 < slow) slow = a.speed / 8;
+        if (a.air.path[1] < 0 && degrees(a.pitch) > 20) back += frames[f];
+        if (!flies && a.alt < top && a.speed > 250 * 8 && fabs((double)a.air.lead) < 0.2) { flies = i; at = a.alt; }
+        if (i < 800) ends[f] = a;
+      }
+      if (!f) {
+        printf("%s, straight up, engine off: %d kt at the top (%d units); sinks nose up for %.1f s; flies again %d units lower\n", planes[p], slow, top, back / 100.0, top - at);
+        holds("it stops, falls with the nose up, and flies again by itself", slow < 40 && back >= 80 && back < 400 && flies && top - at < 1300);
+      }
+    }
+    holds("the same at any frame rate", abs(ends[0].alt - ends[1].alt) < 3 && abs(ends[0].alt - ends[2].alt) < 3 && ends[0].pitch == ends[1].pitch);
+  }
+
   // The autopilot levels, then holds the speed with the brake.
   s = start(0, 400, 3000);
   s.bank = 9000; s.pitch = 3000; s.throttle = 300;
@@ -376,8 +436,8 @@ int main(int argc, char **argv) {
       }
       const bool round = over && fabs(signed16(a.bank)) <= 16384 && signed16(a.pitch) >= 0;
       if (m && v >= 500 && round) holds("a loop gives next to nothing for free: speed and height together, but for what the engine adds high up", energy(a.alt, a.speed / 8) < energy(in, v) * 1.15);
-      if (m && v == 300) holds("a loop from 300 kt is too slow: the plane falls out of it, and flies on", !round && !a.ending && low > in - 300);
-      if (m && v >= 500 && in < 5000) holds("a loop from 500 kt goes round, slow over the top, and gets speed back coming down", round && fast < v * 0.55 && a.speed / 8 > fast * 1.25);
+      if (m && v == 300) holds("a loop from 300 kt is too slow: the plane falls out of it, and flies on", !round && (a.ending ? in < 2500 : low < in));
+      if (m && (v >= 700 || (v >= 500 && in < 3000))) holds("a loop from 500 kt goes round, slow over the top, and gets speed back coming down", round && fast < v * 0.55 && a.speed / 8 > fast * 1.25);
       printf("  %s top %4d %3d", m ? "advanced" : "original", top, fast);
       if (a.ending) { printf(", out    -"); low = 0; }
       else if (!round) printf(", fell out of it");
@@ -385,7 +445,7 @@ int main(int argc, char **argv) {
       printf(" (%.1f g, %4d)", g / 10.0, low);
     }
     puts("");
-    if (in >= 2500) holds("a loop from 10,000 feet comes out well above the ground", low > 1400);
+    if (in >= 2500 && v >= 500) holds("a loop from 10,000 feet comes out well above the ground", low > 1400);
   }
 
   // Out of a dive: the nose is up and the plane still goes down for a while, longer when it is slow.

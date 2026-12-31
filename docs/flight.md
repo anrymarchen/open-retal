@@ -292,9 +292,27 @@ from 500 kt on, turn with a pull at 400 kt (up to 16% less), climb and sink with
 brake, fuel, damage, speed hold. **Not the same, for it would not be real:** its nose rate below 500 kt (at 300 kt it gives 60 degrees a
 second), and a turn that is as quick at any speed. Ours is slower when fast and when slow.
 
-**Loops** from 10,000 feet (2520 units), full throttle, only pulling: from 500 kt 148 kt over the top at 3650 units, out at 1900 with
-524 kt; from 700 kt 244 at 4770, out at 2670. From 400 kt and less the plane does not get round. Out of a dive of 60 degrees at 500 kt it
-takes 1230 units with an arrow and 900 with Ctrl. The original gains speed in a loop, and from 400 kt on ends in the ground.
+**The weight in a loop** (owner: "have nose pointed up, can no longer pull"; no scripted event, all of it comes from the forces):
+- The tail turns the nose by the square of the speed too, so slow, the nose comes round late, and the way of the plane parts from it.
+  Beyond 30 to 50 degrees between them the wings let go and the engine, fed from below, gives 30% less. The plane then stops
+  climbing and falls belly first with its nose up, until the air from below turns the nose down.
+- Before this the nose was tied to the way of the plane: near the top at 200 kt gravity itself turned both, and the picture went
+  round as fast there as at the bottom.
+
+A full arrow at full throttle from 10,000 feet (2500 units), F-22; nose rate in degrees a second:
+
+| From | What happens |
+|---|---|
+| 300 kt | the nose stops at 38 degrees; 4 s in, the plane sinks |
+| 400 kt | the nose stops at about 60; near 11,700 feet the plane hangs, then falls nose up |
+| 500 kt | just round: 55 at the bottom, nearly standing on its back at 14,000 feet, out at 7,000 |
+| 600 kt | clean: 22 over the top |
+| 700 kt | clean: 32 over the top |
+
+Letting go of the stick is the whole recovery: from the hang at 300 and 400 kt the plane flies again in under 3 s, 600 and 3650 feet below
+its top once pulled level. Straight up with the engine off it stops, slides back nose up for 1.5 s, and is flying after 3900 feet; pulled
+level, 8600. It stays in the dive it recovers into, as a let-go stick keeps the slope everywhere else.
+The original gains speed in a loop, and from 400 kt on ends in the ground.
 
 **Also:**
 - Rates build up and die away exponentially. (The original has a ramp of its own: 0.38 s to full roll, half of that back.)
@@ -324,8 +342,8 @@ the stick, half the rate, for the pull in a turn too; all the way is the same as
 the joystick code, not here. On the ground, still the original's step, a stick counts as an arrow from half way on. The classic model
 knows only arrows.
 
-**State.** `FlightState.air` holds what whole numbers cannot: roll rate, pull, lift, the nose's lead over the way of the plane, and the
-fractions of the three angles. All zeros mean settled, so whoever sets the plane down somewhere (start, god mode, the ground) clears it.
+**State.** `FlightState.air` holds what whole numbers cannot: roll rate, pull, lift, how far the nose is above and beside the way of the
+plane, and the fractions of the three angles. All zeros mean settled, so whoever sets the plane down somewhere (start, god mode, the ground) clears it.
 All other fields keep the original's meaning and stay the truth: the position is added to in 16.16 as ever, and an angle set from outside is taken.
 The step in the air is always 1/100 s, so the flight is the same to the bit however the frames cut the time.
 The setting "Turn speed" is the original's and does nothing here.
