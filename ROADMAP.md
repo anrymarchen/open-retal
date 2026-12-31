@@ -39,6 +39,17 @@ rate, stay the same. It is as easy to fly as the original, or easier because mor
 
 Order: inertia and bank first, for the owner to fly; then the landing; turbulence last.
 
+## Version 0.8.5 (the owner's list, 2026-12-31; not complete yet)
+
+- **Planes that break up**: debris, explosions in the air, wreckage on the ground.
+- **Ground objects that break up**: debris; tanks explode with their turrets flying off.
+- **Network play** for two, on the home network. The decisions so far are under "Network play" below.
+- Wished for earlier, no version yet: moving parts on ground vehicles; collision hitboxes and cannon fire as gameplay options.
+
+Proposed: debris is only to be seen. It hits nothing and scores nothing, so the rules stay the original's and two computers in a network game
+need not agree on every piece. As visual options it goes to Picture, Advanced, and is off in the original look. The debris comes
+first: both kinds share the same flying pieces. Network play is the big one and would be built and tested on its own.
+
 ## Goal
 
 1. **Faithful port first:** the DOS game running natively on Windows, looking and playing like the original.
