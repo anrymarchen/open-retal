@@ -93,9 +93,10 @@ typedef struct {
   int own_count;
 } Mission;
 // group 0 is the quick mission. img: X.EXE without its header for the vehicles' routes, or NULL.
-void mission_open(Mission *m, const ClassicData *data, int theatre, int group, const Bytes *img);
+// battle: where the war's tank battle is, or NULL.
+void mission_open(Mission *m, const ClassicData *data, int theatre, int group, const Bytes *img, const int battle[2]);
 // The same with the routes given.
-void mission_open_routes(Mission *m, const ClassicData *data, int theatre, int group, const Routes *routes);
+void mission_open_routes(Mission *m, const ClassicData *data, int theatre, int group, const Routes *routes, const int battle[2]);
 void mission_close(Mission *m);
 int mission_groups(const ClassicData *data, int theatre); // how many of the theatre's groups have units, from 1
 
@@ -253,6 +254,8 @@ typedef struct {
 } Campaign;
 typedef struct {
   int stage[THEATRE_COUNT];
+  int gain[THEATRE_COUNT]; // how far the front has moved from where it began: above 0 the war is being won
+  int news[THEATRE_COUNT]; // which of the war's reports is out
   int done[MISSIONS], done_count;
   int completed, kills, score;
   int awards[AWARDS], award_count; // 0 the Purple Heart, 1-5 one for each war update got through
@@ -280,6 +283,11 @@ typedef struct { int line; bool killed, spared, warned, court, closed; } Verdict
 
 // Mission numbers of a theatre's war stage that a pilot of this rank is offered.
 int campaign_offered(const Campaign *c, int theatre, const Progress *p, int rank, int out[OFFERED_MAX]);
+// Whether enough of the stage's missions are done for the war's next day; and going on to it.
+bool campaign_may_go_on(const Campaign *c, int theatre, const Progress *p, int rank);
+void campaign_go_on(const Campaign *c, int theatre, Progress *p, int rank);
+enum { FRONTS = 15, FRONT_START = 7 };
+int campaign_front(const Progress *p, int theatre); // 0 to FRONTS - 1, EDE8h
 // Records a mission flown by a pilot of this rank.
 Verdict campaign_record(const Campaign *c, Progress *p, const FlightResult *r, int rank);
 int campaign_flight_points(int score); // what a flight's own score adds to the pilot's

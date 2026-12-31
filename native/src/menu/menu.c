@@ -61,11 +61,19 @@ static bool placed(const Arming *a, const Station list[STATIONS], Load *out) {
 }
 
 // ---- keys --------------------------------------------------------------------------------------
+// Arizona's first is not in use any more.
+static int first_base(int theatre) { return theatre == 0; }
+
+// Two wars pick their last mission by how they went (895A).
+static Finale finale_of(const MenuState *s) { return (Finale)(FINALES - 1 - campaign_front(&s->progress, s->theatre) / 5); }
+
 void menu_initial(const MenuData *menu, MenuState *s) {
   memset(s, 0, sizeof *s);
   s->load = empty_load();
   s->progress.service = SERVICE_START;
   s->progress.luck = LUCK_START;
+  s->base = first_base(s->theatre);
+  s->news_due = true;
   if (menu->has_first_stations) placed(&menu->arming, menu->first_stations, &s->load); // as the original's own log has it
 }
 
@@ -74,6 +82,7 @@ static void strike_off(MenuState *s) {
   s->progress = (Progress){ .service = SERVICE_START, .luck = LUCK_START };
   s->name[0] = s->filed[0] = 0;
   s->rank = s->mission = 0;
+  s->news_due = true;
   s->offered = false;
   s->verdict.closed = false;
 }
@@ -119,12 +128,17 @@ static void take_over(const MenuData *menu, MenuState *s, int i) {
   s->rank = f.rank;
   s->progress = f.progress;
   s->mission = 0;
+  s->news_due = true;
 }
 
 // The missions of the list: the stage's that the rank allows, or with everything unlocked all of the chosen phase's.
 static int listed(const MenuData *menu, const MenuState *s, int ids[OFFERED_MAX]) {
-  if (!s->unlocked) return campaign_offered(&menu->campaign, s->theatre, &s->progress, s->rank, ids);
   const Theatre_ *t = &menu->campaign.theatres[s->theatre];
+  if (!s->unlocked && t->stage_count > 1 && s->progress.stage[s->theatre] == t->stage_count - 1) {
+    const Stage *end = &t->stages[t->stage_count - 1];
+    if (end->to - end->from == FINALES) { ids[0] = end->from + (int)finale_of(s); return 1; }
+  }
+  if (!s->unlocked) return campaign_offered(&menu->campaign, s->theatre, &s->progress, s->rank, ids);
   if (!t->stage_count) return 0;
   const bool last = s->phase >= t->stage_count - 1;
   const Stage *at = &t->stages[last ? t->stage_count - 1 : s->phase];
@@ -133,6 +147,27 @@ static int listed(const MenuData *menu, const MenuState *s, int ids[OFFERED_MAX]
   int n = 0;
   for (int id = at->from; id < at->to && n < OFFERED_MAX; id++) if (menu->campaign.missions[id].exists) ids[n++] = id;
   return n;
+}
+
+// The day of the war and its front line, the chosen ones with everything unlocked.
+static int war_day(const MenuData *menu, const MenuState *s) {
+  const int day = s->unlocked ? s->phase : s->progress.stage[s->theatre], last = menu->campaign.theatres[s->theatre].stage_count - 1;
+  return day < last ? day : last < 0 ? 0 : last;
+}
+static int war_front(const MenuState *s) { return s->unlocked ? 12 - 5 * (int)s->finale : campaign_front(&s->progress, s->theatre); }
+static int war_news(const MenuData *menu, const MenuState *s) {
+  static const int WAY[FINALES] = { 17, 9, 1 };
+  const int day = war_day(menu, s), said = s->progress.news[s->theatre];
+  if (s->theatre == 1 || !day) return day;
+  return s->unlocked ? WAY[s->finale] + day : said ? said : 9;
+}
+
+static bool enemy_base(const MenuData *menu, int theatre, int base) { return menu->campaign.enemy_bases[theatre] >> base & 1; }
+
+// The war update comes first when there is news (75A1); Arizona has no war.
+static void to_control(MenuState *s) {
+  s->screen = s->news_due && s->theatre ? SCREEN_WAR : SCREEN_CONTROL;
+  s->news_due = false;
 }
 
 // Europe's war has three ends in pictures (900A: 93E0), each with a mission before it; a phase past the last has only
@@ -146,7 +181,6 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
   Fly fly = { 0 };
   const int n = key.kind == MK_DIGIT ? key.number : -1;
   const bool back = key.kind == MK_ESCAPE;
-  s->note = NULL;
 #define TO(to) do { s->screen = (to); return fly; } while (0)
   switch (s->screen) {
     case SCREEN_LOGO: TO(SCREEN_TITLE);
@@ -199,6 +233,7 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
         if (!put_away(menu, s)) { set_name(s, s->filed); s->rank = s->filed_rank; TO(SCREEN_ENROL); }
         s->progress = (Progress){ .service = SERVICE_START, .luck = LUCK_START };
         s->mission = 0;
+        s->news_due = true;
         TO(SCREEN_MAIN);
       }
       if (key.kind == MK_N || back) { set_name(s, s->filed); s->offered = true; TO(SCREEN_ENROL); }
@@ -211,11 +246,14 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
       if (n == 3) TO(SCREEN_PLANE);
       if (n == 4) TO(SCREEN_ARM);
       if (n == 5) TO(SCREEN_TOP);
-      if (n == 6) return (Fly){ .fly = true, .theatre = s->theatre };
-      if (n == 7) TO(SCREEN_CONTROL);
+      if (n == 6) return (Fly){ .fly = true, .theatre = s->theatre, .base = s->base };
+      if (n == 7) { to_control(s); return fly; }
       return fly;
     case SCREEN_THEATRE:
-      if (n >= 1 && n <= 4) { s->theatre = n - 1; s->mission = 0; TO(SCREEN_MAIN); }
+      if (n >= 1 && n <= 4) {
+        if (s->theatre != n - 1) s->base = first_base(n - 1);
+        s->theatre = n - 1; s->news_due = true; s->mission = 0; TO(SCREEN_MAIN);
+      }
       if (back) TO(SCREEN_MAIN);
       return fly;
     case SCREEN_PLANE:
@@ -231,11 +269,28 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
       if (n == 1 && s->unlocked && s->phase == PHASE_OVER && war_ends(menu, s)) { s->ending = s->finale; s->ending_flown = false; TO(SCREEN_ENDING); }
       if (n == 1) TO(SCREEN_MISSIONS);
       if (n == 4) TO(SCREEN_LOG);
-      if (n == 2 || n == 3) { s->note = "NOT IN THIS PORT YET"; return fly; }
+      if (n == 2) { s->news_due = true; to_control(s); return fly; }
+      if (n == 3) { s->base_marked = s->base_shown = s->base; TO(SCREEN_BASES); }
       if (n == 5 || back) TO(SCREEN_MAIN);
       if (n == 6 && s->mission) TO(SCREEN_BRIEFING);
       return fly;
+    case SCREEN_WAR: TO(SCREEN_CONTROL);
+    case SCREEN_BASES: // 71C4: an enemy's base is described, but not taken
+      if (n >= 1 && n <= menu->base_count[s->theatre]) {
+        s->base_shown = n - 1;
+        if (!enemy_base(menu, s->theatre, n - 1)) s->base_marked = n - 1;
+      }
+      if (key.kind == MK_ENTER) s->base = s->base_marked;
+      if (key.kind == MK_ENTER || back) TO(SCREEN_CONTROL);
+      return fly;
     case SCREEN_MISSIONS: {
+      if (key.kind == MK_N && !s->unlocked && campaign_may_go_on(&menu->campaign, s->theatre, &s->progress, s->rank)) { // the next day
+        campaign_go_on(&menu->campaign, s->theatre, &s->progress, s->rank);
+        s->mission = 0;
+        s->news_due = true;
+        to_control(s);
+        return fly;
+      }
       const int chosen = n == 0 ? 10 : n;
       int ids[OFFERED_MAX];
       const int count = listed(menu, s, ids);
@@ -247,8 +302,9 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
       if (back) TO(SCREEN_CONTROL);
       // A mission's units are the group of its place among the theatre's numbers; groups count from 1,
       // as mission_open has them, and 0 is the quick mission.
-      fly = (Fly){ .fly = true, .runway = true, .theatre = s->theatre,
+      fly = (Fly){ .fly = true, .runway = true, .theatre = s->theatre, .base = s->base,
         .group = s->mission - menu->campaign.theatres[s->theatre].stages[0].from + 1, .mission = s->mission };
+      if (war_day(menu, s)) memcpy(fly.battle, menu->battles[s->theatre][war_front(s)], sizeof fly.battle); // 76C6
       for (int w = 0; w < 9; w++) fly.stores[w] = s->load.counts[w];
       s->screen = SCREEN_CONTROL;
       return fly;
@@ -326,7 +382,6 @@ void menu_debrief(const MenuData *menu, MenuState *s, const FlightResult *r) {
     if (r->extras) s->progress.barred = true;
   }
   s->screen = SCREEN_DEBRIEF;
-  s->note = NULL;
   // The war's last mission done: its end comes before the outcome (F514).
   if (!s->last.id || !r->success || s->verdict.closed || s->verdict.killed || !war_ends(menu, s)) return;
   const Theatre_ *t = &menu->campaign.theatres[s->theatre];
@@ -388,7 +443,6 @@ static void thin(Ink *k, const char *text, int x, int y, int colour) {
     x += width_of(g) + 1;
   }
 }
-static void centred(Ink *k, const char *text, int y, int colour) { thin(k, text, 160 - (thin_width(k, text) >> 1), y, colour); }
 static void number(Ink *k, int value, int x, int y, int colour) {
   char t[16];
   snprintf(t, sizeof t, "%d", value);
@@ -429,7 +483,8 @@ static const MenuPicture *picture_of(const MenuData *m, const MenuState *s) {
     case SCREEN_COMMAND: return &m->pictures[PICT_COMMAND];
     case SCREEN_ENROL: case SCREEN_CONFIRM: case SCREEN_FILE_OK: return &m->pictures[PICT_ENROL];
     case SCREEN_BRIEFING: return &m->pictures[PICT_BASE + s->theatre];
-    case SCREEN_CONTROL: case SCREEN_MISSIONS: case SCREEN_LOG: case SCREEN_DEBRIEF: case SCREEN_QUIT: return NULL;
+    case SCREEN_CONTROL: case SCREEN_MISSIONS: case SCREEN_LOG: case SCREEN_DEBRIEF: case SCREEN_QUIT:
+    case SCREEN_BASES: case SCREEN_WAR: return NULL;
     default: return &m->pictures[PICT_SKY];
   }
 }
@@ -517,16 +572,74 @@ static void pilot_log(Ink *k, const MenuState *s) {
 }
 
 // Words with line breaks from row y down; returns the row after them.
-static int lines(Ink *k, const char *text, int y) {
+static int lines_at(Ink *k, const char *text, int x, int y, int step, int colour) {
   char line[80];
   while (*text) {
     const int n = (int)strcspn(text, "\n");
     snprintf(line, sizeof line, "%.*s", n, text);
-    thin(k, line, 16, y, k->ink);
-    y += 9;
+    thin(k, line, x, y, colour);
+    y += step;
     text += n + (text[n] == '\n');
   }
   return y;
+}
+static int lines(Ink *k, const char *text, int y) { return lines_at(k, text, 16, y, 9, k->ink); }
+
+static void theatre_name(Ink *k, const MenuState *s, int x, int y) {
+  char t[24];
+  snprintf(t, sizeof t, "%s", k->menu->theatre_names[s->theatre]);
+  for (char *c = t; *c; c++) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
+  thin(k, t, x, y, CONTROL_RED);
+}
+
+// A base by its number; the first of each list stands a little further on.
+static void base_name(Ink *k, int theatre, int base, int x, int y, int colour) {
+  char key[16];
+  snprintf(key, sizeof key, "%d:", base + 1);
+  thin(k, key, x, y, colour);
+  thin(k, k->menu->words.bases[theatre][base], x + thin_width(k, key) + 1 + (base ? 0 : 6), y, colour);
+}
+
+static void bases(Ink *k, const MenuState *s) { // 711E
+  const Words *w = &k->menu->words;
+  const int t = s->theatre, shown = s->base_shown;
+  screen_frame(k);
+  sprite(k, k->menu->maps[t], 16, 16, -1);
+  thin(k, w->select_base, 152, 16, CONTROL_RED);
+  theatre_name(k, s, 152, 23);
+  for (int b = 0; b < k->menu->base_count[t]; b++) {
+    base_name(k, t, b, 152, 37 + 7 * b, k->ink);
+    spot(k, 152, 37 + 7 * b - 1, 150, 7, MK_DIGIT, b + 1);
+  }
+  const int colour = enemy_base(k->menu, t, shown) && (t || shown) ? CONTROL_RED : k->ink;
+  base_name(k, t, shown, 152, 97, colour);
+  lines_at(k, w->about_bases[t][shown], 152, 111, 7, colour);
+  thin(k, w->selected, 16, 148, k->ink);
+  block(k, 16, 155, k->ink);
+  base_name(k, t, s->base_marked, 26, 155, k->ink);
+  spot(k, 16, 146, 128, 16, MK_ENTER, 0);
+  pilot(k, s);
+}
+
+static void war_update(Ink *k, const MenuState *s) { // 75B4
+  const MenuData *m = k->menu;
+  const Words *w = &m->words;
+  const int t = s->theatre, day = war_day(m, s), front = war_front(s);
+  char line[2 * MENU_TEXT];
+  screen_frame(k);
+  sprite(k, m->small_maps[t], 16, 16, -1);
+  sprite(k, m->fronts[t][front], 16, 16, NO_FRONT);
+  snprintf(line, sizeof line, "%s %d", w->war_title, day + 1);
+  thin(k, line, 88, 16, CONTROL_RED);
+  theatre_name(k, s, 88, 24);
+  thin(k, w->dates[t][day], 88, 37, CONTROL_RED);
+  if (day && w->battle_sectors[t][front][0]) {
+    snprintf(line, sizeof line, "%s %s", w->battle, w->battle_sectors[t][front]);
+    block(k, 88, 51, k->ink);
+    thin(k, line, 98, 51, k->ink);
+  }
+  lines_at(k, w->news[t][war_news(m, s)], 16, 88, 8, k->ink);
+  pilot(k, s);
 }
 
 static void debrief(Ink *k, const MenuState *s) {
@@ -564,7 +677,7 @@ void menu_draw(const MenuData *menu, const MenuState *s, uint8_t pixels[SCREEN_P
   const MenuPicture *picture = picture_of(menu, s);
   if (picture) memcpy(pixels, picture->px, SCREEN_PIXELS);
   else memset(pixels, BLACK, SCREEN_PIXELS);
-  out->palette = picture ? &picture->palette : s->screen == SCREEN_DEBRIEF && s->verdict.closed ? &menu->flag_palette : &menu->control;
+  out->palette = picture ? &picture->palette : s->screen == SCREEN_BASES || s->screen == SCREEN_WAR ? &menu->war_palettes[s->theatre] : s->screen == SCREEN_DEBRIEF && s->verdict.closed ? &menu->flag_palette : &menu->control;
   out->spot_count = 0;
   Ink k = { menu, pixels, out, s->screen == SCREEN_ENROL || s->screen == SCREEN_CONFIRM || s->screen == SCREEN_FILE_OK ? ENROL_GREEN : CONTROL_GREEN };
   char t[160];
@@ -587,8 +700,8 @@ void menu_draw(const MenuData *menu, const MenuState *s, uint8_t pixels[SCREEN_P
       break;
     }
     case SCREEN_BRIEFING: // the base and its theatre, under the picture
-      if (w->bases[s->theatre][0]) {
-        snprintf(t, sizeof t, "%s, %s", w->bases[s->theatre], menu->theatre_names[s->theatre]);
+      if (w->bases[s->theatre][s->base][0]) {
+        snprintf(t, sizeof t, "%s, %s", w->bases[s->theatre][s->base], menu->theatre_names[s->theatre]);
         for (char *c = t; *c; c++) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
         thin(&k, t, s->theatre ? 8 : 2, 193, BOLD);
       }
@@ -616,7 +729,6 @@ void menu_draw(const MenuData *menu, const MenuState *s, uint8_t pixels[SCREEN_P
       // Two players (item 8) is left out until the port has it.
       for (int i = 0; i < 7; i++) item(&k, w->main[i], 64, 56 + 14 * i, MK_DIGIT, i + 1);
       item(&k, w->main[8], 64, 56 + 14 * 7, MK_ESCAPE, 0);
-      if (s->note) bold(&k, s->note, 160 - 4 * (int)strlen(s->note), 40);
       break;
     case SCREEN_THEATRE:
       bold(&k, w->theatre_title, 64, 24);
@@ -643,7 +755,6 @@ void menu_draw(const MenuData *menu, const MenuState *s, uint8_t pixels[SCREEN_P
         thin(&k, key, 88, 66 + 12 * i, k.ink);
         thin_item(&k, t, 106, 66 + 12 * i, i + 1);
       }
-      if (s->note) centred(&k, s->note, 150, CONTROL_RED);
       pilot(&k, s);
       break;
     }
@@ -660,9 +771,16 @@ void menu_draw(const MenuData *menu, const MenuState *s, uint8_t pixels[SCREEN_P
         thin(&k, t, 88, 58 + 10 * i, k.ink);
         thin_item(&k, menu->missions[ids[i]].name, 160, 58 + 10 * i, (i + 1) % 10);
       }
+      if (!s->unlocked && campaign_may_go_on(&menu->campaign, s->theatre, &s->progress, s->rank)) {
+        const int y = 58 + 10 * count;
+        thin(&k, w->next_day, 88, y, k.ink);
+        spot(&k, 88, y - 2, thin_width(&k, w->next_day), 9, MK_N, 0);
+      }
       pilot(&k, s);
       break;
     }
+    case SCREEN_BASES: bases(&k, s); break;
+    case SCREEN_WAR: war_update(&k, s); anywhere(&k); break;
     case SCREEN_LOG: pilot_log(&k, s); anywhere(&k); break;
     case SCREEN_DEBRIEF: debrief(&k, s); anywhere(&k); break;
   }
@@ -678,13 +796,14 @@ size_t menu_save(const MenuState *state, char *text, size_t room) {
   const MenuState *s = &after;
   size_t n = 0;
 #define PUT(...) do { if (n < room) n += (size_t)snprintf(text + n, room - n, __VA_ARGS__); } while (0)
-  PUT("openretal-menu 1\nname %s\nrank %d\ntheatre %d\nplane %d\nstations", s->name, s->rank, s->theatre, s->plane);
+  PUT("openretal-menu 1\nname %s\nrank %d\ntheatre %d\nbase %d\nplane %d\nstations", s->name, s->rank, s->theatre, s->base, s->plane);
   for (int i = 0; i < STATIONS; i++) PUT(" %d %d", s->load.stations[i].weapon, s->load.stations[i].count);
   PUT("\n");
   for (int f = -1; f < s->other_count; f++) {
   const Progress *p = f < 0 ? &s->progress : &s->others[f].progress;
   if (f >= 0) PUT("pilot %s\nrank %d\n", s->others[f].name, s->others[f].rank);
-  PUT("stage %d %d %d %d\ndone", p->stage[0], p->stage[1], p->stage[2], p->stage[3]);
+  PUT("stage %d %d %d %d\nfront %d %d %d %d\nnews %d %d %d %d\ndone", p->stage[0], p->stage[1], p->stage[2], p->stage[3],
+    campaign_front(p, 0), campaign_front(p, 1), campaign_front(p, 2), campaign_front(p, 3), p->news[0], p->news[1], p->news[2], p->news[3]);
   for (int i = 0; i < p->done_count; i++) PUT(" %d", p->done[i]);
   PUT("\nawards");
   for (int i = 0; i < p->award_count; i++) PUT(" %d", p->awards[i]);
@@ -714,7 +833,7 @@ void menu_restore(const MenuData *menu, MenuState *s, const char *text) {
   const size_t title = text ? strcspn(text, "\n") : 0;
   if (title < 7 || strncmp(text + title - 7, "-menu 1", 7)) return;
   Progress *p = &s->progress;
-  int *rank = &s->rank;
+  int *rank = &s->rank, base = -1;
   for (const char *at = text + title + (text[title] == '\n'); *at; ) {
     const size_t len = strcspn(at, "\r\n");
     char line[700], key[16] = "";
@@ -749,6 +868,9 @@ void menu_restore(const MenuData *menu, MenuState *s, const char *text) {
       for (int i = 0; i < STATIONS; i++) list[i] = (Station){ v[2 * i], v[2 * i + 1] };
       placed(&menu->arming, list, &s->load);
     } else if (!strcmp(key, "stage") && count == THEATRE_COUNT) memcpy(p->stage, v, sizeof p->stage);
+    else if (!strcmp(key, "front") && count == THEATRE_COUNT) for (int i = 0; i < THEATRE_COUNT; i++) p->gain[i] = v[i] - FRONT_START;
+    else if (!strcmp(key, "news") && count == THEATRE_COUNT) memcpy(p->news, v, sizeof p->news);
+    else if (!strcmp(key, "base") && count) base = first;
     else if (!strcmp(key, "done")) { memcpy(p->done, v, (size_t)count * sizeof v[0]); p->done_count = count; }
     else if (!strcmp(key, "awards")) { p->award_count = count < AWARDS ? count : AWARDS; memcpy(p->awards, v, (size_t)p->award_count * sizeof v[0]); }
     else if (!strcmp(key, "completed") && count) p->completed = first;
@@ -759,6 +881,7 @@ void menu_restore(const MenuData *menu, MenuState *s, const char *text) {
     else if (!strcmp(key, "luck") && count) p->luck = first;
   }
   campaign_check(&s->progress);
+  s->base = base >= 0 && base < menu->base_count[s->theatre] && !enemy_base(menu, s->theatre, base) ? base : first_base(s->theatre);
   for (int i = 0; i < s->other_count; i++) {
     campaign_check(&s->others[i].progress);
     if (!s->others[i].name[0]) s->others[i--] = s->others[--s->other_count];

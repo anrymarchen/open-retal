@@ -85,6 +85,42 @@ static void train(int id) {
   CHECK(moved && met(text) && combat_object(&combat, &state, engine).wreck);
 }
 
+static void destroy(int id);
+
+// A tank battle is where the war update says it is: wherever the front stands, the tanks of a mission
+// that has its places from the battle are in the sector named (a few over its edge), and every mission
+// can still be completed. Returns how many missions fight there.
+static int battles(int t) {
+  const Theatre_ *th = &menu.campaign.theatres[t];
+  int with = 0;
+  for (int day = 1; day < th->stage_count; day++) for (int id = th->stages[day].from; id < th->stages[day].to; id++) {
+    int tanks = 0, away = 0;
+    bool there = false;
+    for (int f = 0; f < FRONTS; f++) {
+      mission_open(&mission, &data, t, id - th->stages[0].from + 1, &game.img, menu.battles[t][f]);
+      combat_arm(&combat, &state, &tables, &mission, 0, NULL);
+      for (int i = mission.units_from; i < combat.object_count; i++) {
+        const Thing o = combat_object(&combat, &state, i);
+        if (o.code != 0x54 && o.code != 0x55) continue;
+        char at[3];
+        picture_sector_name(o.x, o.z, at); // as the HUD names the plane's
+        tanks++;
+        away += strcmp(at, menu.words.battle_sectors[t][f]) != 0;
+      }
+      for (int i = 0; i < mission.moving_count; i++) there |= mission.moving[i].route->chosen;
+      combat_free(&combat);
+      CHECK(!unmet(&menu.missions[id]));
+      if (!f || f == FRONTS - 1) destroy(id);
+      mission_close(&mission);
+    }
+    if (!there) continue;
+    printf("mission %d: %d of %d tanks outside the battle's sector\n", id, away, tanks);
+    with += tanks > 0;
+    CHECK(away * 10 < tanks || !tanks);
+  }
+  return with;
+}
+
 // Destroys what the goals name: they are met, and none of it is left on the radar. Then every other unit:
 // the radar is empty, and flying over the wrecks brings no warning and no missile.
 static void destroy(int id) {
@@ -146,7 +182,7 @@ int main(int argc, char **argv) {
 
   // The quick mission: the original's places, or others with none near the plane.
   for (int scatter = 0; scatter < 200; scatter++) {
-    mission_open(&mission, &data, scatter % 4, 0, &game.img);
+    mission_open(&mission, &data, scatter % 4, 0, &game.img, NULL);
     mission.scatter = scatter;
     mission.scatter_count = scatter ? 1 + scatter % MAX_AIRCRAFT : 0;
     combat_arm(&combat, &state, &tables, &mission, 0, NULL);
@@ -171,7 +207,7 @@ int main(int argc, char **argv) {
       s.theatre = t; s.mission = id; s.screen = SCREEN_BRIEFING;
       const Fly fly = menu_press(&menu, &s, (MenuKey){ .kind = MK_OTHER });
       CHECK(fly.fly && fly.runway && fly.theatre == t && fly.mission == id);
-      mission_open(&mission, &data, fly.theatre, fly.group, &game.img);
+      mission_open(&mission, &data, fly.theatre, fly.group, &game.img, NULL);
       const Group own = data.world.theatres[t].missions[id - first]; // the original's count (4450)
       const int fixed = data.world.theatres[t].scenery.count, units = mission.data.world.theatres[t].scenery.count - fixed + mission.plane_count;
       const int bad = unmet(&menu.missions[id]);
@@ -192,7 +228,7 @@ int main(int argc, char **argv) {
       mission_close(&mission);
       // The same check has to notice a mission opened with its neighbour's units.
       if (fly.group > 1) {
-        mission_open(&mission, &data, t, fly.group - 1, &game.img);
+        mission_open(&mission, &data, t, fly.group - 1, &game.img, NULL);
         wrong_before += unmet(&menu.missions[id]) > 0;
         mission_close(&mission);
       }
@@ -201,6 +237,7 @@ int main(int argc, char **argv) {
     }
   }
   printf("%d missions, %d goals; with the units of the one before, %d could not be completed\n", flown, goals, wrong_before);
+  CHECK(battles(2) + battles(3) == 10);
   CHECK(missiles == 2 && trains == 3 && flown == MISSIONS - 1 && wrong_before > flown / 4);
   return failures != 0;
 }

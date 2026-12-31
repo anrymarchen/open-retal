@@ -52,7 +52,7 @@ FlightState flight_step(const FlightTables *tables, const FlightState *p, const 
 
 void flight_apply(FlightState *s, FlightEvent event);
 // 'air': as the quick mission starts. 'runway': stopped, gear down and flaps up, on a theatre's first runway.
-FlightState flight_start(const FlightTables *tables, bool runway, int theatre);
+FlightState flight_start(const FlightTables *tables, bool runway, int theatre, int base); // base -1: the theatre's own
 typedef struct { bool left, right, up, down, shift; const FlightEvent *events; int event_count; } FlightControls;
 // One frame of `ticks` hundredths of a second (at most 25, as the original).
 FlightState flight_advance(const FlightTables *tables, const FlightState *state, const FlightControls *controls, int ticks, int turn_rate);

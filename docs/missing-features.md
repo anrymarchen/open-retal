@@ -15,7 +15,7 @@ Bits are given as masks (hex values), not as bit numbers.
 
 ## The war
 
-- [ ] N for the next day, the value of how the war goes, and the last mission it picks (missions.md, "How the war goes").
+- [x] N for the next day, the value of how the war goes, and the last mission it picks (missions.md, "How the war goes").
 
 ## Keys and systems in flight
 
@@ -46,9 +46,8 @@ Bits are given as masks (hex values), not as bit numbers.
 
 ## Missions and menus
 
-- [ ] War update: map and text for each stage. Menu item 2 says "NOT IN THIS PORT YET". Several missions in
-  the manual send the player to that map.
-- [ ] Select base: menu item 3, the same note. Every start is from the theatre's first base.
+- [x] War update: map, front line and report for each day (menu.md).
+- [x] Select base: the start is from the chosen base.
 - [ ] Head to head: planned after v0.7, over Wi-Fi.
 - [ ] Arizona: the manual says the plane cannot be damaged there. No such test found in X.EXE's damage
   code (F1C4-F222, only the war zone's edge, FC96 bit 0), so not added. To try in the running game.

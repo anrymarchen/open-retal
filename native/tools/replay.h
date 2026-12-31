@@ -42,9 +42,9 @@ static bool replay_open(Replay *r, const Game *game, const ClassicData *data, FI
   flight_load_tables(&r->flight_tables, game->exe);
   combat_load_tables(&r->tables, game->exe);
   const Bytes img = { game->exe.data + 512, game->exe.size - 512 };
-  mission_open(&r->mission, data, r->theatre, group, &img);
+  mission_open(&r->mission, data, r->theatre, group, &img, NULL);
   combat_arm(&r->combat, &r->state, &r->tables, &r->mission, counted, stores);
-  r->flight = flight_start(&r->flight_tables, false, r->theatre);
+  r->flight = flight_start(&r->flight_tables, false, r->theatre, -1);
   return true;
 }
 
@@ -54,14 +54,14 @@ static bool replay_step(Replay *r) {
   for (;;) {
     if (!fgets(line, sizeof line, r->in)) return false;
     if (strncmp(line, "restart", 7)) break;
-    r->flight = flight_start(&r->flight_tables, false, r->theatre);
+    r->flight = flight_start(&r->flight_tables, false, r->theatre, -1);
     r->state.crashed = false;
   }
   int left, right, up, down, ticks, bits, used = 0;
   if (sscanf(line, "%d %d %d %d %d %d %n", &left, &right, &up, &down, &ticks, &bits, &used) != 6) return false;
   int x, x_ext, z, z_ext, alt, heading;
   if (sscanf(line + used, "%d %d %d %d %d %d", &x, &x_ext, &z, &z_ext, &alt, &heading) == 6) {
-    r->flight = flight_start(&r->flight_tables, false, r->theatre);
+    r->flight = flight_start(&r->flight_tables, false, r->theatre, -1);
     r->flight.x = x; r->flight.xExt = x_ext; r->flight.z = z; r->flight.zExt = z_ext; r->flight.alt = alt; r->flight.heading = heading;
   }
   const FlightControls controls = { .left = left, .right = right, .up = up, .down = down };

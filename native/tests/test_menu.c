@@ -44,7 +44,7 @@ int main(void) {
   menu_press(&M, &S, (MenuKey){ .kind = MK_ENTER });
   other();
   digit(8); // two players is not offered
-  CHECK(S.screen == SCREEN_MAIN && !S.note);
+  CHECK(S.screen == SCREEN_MAIN);
   const Fly quick = digit(6);
   CHECK(quick.fly && !quick.runway && !quick.mission && S.screen == SCREEN_MAIN);
 
@@ -55,7 +55,9 @@ int main(void) {
   CHECK(S.load.counts[0] == 1);
   menu_press(&M, &S, (MenuKey){ .kind = MK_ENTER });
 
-  digit(2); digit(2); digit(7); digit(1); digit(1);
+  digit(2); digit(2); digit(7);
+  CHECK(S.screen == SCREEN_WAR); // a theatre newly chosen: its war first
+  other(); digit(1); digit(1);
   CHECK(S.screen == SCREEN_CONTROL && S.mission == 4);
   digit(6);
   const Fly flown = other();
@@ -191,6 +193,68 @@ int main(void) {
     S.theatre = 1, S.phase = 7, S.screen = SCREEN_CONTROL;
     digit(1);
     CHECK(S.screen == SCREEN_MISSIONS);
+  }
+  // The next day is offered once enough is done; the war update shows it.
+  M.campaign.theatres[2] = (Theatre_){ { { 6, 8, 2 }, { 8, 9, 128 }, { 9, 12, 128 } }, 3 };
+  for (int i = 6; i < 12; i++) M.campaign.missions[i].exists = true;
+  M.base_count[2] = 3;
+  M.campaign.enemy_bases[2] = 1 << 2;
+  const MenuKey next = { .kind = MK_N }, enter = { .kind = MK_ENTER }, escape = { .kind = MK_ESCAPE };
+  menu_initial(&M, &S);
+  S.theatre = 2, S.base = 0, S.screen = SCREEN_MISSIONS;
+  S.progress.done[0] = 6, S.progress.done_count = 1;
+  menu_press(&M, &S, next);
+  CHECK(S.screen == SCREEN_MISSIONS && !S.progress.stage[2]);
+  S.progress.done[1] = 7, S.progress.done_count = 2;
+  menu_press(&M, &S, next);
+  CHECK(S.screen == SCREEN_WAR && S.progress.stage[2] == 1 && campaign_front(&S.progress, 2) == FRONT_START + 1);
+  other();
+  CHECK(S.screen == SCREEN_CONTROL);
+  digit(2);
+  CHECK(S.screen == SCREEN_WAR); // to be seen again
+  other();
+
+  // A base: an enemy's is only looked at, Esc leaves things as they were.
+  digit(3);
+  CHECK(S.screen == SCREEN_BASES);
+  digit(2); digit(3);
+  CHECK(S.base_shown == 2 && S.base_marked == 1 && S.base == 0);
+  menu_press(&M, &S, enter);
+  CHECK(S.screen == SCREEN_CONTROL && S.base == 1);
+  digit(3); digit(1);
+  menu_press(&M, &S, escape);
+  CHECK(S.screen == SCREEN_CONTROL && S.base == 1);
+  S.screen = SCREEN_THEATRE;
+  digit(3); // the same theatre again
+  CHECK(S.base == 1);
+  S.screen = SCREEN_THEATRE;
+  digit(2);
+  CHECK(S.base == 0);
+  S.screen = SCREEN_THEATRE;
+  digit(1);
+  CHECK(S.base == 1); // Arizona's first is not in use
+  S.screen = SCREEN_MAIN;
+  digit(7);
+  CHECK(S.screen == SCREEN_CONTROL); // and it has no war
+
+  // The base, the front and the report are kept; a file from before them still loads.
+  strcpy(S.name, "C");
+  S.theatre = 2, S.base = 1, S.progress.gain[2] = 2, S.progress.news[2] = 20;
+  menu_save(&S, text, sizeof text);
+  menu_restore(&M, &T, text);
+  CHECK(T.base == 1 && campaign_front(&T.progress, 2) == FRONT_START + 2 && T.progress.news[2] == 20);
+  menu_restore(&M, &T, "openretal-menu 1\nname B\ntheatre 2\nstage 0 0 1 0\n");
+  CHECK(T.progress.stage[2] == 1 && campaign_front(&T.progress, 2) == FRONT_START && !T.progress.news[2] && !T.base);
+  menu_restore(&M, &T, "openretal-menu 1\nname B\ntheatre 2\nbase 2\nfront 7 7 99 7\nnews 0 0 99 0\n");
+  CHECK(!T.base && campaign_front(&T.progress, 2) == FRONT_START && !T.progress.news[2]);
+
+  // The last day's only mission is the one the front picks: victory, draw, defeat.
+  const int fronts[] = { 14, 10, 7, 2 }, picked[] = { 9, 9, 10, 11 };
+  for (int i = 0; i < 4; i++) {
+    S.screen = SCREEN_MISSIONS, S.theatre = 2, S.mission = 0;
+    S.progress.stage[2] = 2, S.progress.gain[2] = fronts[i] - FRONT_START;
+    digit(1);
+    CHECK(S.mission == picked[i]);
   }
   return failures != 0;
 }

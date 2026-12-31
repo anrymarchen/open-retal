@@ -48,6 +48,28 @@ int campaign_offered(const Campaign *c, int theatre, const Progress *p, int rank
   return n;
 }
 
+// 94BE: how many of the stage's missions the rank allows or are done already, and how many of them are done.
+static bool counted(const Campaign *c, int theatre, const Progress *p, int rank, int *listed, int *done) {
+  const Theatre_ *t = &c->theatres[theatre];
+  *listed = *done = 0;
+  if (p->stage[theatre] + 1 >= t->stage_count) return false;
+  const Stage *at = &t->stages[p->stage[theatre]];
+  for (int id = at->from; id < at->to && id < MISSIONS; id++) {
+    bool known = false;
+    for (int i = 0; i < p->done_count; i++) known = known || p->done[i] == id;
+    *done += known;
+    *listed += known || (c->missions[id].exists && c->missions[id].level <= rank);
+  }
+  return *listed && *done >= at->need;
+}
+
+bool campaign_may_go_on(const Campaign *c, int theatre, const Progress *p, int rank) {
+  int listed, done;
+  return counted(c, theatre, p, rank, &listed, &done);
+}
+
+int campaign_front(const Progress *p, int theatre) { return FRONT_START + p->gain[theatre]; }
+
 static void award(Progress *p, int medal) {
   for (int i = 0; i < p->award_count; i++) if (p->awards[i] == medal) return;
   if (p->award_count < AWARDS) p->awards[p->award_count++] = medal;
@@ -117,16 +139,20 @@ Verdict campaign_record(const Campaign *c, Progress *p, const FlightResult *r, i
   bool known = false;
   for (int i = 0; i < p->done_count; i++) known = known || p->done[i] == r->id;
   if (!known && p->done_count < MISSIONS) p->done[p->done_count++] = r->id;
-  const Theatre_ *t = &c->theatres[r->theatre];
-  if (p->stage[r->theatre] >= t->stage_count) return v;
-  const Stage *at = &t->stages[p->stage[r->theatre]];
-  int done = 0;
-  for (int i = 0; i < p->done_count; i++) done += p->done[i] >= at->from && p->done[i] < at->to;
-  if (p->stage[r->theatre] + 1 < t->stage_count && done >= at->need) {
-    p->stage[r->theatre]++;
-    if (p->stage[r->theatre] <= 5) award(p, p->stage[r->theatre]);
-  }
   return v;
+}
+
+// 7545 and 75FF. The original draws lots; here the pilot's own record does, so that a saved game goes on the same way.
+void campaign_go_on(const Campaign *c, int theatre, Progress *p, int rank) {
+  int listed, done;
+  if (!counted(c, theatre, p, rank, &listed, &done)) return;
+  if (++p->stage[theatre] <= 5) award(p, p->stage[theatre]);
+  const unsigned lot = ((unsigned)p->score * 31u + (unsigned)p->kills * 7u + (unsigned)p->completed * 17u + (unsigned)p->stage[theatre]) * 2654435761u >> 16;
+  const int well = (done == listed ? 240 : done * 256 / listed) + (int)(lot % 64) - 32 - 159;
+  const int before = campaign_front(p, theatre), front = before + (well < 0 ? -1 : well >= 32);
+  if (front >= 0 && front < FRONTS) p->gain[theatre] = front - FRONT_START;
+  const int now = campaign_front(p, theatre);
+  p->news[theatre] = (now == before ? 9 : now > before ? 17 : 1) + (int)(lot >> 6) % 8;
 }
 
 // Keeps the values in range, each once.
@@ -142,6 +168,10 @@ static int unique(int *list, int count, int room, int max) {
 
 void campaign_check(Progress *p) {
   for (int i = 0; i < THEATRE_COUNT; i++) if (p->stage[i] < 0 || p->stage[i] > STAGES) p->stage[i] = 0;
+  for (int i = 0; i < THEATRE_COUNT; i++) {
+    if (p->gain[i] < -FRONT_START || p->gain[i] >= FRONTS - FRONT_START) p->gain[i] = 0;
+    if (p->news[i] < 0 || p->news[i] >= 25) p->news[i] = 0;
+  }
   p->done_count = unique(p->done, p->done_count, MISSIONS, MISSIONS - 1);
   p->award_count = unique(p->awards, p->award_count, AWARDS, AWARDS - 1);
   if (p->service < 0 || p->service > 15) p->service = SERVICE_START;

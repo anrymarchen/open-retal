@@ -19,7 +19,7 @@ words and arming tables from the player's files).
   only Y or N answer it, and N brings the name on file back.
 - After "Accept" comes the base picture with its caption (the base and its theatre) in the thin white font
   at row 193, from column 2, Europe's from column 8. No other briefing screen was seen.
-- Not done in the port: "Select base", and a
+- Not done in the port: a
   greyed mission in the Middle East list (rule unknown).
 
 ## Opening and leaving (read from code, 2026-12-30)
@@ -42,6 +42,17 @@ words and arming tables from the player's files).
 - #12 fonts, two bits a pixel: thin from byte 0 (5 rows, proportional), bold from 1910
   (10 rows, 8 wide). Mission control uses palette 8.
 
+## Select base and War update (compared with captures of the original, 2026-12-31)
+
+- Both use the menus' palette (8) with four ground colours of the theatre's own put into it (E7B2h: their
+  numbers at 6F87h, the colours at 6F8Bh, 16 bytes a theatre).
+- Select base: a digit describes a base; an enemy's shows in red and cannot be taken. Enter takes the marked
+  one, Esc leaves things as they were. Choosing another theatre goes back to its first base (Arizona: the second).
+- War update: shown on first going into mission control after a theatre is chosen, after each next day, and by
+  item 2. Arizona has none. The Pacific's report is the day's own; the others' first day has its own, then one
+  drawn from eight for losing, unchanged or winning.
+- The front line is a picture over the small map, one for each value of the front (the Pacific: one for two).
+
 ## Arming (read from X.EXE, one case confirmed on screen)
 
 Seven stations; a station holds one kind of weapon. Tables: most per station E10B (7 per
@@ -61,7 +72,7 @@ always starts at 176 (shown as 1760). Read from the code, not yet watched in the
 ## Guesses and gaps
 
 - Mouse clicks are ours; whether the original takes a mouse here is not checked.
-- Missions, goals and progress: docs/missions.md. No war update, base choice or two players.
+- Missions, goals and progress: docs/missions.md. No two players.
 - The plane chosen changes only the menu picture; both fly the same. Fuel tanks do nothing yet.
 - "Flight: original" steps at 40 a second (as DOSBox ran), turns once a step, and does not
   blend pictures. The arithmetic is the same.

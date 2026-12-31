@@ -92,7 +92,7 @@ static int roll_dice(int n) { seed = seed * 1103515245u + 12345u; return (int)((
 
 // The same sequence as native/tools/flight.js: keys held for a while, now and then a switch.
 static void random_flight(const FlightTables *t, int frames, int turn_rate, int runway, int theatre) {
-  FlightState s = flight_start(t, runway != 0, theatre);
+  FlightState s = flight_start(t, runway != 0, theatre, -1);
   FlightControls c = { 0 };
   int ticks = 2, restarts = 0;
   for (int i = 0; i < frames; i++) {
@@ -112,7 +112,7 @@ static void random_flight(const FlightTables *t, int frames, int turn_rate, int 
     }
     s = flight_advance(t, &s, &c, ticks, turn_rate);
     print_state(&s);
-    if (s.ending) s = flight_start(t, restarts++ % 2 == 0, theatre);
+    if (s.ending) s = flight_start(t, restarts++ % 2 == 0, theatre, -1);
   }
   const Pose p = flight_pose(&s);
   printf("pose %.17g %.17g %.17g %.17g %.17g %.17g\n", p.x, p.z, p.altitude, p.heading, p.pitch, p.bank);

@@ -75,6 +75,7 @@ int main(int argc, char **argv) {
     if (!data.text.no_landing[0]) {
       memcpy(menu.words.outcomes[OUTCOME_LINES - 1], first.words.outcomes[OUTCOME_LINES - 1], sizeof menu.words.outcomes[0]);
       memcpy(data.text.no_landing, first_text.no_landing, sizeof data.text.no_landing);
+      memcpy(menu.words.news[2][23], first.words.news[2][23], sizeof menu.words.news[0][0]); // and one space more here
     }
     CHECK(!memcmp(&first.words, &menu.words, sizeof menu.words));
     CHECK(!memcmp(first.missions, menu.missions, sizeof menu.missions));

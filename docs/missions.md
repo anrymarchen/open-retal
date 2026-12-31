@@ -24,7 +24,11 @@
   When a theatre's last stage is done (8FCFh, table 900Ah) Europe shows a picture (RETAL.01 #18 victory, #17 draw, #16
   defeat; palettes 16, 15, 14) with that text and song 5 (93E0h); the Pacific and the Middle East a written report, not
   in the port yet. Ours: "Unlock all missions" offers Europe's ending as a phase after the last.
-- **The port lacks this**: it goes to the next stage by itself once enough missions are done, and offers all three last ones.
+- The C port does this. Instead of the original's chance it draws from the pilot's own record, so a saved game
+  goes on the same way. With "Unlock all missions" the chosen phase and ending are used.
+- A tank battle's place (76C6h: 76F1h for the Middle East, 774Bh for Europe, by the front, from the second day)
+  is added to the places of the units whose routes ask for it (4EC8h). One mission's tanks do not ask: they
+  stay where they are.
 
 ## Goals (read from code at 9A51, not yet confirmed)
 
@@ -57,6 +61,9 @@ compared with the running original: same start, same convoy of five, same road a
 state). The C version follows the code below instead of the guides. Medals: one for each war update got
 through, named at 70C0h-710Ch (guides); the Purple Heart for being killed. The rank stays the one chosen
 at enrolment (guess).
+
+The C version's war update and base choice are in docs/menu.md. Saved progress has lines for the front and the
+report; a file without them starts level.
 
 ## How a mission ends (read from code; the outcome screens compared with the running original)
 
@@ -94,10 +101,9 @@ Ground units with a route move, and so does the cruise missile (`mission-targets
 
 ## Seen in the original, not ported
 
-War update (text and map per stage), choosing one of five bases.
 The runway start shows SCRAMBLE and no briefing text: only the base's picture comes before it.
 
 ## Not found yet
 
 Enemy and own aircraft routes, the original's placing of the quick mission's aircraft, rank
-rules, choosing another base. A theatre begins with base [711C] = 1 in Arizona, 0 elsewhere (DDC4).
+rules. A theatre begins with base [711C] = 1 in Arizona, 0 elsewhere (DDC4).

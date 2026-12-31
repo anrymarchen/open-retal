@@ -224,7 +224,7 @@ static void restart(Game_ *g) {
   g->event_count = 0;
   g->waiting = 0;
   draw_look(g);
-  g->now = g->before = flight_start(&tables, g->runway, g->theatre);
+  g->now = g->before = flight_start(&tables, g->runway, g->theatre, g->fly.runway ? g->fly.base : -1);
   memset(g->presses, 0, sizeof g->presses);
   memset(g->page, 0, sizeof g->page);
   g->trigger = 0;
@@ -236,7 +236,7 @@ static void restart(Game_ *g) {
   g->flown = !g->runway;
   combat_free(&combat); // its shapes are the mission's
   mission_close(&mission);
-  mission_open(&mission, &data, g->theatre, g->group, &exe_image);
+  mission_open(&mission, &data, g->theatre, g->group, &exe_image, g->fly.battle);
   if (g->launched && g->settings.value[SET_SCATTER]) {
     mission.scatter = 1 + (int)(SDL_GetTicks() % 65000); // other places each time
     mission.scatter_count = g->settings.value[SET_ENEMIES] + 1;

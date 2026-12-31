@@ -56,6 +56,21 @@ void text_read_part(Bytes img, size_t at, size_t end, char *out, size_t room) {
   out[length] = 0;
 }
 
+static void page(Bytes img, size_t at, int depth, char *out, size_t room, size_t *length) {
+  for (const size_t end = at + 400; at < end; at++) {
+    const unsigned c = byte(img, at) & 0x7f;
+    if (c >= 0x68) { if (depth < 4) page(img, word(img, retal_at(img, PHRASES) + 2 * c), depth + 1, out, room, length); }
+    else if ((c >= 0x20 || c == 4) && *length + 1 < room) out[(*length)++] = c == 4 ? '\n' : (char)c;
+    if (byte(img, at) & 0x80) break;
+  }
+  out[*length] = 0;
+}
+
+void text_read_page(Bytes img, size_t at, char *out, size_t room) {
+  size_t length = 0;
+  page(img, at, 0, out, room, &length);
+}
+
 void text_load(Bytes img, Texts *t) {
   // Panel messages, by slot number. The first byte of most is their column.
   const struct { char *out; unsigned slot; } messages[] = {

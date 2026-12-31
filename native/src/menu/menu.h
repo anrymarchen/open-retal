@@ -5,7 +5,8 @@
 #define ORT_MENU_H
 #include "../combat/combat.h"
 
-enum { MENU_STORES = 10, STATIONS = 7, NAME_LENGTH = 14, TOP_PILOTS = 9, GOALS_MAX = 20, SPOTS_MAX = 24, MENU_TEXT = 48 };
+enum { MENU_STORES = 10, STATIONS = 7, NAME_LENGTH = 14, TOP_PILOTS = 9, GOALS_MAX = 20, SPOTS_MAX = 24, MENU_TEXT = 48,
+  BASES = 5, WAR_DAYS = 7, WAR_NEWS = 25, MAP_SIDE = 128, SMALL_MAP_SIDE = 64 };
 
 typedef struct { int weapon, count; } Station; // weapon -1: empty
 typedef struct { int counts[MENU_STORES]; Station stations[STATIONS]; } Load;
@@ -24,10 +25,13 @@ typedef struct {
     plane_title[MENU_TEXT], planes[2][MENU_TEXT], weapons[MENU_STORES][MENU_TEXT], arm_help[3][MENU_TEXT],
     top_title[MENU_TEXT], ranks[5][MENU_TEXT], fates[5][MENU_TEXT], control[MENU_TEXT], control_items[5][MENU_TEXT],
     accept[MENU_TEXT], choose_mission[MENU_TEXT], mission[MENU_TEXT], enrol_ask[MENU_TEXT], yes_no[MENU_TEXT],
-    file_ok[2][MENU_TEXT], bases[4][MENU_TEXT], // bases: the one each theatre starts from
+    file_ok[2][MENU_TEXT],
+    select_base[MENU_TEXT], selected[MENU_TEXT], next_day[MENU_TEXT], war_title[MENU_TEXT], battle[MENU_TEXT],
     group[MENU_TEXT], log[7][MENU_TEXT], outcome_title[MENU_TEXT], score[MENU_TEXT], kills[MENU_TEXT], awards[MENU_TEXT],
     medals[AWARDS][MENU_TEXT], quit[2][MENU_TEXT],
     outcomes[OUTCOME_LINES][80], killed[80], spared[80], warned[80], court[80], closed[80]; // with line breaks
+  char bases[4][BASES][MENU_TEXT], about_bases[4][BASES][160], dates[4][WAR_DAYS][MENU_TEXT], news[4][WAR_NEWS][400];
+  char battle_sectors[4][FRONTS][4];
 } Words;
 
 typedef enum { PICT_TITLE, PICT_MOUNTAIN, PICT_COMMAND, PICT_ENROL, PICT_SKY, PICT_BASE, PICT_LOGO = PICT_BASE + 4, PICT_CREDITS, PICT_PILOT,
@@ -36,6 +40,7 @@ typedef struct { const uint8_t *px; Palette palette; } MenuPicture;
 typedef struct { int x, y; Sprite sprite; } Placed2;
 
 // How the war went, which decides its last mission: the original's EDE8h / 5 (895Ah), in the missions' order.
+enum { NO_FRONT = 255 };
 typedef enum { FINALE_VICTORY, FINALE_DRAW, FINALE_DEFEAT, FINALES } Finale;
 enum { PHASE_LAST = 6, PHASE_OVER }; // of the longest wars; and after it, when only the ending is left
 
@@ -51,9 +56,11 @@ typedef struct {
   Sprite icons[MENU_STORES], load_bar;
   Placed2 frame[4];      // mission control's frame
   Placed2 flag;          // beside the outcome when the pilot's file is closed
-  Palette flag_palette;
+  Palette flag_palette, war_palettes[4]; // war_palettes: the screens with a theatre's map
   uint8_t thin[128][10], bold[128][20]; // rows of byte pairs
   bool has_thin[128], has_bold[128];
+  Sprite maps[4], small_maps[4], fronts[4][FRONTS]; // fronts: over the small map, NO_FRONT where clear; none for Arizona
+  int base_count[4], battles[4][FRONTS][2];          // battles: where the tanks fight, 0 without
   Words words;
   Pilot pilots[TOP_PILOTS];
   Campaign campaign;
@@ -71,6 +78,7 @@ typedef enum {
   SCREEN_TITLE, SCREEN_MOUNTAIN, SCREEN_COMMAND, SCREEN_ENROL, SCREEN_CONFIRM, SCREEN_MAIN, SCREEN_THEATRE, SCREEN_PLANE,
   SCREEN_ARM, SCREEN_TOP, SCREEN_CONTROL, SCREEN_MISSIONS, SCREEN_BRIEFING, SCREEN_LOG, SCREEN_DEBRIEF, SCREEN_FILE_OK,
   SCREEN_LOGO, SCREEN_CREDITS, SCREEN_PILOT, SCREEN_QUIT, // the publisher's logo; the credits, and their picture without them; before leaving
+  SCREEN_BASES, SCREEN_WAR,
   SCREEN_ENDING, SCREEN_ENDING_HALF, SCREEN_ENDING_TOLD // the end of a war: its picture, then one part of its words, then both
 } MenuScreen;
 
@@ -82,8 +90,9 @@ typedef struct {
   MenuScreen screen;
   char name[NAME_LENGTH + 3]; // the program's own pilot is a letter or two longer
   int rank, theatre, plane, mission; // mission: the one accepted, 0 none
+  int base, base_marked, base_shown; // the one the plane starts from; on the screen of the bases, the next one and the one described
+  bool news_due; // the war update shows before mission control
   Load load;
-  const char *note; // or NULL
   char filed[NAME_LENGTH + 3]; // the pilot on file when the enrolment screen was opened
   int filed_rank;
   PilotFile others[PILOTS_MAX];
@@ -108,7 +117,7 @@ typedef struct {
   bool remove; // Ctrl, Shift or the right button: take a weapon off
 } MenuKey;
 
-typedef struct { bool fly, runway, quit; int theatre, group, mission; int stores[9]; } Fly; // group: as mission_open's
+typedef struct { bool fly, runway, quit; int theatre, base, group, mission; int stores[9], battle[2]; } Fly; // group and battle: as mission_open's
 
 void menu_initial(const MenuData *menu, MenuState *s);
 Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key);

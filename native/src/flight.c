@@ -329,12 +329,12 @@ static FlightReason ground_test(const FlightTables *tables, const FlightState *s
   return REASON_NONE;
 }
 
-FlightState flight_start(const FlightTables *tables, bool runway, int theatre) {
+FlightState flight_start(const FlightTables *tables, bool runway, int theatre, int base) {
   FlightState s = blank();
   s.theatre = theatre;
   if (runway) {
     // The base each theatre begins with (DDC4): Arizona's second, the others' first.
-    const int home = theatre == 0;
+    const int home = base >= 0 && base < 5 ? base : theatre == 0;
     const int x = tables->runways[theatre][home].x, z = u16(tables->runways[theatre][home].z - 100);
     s.x = x; s.z = z; s.xExt = s16(x) < 0 ? 255 : 0; s.zExt = s16(z) < 0 ? 255 : 0;
     s.throttle = 135; s.devices = 0x0200; s.modes |= 2; s.auto_ = 1 | LANDED; // brakes on

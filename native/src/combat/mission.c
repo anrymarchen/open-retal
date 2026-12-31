@@ -10,7 +10,7 @@
 #include "../jsmath.h"
 #include "combat.h"
 
-enum { FLIES = 0x52, FLIES_TOO = 0x53, FURTHER = 128 };
+enum { FLIES = 0x52, FLIES_TOO = 0x53 };
 enum { RECORD = 0x33, DRIVEN_RECORD = 0x5c }; // bytes of a unit in the original (465C-4683)
 
 static void *keep(Mission *m, size_t bytes) {
@@ -40,7 +40,7 @@ static const Route *route_of(const Routes *r, int code, int nth) {
   return n ? found[nth % n] : NULL;
 }
 
-void mission_open_routes(Mission *m, const ClassicData *data, int theatre, int group, const Routes *routes) {
+void mission_open_routes(Mission *m, const ClassicData *data, int theatre, int group, const Routes *routes, const int battle[2]) {
   memset(m, 0, sizeof *m);
   m->data = *data;
   m->theatre = theatre;
@@ -86,9 +86,9 @@ void mission_open_routes(Mission *m, const ClassicData *data, int theatre, int g
     // Vehicles with a route drive it, each with a copy of its shape for every way it can face.
     const Route *route = unit ? route_of(&m->routes, unit->code, met[u->type]++) : NULL;
     taken += route ? DRIVEN_RECORD : RECORD;
-    if (route && route->chosen) { // 4EC8
-      records[count].pos[0] = (int16_t)s16(u->pos[0] + FURTHER);
-      records[count].pos[2] = (int16_t)s16(u->pos[2] + FURTHER);
+    if (route && route->chosen && battle) { // 4EC8: their places are from the battle's, set at EE25
+      records[count].pos[0] = (int16_t)s16(u->pos[0] + battle[0]);
+      records[count].pos[2] = (int16_t)s16(u->pos[2] + battle[1]);
     }
     const RouteOp *lead = NULL;
     for (int i = 0; route && i < route->count && !lead; i++) if (route->ops[i].step == STEP_GO && !route->ops[i].is_speed) lead = &route->ops[i];
@@ -133,7 +133,7 @@ void mission_open_routes(Mission *m, const ClassicData *data, int theatre, int g
   m->data.world.theatres[theatre].scenery = (Group){ records, count };
 }
 
-void mission_open(Mission *m, const ClassicData *data, int theatre, int group, const Bytes *img) {
+void mission_open(Mission *m, const ClassicData *data, int theatre, int group, const Bytes *img, const int battle[2]) {
   static Routes routes;
   routes.count = 0;
   if (img && group) {
@@ -145,7 +145,7 @@ void mission_open(Mission *m, const ClassicData *data, int theatre, int group, c
     ort_need(img->size, from, 1, "war stages");
     routes_of(*img, img->data[from] + group - 1, &routes);
   }
-  mission_open_routes(m, data, theatre, group, &routes);
+  mission_open_routes(m, data, theatre, group, &routes, battle);
 }
 
 void mission_close(Mission *m) {

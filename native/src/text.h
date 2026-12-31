@@ -10,6 +10,8 @@ void text_read(Bytes img, size_t at, char *out, size_t room);
 void text_read_lines(Bytes img, size_t at, char *out, size_t room);
 // The words from `at` to `end`, with the program's short forms written out.
 void text_read_part(Bytes img, size_t at, size_t end, char *out, size_t room);
+// A page of words: every line break kept as '\n', those within the program's short forms too.
+void text_read_page(Bytes img, size_t at, char *out, size_t room);
 void text_load(Bytes img, Texts *out);
 
 #endif

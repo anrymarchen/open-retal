@@ -508,7 +508,7 @@ static void battle(void) {
   data.weapons = (Objects){ weapons, 10 };
   data.world.theatres[0] = (Placement3){ .missions = missions, .mission_count = 1 };
   static Mission m;
-  mission_open_routes(&m, &data, 0, 1, &ways);
+  mission_open_routes(&m, &data, 0, 1, &ways, (const int[2]){ 128, 128 });
   CHECK(m.moving_count == 5 && m.data.world.theatres[0].scenery.records[0].pos[0] == 128);
   combat_free(&C);
   combat_init(&C, &T, &m, false, false);
@@ -554,7 +554,7 @@ static void mission(void) {
   data.units = (Objects){ units_, 2 };
   data.world.theatres[0] = (Placement3){ .scenery = { own, 1 }, .missions = missions, .mission_count = 1 };
   static Mission m;
-  mission_open(&m, &data, 0, 1, NULL);
+  mission_open(&m, &data, 0, 1, NULL, NULL);
   CHECK(m.aircraft && m.plane_count == 1 && m.planes[0][0] == 3 && m.planes[0][1] == -400 && m.planes[0][2] == 4);
   CHECK(m.data.world.theatres[0].scenery.count == 2 && m.units_from == 1);
   const Placed *added = &m.data.world.theatres[0].scenery.records[1];
@@ -562,14 +562,14 @@ static void mission(void) {
   CHECK(data.world.theatres[0].scenery.count == 1);
   mission_close(&m);
   units_[1].code = 0x53; // the bombers fly too
-  mission_open(&m, &data, 0, 1, NULL);
+  mission_open(&m, &data, 0, 1, NULL, NULL);
   CHECK(m.aircraft && m.plane_count == 1 && m.bombers[0]);
   mission_close(&m);
   group[1] = group[0];
-  mission_open(&m, &data, 0, 1, NULL);
+  mission_open(&m, &data, 0, 1, NULL, NULL);
   CHECK(!m.aircraft && m.data.world.theatres[0].scenery.count == 3);
   mission_close(&m);
-  mission_open(&m, &data, 0, 0, NULL);
+  mission_open(&m, &data, 0, 0, NULL, NULL);
   CHECK(m.aircraft && m.units_from == -1 && m.data.world.theatres[0].scenery.records == own);
   mission_close(&m);
 }
@@ -591,7 +591,14 @@ static void campaign(void) {
   CHECK(p.score == 110 && p.service == SERVICE_START + 1 && p.luck == LUCK_START + 1); // 2 x 25 x 2, and a twentieth
   FLIGHT(p, 0, 1, 90000, ENDING_LANDED); // no more than 50000 count
   CHECK(p.stage[0] == 0); // the same mission twice is one
+  CHECK(!campaign_may_go_on(&c, 0, &p, 0));
+  campaign_go_on(&c, 0, &p, 0); // too early: nothing happens
+  CHECK(p.stage[0] == 0 && !p.gain[0] && !p.news[0]);
   FLIGHT(p, 0, 2, 0, ENDING_LANDED);
+  CHECK(p.stage[0] == 0 && campaign_may_go_on(&c, 0, &p, 0)); // the war waits to be told
+  campaign_go_on(&c, 0, &p, 0);
+  // All done: the front is pushed on, and the report says so.
+  CHECK(campaign_front(&p, 0) == FRONT_START + 1 && p.news[0] >= 17 && p.news[0] < 25);
   CHECK(p.stage[0] == 1 && p.completed == 3 && p.score == 110 + 2600);
   CHECK(campaign_offered(&c, 0, &p, 0, ids) == 1 && ids[0] == 4);
 
@@ -609,7 +616,24 @@ static void campaign(void) {
   CHECK(v.line == 6 && v.spared && !v.closed && q.luck == 0);
   CHECK(FLOWN(q, 1, 2, 0, false, ENDING_NOT_FLOWN).line == 15);
   FLIGHT(q, 1, 2, 0, ENDING_LANDED);
+  campaign_go_on(&c, 1, &q, 0);
   CHECK(q.award_count == 2 && q.awards[1] == 1);
+
+  // One of four done, where one is enough: the front falls back. It never leaves the map.
+  static Campaign war;
+  war.theatres[2] = (Theatre_){ { { 1, 5, 1 }, { 5, 6, 128 } }, 2 };
+  for (int i = 1; i < 5; i++) war.missions[i].exists = true;
+  Progress r = { .done = { 1 }, .done_count = 1 };
+  campaign_go_on(&war, 2, &r, 0);
+  CHECK(r.stage[2] == 1 && campaign_front(&r, 2) == FRONT_START - 1 && r.news[2] >= 1 && r.news[2] < 9);
+  CHECK(!campaign_may_go_on(&war, 2, &r, 0)); // no day after the last
+  r.stage[2] = 0, r.gain[2] = -FRONT_START;
+  campaign_go_on(&war, 2, &r, 0);
+  CHECK(campaign_front(&r, 2) == 0 && r.news[2] >= 9 && r.news[2] < 17); // nowhere to go: unchanged
+  r.stage[2] = 0, r.gain[2] = FRONTS - 1 - FRONT_START, r.done_count = 4;
+  for (int i = 0; i < 4; i++) r.done[i] = i + 1;
+  campaign_go_on(&war, 2, &r, 0);
+  CHECK(campaign_front(&r, 2) == FRONTS - 1 && r.news[2] >= 9 && r.news[2] < 17);
 
   const Tally objects[2] = { { 7, 1, 2, true }, { 7, 3, 4, false } };
   const Goal both[2] = { { GOAL_COUNT, 7, 1, 0, 0 }, { GOAL_AT, 7, 0, 1, 2 } };

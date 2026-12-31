@@ -18,7 +18,7 @@ static FlightState press(FlightState s, const FlightEvent *events, int n) {
   return flight_advance(&tables, &s, &c, 2, 0);
 }
 static FlightState on_runway(void) {
-  FlightState s = flight_start(&tables, true, 2);
+  FlightState s = flight_start(&tables, true, 2, -1);
   s.auto_ = 1;
   s.speed = 1200;
   return s;
@@ -33,7 +33,7 @@ int main(int argc, char **argv) {
   const FlightControls none = { 0 }, up = { .up = true }, down = { .down = true };
 
   // Resting on the runway does not end the mission.
-  FlightState s = run(flight_start(&tables, true, 2), 1500, none);
+  FlightState s = run(flight_start(&tables, true, 2, -1), 1500, none);
   CHECK_INT(s.ending, 0);
   CHECK_INT(s.speed, 0);
   s = run(run(s, 200, up), 200, down);
@@ -42,7 +42,7 @@ int main(int argc, char **argv) {
 
   // Takes off.
   const FlightEvent brake_full[] = { { EVENT_FLAPS, 0 }, { EVENT_BRAKE, 0 }, { EVENT_FULL, 0 } };
-  s = press(flight_start(&tables, true, 2), brake_full, 3);
+  s = press(flight_start(&tables, true, 2, -1), brake_full, 3);
   for (int i = 0; i < 1500 && s.speed < 2200; i++) s = flight_advance(&tables, &s, &none, 2, 0);
   s = run(s, 60, down);
   const FlightEvent clean[] = { { EVENT_GEAR, 0 }, { EVENT_FLAPS, 0 } };
@@ -53,7 +53,7 @@ int main(int argc, char **argv) {
   // Pulling up on the ground never crashes: too much pitch only matters when coming down. Held from a
   // standstill the nose holds the plane at about 560 (70 kt), as in the original (2026-12-29).
   for (int theatre = 0; theatre < 4; theatre++) for (int from = 0; from <= 2000; from += 1000) {
-    s = press(flight_start(&tables, true, theatre), brake_full, 3);
+    s = press(flight_start(&tables, true, theatre, -1), brake_full, 3);
     for (int i = 0; i < 500 && !s.ending && s.alt < 200; i++) s = flight_advance(&tables, &s, s.speed >= from ? &down : &none, 2, 0);
     CHECK_INT(s.reason, REASON_NONE);
     if (!from) CHECK_INT(s.speed > 540 && s.speed < 590, 1);
@@ -65,11 +65,11 @@ int main(int argc, char **argv) {
   CHECK_INT(flight_advance(&tables, &s, &none, 2, 0).reason, REASON_NONE);
 
   // The base a theatre begins with, as X.EXE's start has it.
-  CHECK_INT(flight_start(&tables, true, 0).x, tables.runways[0][1].x);
-  for (int theatre = 1; theatre < 4; theatre++) CHECK_INT(flight_start(&tables, true, theatre).x, tables.runways[theatre][0].x);
+  CHECK_INT(flight_start(&tables, true, 0, -1).x, tables.runways[0][1].x);
+  for (int theatre = 1; theatre < 4; theatre++) CHECK_INT(flight_start(&tables, true, theatre, -1).x, tables.runways[theatre][0].x);
 
   // A good landing, braked to a stop.
-  s = flight_start(&tables, true, 2);
+  s = flight_start(&tables, true, 2, -1);
   s.alt = 60; s.speed = 1500; s.autoSpeed = 1500; s.pitch = 0x10000 - 700; s.auto_ = 1;
   for (int i = 0; i < 500 && s.alt > 20; i++) s = flight_advance(&tables, &s, &none, 2, 0);
   CHECK_INT(s.alt, 20);
@@ -101,9 +101,9 @@ int main(int argc, char **argv) {
 
   // Gear cannot be raised on the ground; flaps can.
   const FlightEvent both[] = { { EVENT_GEAR, 0 }, { EVENT_FLAPS, 0 } };
-  CHECK_INT(press(flight_start(&tables, true, 2), both, 2).devices, 0x0202);
+  CHECK_INT(press(flight_start(&tables, true, 2, -1), both, 2).devices, 0x0202);
 
-  const FlightState air = flight_start(&tables, false, 2);
+  const FlightState air = flight_start(&tables, false, 2, -1);
   const Pose a = flight_pose(&air);
   CHECK_INT((long long)a.x, 0);
   CHECK_INT((long long)a.z, -2533);

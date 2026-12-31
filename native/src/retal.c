@@ -27,7 +27,7 @@ static size_t find(Bytes img, const int *pattern, size_t n, const char *what) {
 size_t retal_at(Bytes img, size_t at) {
   static const uint8_t loader[] = { 0xbf, 0x7a, 0x6a, 0x8b, 0xf7, 0x03, 0xf0, 0xb9 };
   static const struct { uint16_t from; int16_t moved; } MARCH_1991[] = {
-    { 0x4600, -195 }, { 0x49b2, -252 }, { 0x4ec0, -251 }, { 0x5bc9, -248 }, { 0x6969, -202 }, { 0x7482, -846 }, { 0x7569, -202 }, { 0x7f1c, -206 },
+    { 0x4600, -195 }, { 0x49b2, -252 }, { 0x4ec0, -251 }, { 0x5bc9, -248 }, { 0x6969, -202 }, { 0x71e5, 18 }, { 0x7477, -202 }, { 0x7482, -846 }, { 0x7569, -202 }, { 0x7f1c, -206 },
     { 0x96de, -275 }, { 0xa298, -274 }, { 0xb461, -295 }, { 0xb485, -297 }, { 0xd7c6, -291 }, { 0xd7d3, -290 }, { 0xd7e0, -292 },
     { 0xf28b, -322 }, { 0xf500, -341 }, { 0xf7c0, -345 }, { 0xf7f0, -346 }, { 0xf8fe, -363 } };
   if (img.size < 0x6a38 + sizeof loader || memcmp(img.data + 0x6a38, loader, sizeof loader)) return at;
