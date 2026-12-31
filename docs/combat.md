@@ -389,7 +389,9 @@ plane shot down: original's rules 1.65, these pilots 0.8, and 0.14 with the orig
 plane does not break, and never explodes in the air.
 - A missile blows a plane to pieces in the air 10 times in 100 on its first hit, 45 on its second, 80 from the third on, also when it is
   already going down. Otherwise a wing or half the tail comes off with a torn edge. The cannon's rounds may do that too.
-- A wing that is gone lifts nothing: the plane rolls over it and tumbles down. A lost wing counts as shot down.
+- A lost wing counts as shot down. The plane goes down as any other, its engine dead, rolling to the side of the wing that is gone
+  (owner, 2026-12-31). A model with no lift on that side was tried: it tumbled in the air for up to a minute. A plane that lost
+  only part of its tail to the cannon flies on, and turns its nose slower.
 - No fire on it, in the air or where it came down: only the pilot's own plane burns (owner, 2026-12-31).
 - On the ground: an explosion, the black patch that a tank leaves, and some 55 pieces, scattered the way the plane flew. They bounce, slide
   and stay, 1,200 at most; then the oldest go.

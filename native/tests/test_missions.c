@@ -223,6 +223,7 @@ static Left shot_down(double x, double z, bool breaks) {
   int steps = 0;
   while (!a->gone && steps++ < 3000) combat_advance(&combat, &state, &player, NULL, 2);
   CHECK(a->gone && state.kills == 1);
+  CHECK(steps < 1000); // down in 20 s, whatever it lost
   for (int k = 0; k < MAX_PIECES; k++) left.early += state.pieces[k].set;
   for (int i = 0; i < 1500; i++) combat_advance(&combat, &state, &player, NULL, 2);
   for (int k = 0; k < MAX_PIECES; k++) if (state.pieces[k].set) (*(state.pieces[k].still ? &left.lying : &left.flying))++;
@@ -232,9 +233,24 @@ static Left shot_down(double x, double z, bool breaks) {
   combat.breaks = false;
   return left;
 }
+// How far a plane rolls in the first second and a half of its fall, + to the left.
+static int rolls(int lost) {
+  combat_arm(&combat, &state, &tables, &mission, 0, NULL);
+  combat.flight = &flight;
+  FlightState player = flight_start(&flight, false, mission.theatre, -1);
+  Aircraft *a = &state.aircraft[0];
+  a->m.y = -(3000 << 16);
+  combat_advance(&combat, &state, &player, NULL, 2);
+  a->flight.bank = a->flight.pitch = 0;
+  a->falling = true;
+  a->lost = lost;
+  for (int i = 0; i < 75; i++) combat_advance(&combat, &state, &player, NULL, 2);
+  return (int16_t)(uint16_t)a->flight.bank;
+}
 static void breaking(void) {
   CHECK(data.breaks[0].parts > 30 && data.breaks[1].parts > 30 && data.scorch >= 0 && data.foam.nf > 0);
   mission_open(&mission, &data, 2, 0, &game.img, NULL);
+  CHECK(rolls(LOST_LEFT) > 5000 && rolls(LOST_RIGHT) < -5000); // over the side of the wing that is gone
   Left land = shot_down(3000, 3000, true);
   CHECK(land.scars && !land.wet && land.lying > 30 && !land.flying && land.wings); // it stays there
   Left off = shot_down(3000, 3000, false);

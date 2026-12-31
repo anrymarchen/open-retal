@@ -257,11 +257,13 @@ void ai_flies(const Combat *c, CombatState *s, int j, const Plane3 *player, int 
   const Sight w = look(a, player);
   FlightControls stick = { .stick = true };
   f->fuel = FUEL_FULL;
-  f->air.lost = a->lost;
+  f->air.lost = a->falling ? 0 : a->lost;
 
-  if (a->falling) { // nobody flies it: the engine is dead, it rolls over and goes down
+  if (a->falling) { // nobody flies it: the engine is dead, it goes down rolling to the side of the wing that is gone
+    const int left = a->lost & LOST_LEFT, right = a->lost & LOST_RIGHT;
     f->throttle = 0;
-    if (!(a->lost & (LOST_LEFT | LOST_RIGHT))) { stick.roll = j & 1 ? 0.7 : -0.7; stick.pitch = -0.4 * w.top[1]; }
+    stick.roll = !left == !right ? (j & 1 ? 0.7 : -0.7) : left ? -0.7 : 0.7;
+    stick.pitch = -0.4 * w.top[1];
   } else {
     // In a fight, or out of it.
     const int near = threat_reach(s), d = (int)fmin(w.far * w.far / 65536, 1e6);
