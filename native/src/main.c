@@ -12,6 +12,7 @@
 #include "combat/combat.h"
 #include "files.h"
 #include "flight.h"
+#include "flight_advanced.h"
 #include "gl/gfx.h"
 #include "highres/shared.h"
 #include "hint.h"
@@ -430,7 +431,11 @@ static void simulate(Game_ *g, double ms, Actions act) {
       .left = act.roll < 0, .right = act.roll > 0, .up = act.pitch < 0, .down = act.pitch > 0, .shift = act.more,
       .events = g->events, .event_count = g->event_count };
     g->before = g->now;
-    g->now = flight_advance(&tables, &g->now, &controls, ticks, settings_of(g).turn);
+    if (g->settings.value[SET_MODEL]) g->now = flight_advance_advanced(&tables, &g->now, &controls, ticks, settings_of(g).turn);
+    else {
+      g->now.air = (FlightAir){ 0 }; // the model may be changed in the air
+      g->now = flight_advance(&tables, &g->now, &controls, ticks, settings_of(g).turn);
+    }
     g->event_count = 0;
     bool pressed[PRESS_KINDS];
     for (int i = 0; i < PRESS_KINDS; i++) if ((pressed[i] = g->presses[i] > 0)) g->presses[i]--; // one of each a step
@@ -877,6 +882,9 @@ static void show_menu(Screen *screen, Game_ *g, bool print) {
     SWITCH("Picture", "Animated landing gear", from + ADV_GEAR, !card);
   }
 
+  CHOICE("Gameplay", "Flight model: the original's", SET_MODEL, 0, false);
+  CHOICE("Gameplay", "Flight model: advanced", SET_MODEL, 1, false);
+  LINE("Gameplay");
   CHOICE("Gameplay", "Smooth steps", SET_ORIGINAL_FLIGHT, 0, false);
   CHOICE("Gameplay", "Original steps", SET_ORIGINAL_FLIGHT, 1, false);
   LINE("Gameplay");
@@ -983,6 +991,12 @@ static bool play(Screen *screen, Game_ *g, const char *file) {
         simulate(g, STEP_MS, (Actions){ 0 });
         if (g->now.ending) ok = draw(screen, g, STEP_MS); // the outcome waits its time
       }
+    } else if (!strncmp(line, "hold ", 5)) { // the stick, as the arrows have it: roll and pitch, -1 to 1, for so many ms
+      int roll = 0, pitch = 0, ms = 0;
+      sscanf(line + 5, "%d %d %d", &roll, &pitch, &ms);
+      for (; ms > 0 && !g->in_menu && !g->now.ending; ms -= STEP_MS) simulate(g, STEP_MS, (Actions){ .roll = roll, .pitch = pitch });
+      const Pose p = flight_pose(&g->now);
+      printf("altitude %.1f, speed %.0f, heading %.1f, pitch %.2f, bank %.2f, g %.1f\n", p.altitude, p.speed, p.heading, p.pitch, p.bank, p.g);
     } else if (!strncmp(line, "set ", 4)) { // a setting by its number, as the menu bar sets it
       int key = 0, value = 0;
       if (sscanf(line + 4, "%d %d", &key, &value) == 2 && key >= 0 && key < SET_COUNT) settings_match(g), g->settings.value[key] = value, settings_use(g, key);
