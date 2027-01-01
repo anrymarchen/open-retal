@@ -1,6 +1,41 @@
 # OpenRetal: roadmap
 
-Status: the faithful port and the enhanced looks are playable from start to end; 0.7.7 is released for Windows. Next: version 0.8, below. Last updated 2026-12-31.
+Status: the faithful port and the enhanced looks are playable from start to end; 0.7.7 is released for Windows. Next: see "Next releases". Last updated 2027-01-01.
+
+## Next releases (proposal, 2027-01-01; only 0.7.8 is built)
+
+Damage came earlier than planned because with the new flight model one could not see whether a hit plane was going down. So the order is new;
+the older lists below still say what each item means.
+
+| Version | What |
+|---|---|
+| **0.7.8, bugs first** | The four reports from a player and the owner's own (table below) |
+| **0.8, flying and fighting** | Accurate collisions; two kinds of midair collision; drag of gear and flaps, also when stuck; gun override; changeable keys; joystick |
+| **0.8.5, sound** | MT-32, PC speaker, the advanced sound engine with Doppler |
+| **0.9, picture** | 16:9 (docs/widescreen-art.md), fly-by and target views, target display options, packages for macOS and Linux |
+| **1.0** | Network play; ground objects that break up. Afterburner and sprung landing where they fit |
+
+### Bugs for 0.7.8 (built 2027-01-01, each checked against the original's code; not released)
+
+| Report | What the original does | Now |
+|---|---|---|
+| [#1](https://github.com/anrymarchen/open-retal/issues/1) Test range 9: the runway cannot be destroyed | Only MRASM breaks a runway | So here: one hit is enough. No other weapon does, as in the original |
+| [#2](https://github.com/anrymarchen/open-retal/issues/2) Missions done are not greyed | Darker, and not to be chosen again | The same |
+| [#3](https://github.com/anrymarchen/open-retal/issues/3) Plunge: the hint names sector 6D | Any two storage tanks count. Its manual says 2E; a guide and the report say 1D, where there are others that count too | The hint leaves out things on the player's own side; for Plunge it says 2E from home |
+| [#4](https://github.com/anrymarchen/open-retal/issues/4) The Pacific war gets stuck on day 2 | The pilot is promoted, and sees more missions | The same, with its screen. A game already stuck goes on |
+| Owner: a menu screen is missing before Zulu Alert | A page of orders; Esc goes back | The same |
+
+### New wishes, and where each belongs
+
+- **Accurate collisions**, an enhancement: fly into what one sees, not into its box. Measured: the visible shapes fill about a quarter of the boxes
+  that stand for tall objects, far less near their tops. Against the model's own surfaces. Only for flying into things: weapons keep the
+  original's boxes, or targets would become harder to hit. Works with either flight model.
+- **Two kinds of midair collision**, part of "Plane damage and debris", so with either flight model; with that option off midair collisions stay the original's. Body against body ends the flight at once with the black screen; a wing
+  touched means fire and heavy damage, as now.
+- **Drag of gear and flaps**, part of the Advanced flight model; Classic stays the original's. Now: flaps have a little (15, the speed brake 153), the gear none,
+  as in the original. Wanted: both slow the plane, also when stuck after flying too fast, with less acceleration and top speed, and shaking.
+- **Gun override**, an enhancement: a key takes the cannon and its sight, the same key goes back to the weapon before. Key to be chosen.
+- **16:9**: docs/widescreen-art.md.
 
 ## Version 0.8 (the owner's list, 2026-12-31; planned, nothing built)
 
@@ -62,6 +97,12 @@ flying pieces that the planes have. Network play is the big one and would be bui
 
 1. **Faithful port first:** the DOS game running natively on Windows, looking and playing like the original.
 2. **Enhanced version on top:** the same game in Full HD (up to 4K), with cosmetic improvements that can each be switched off.
+
+**Vanilla stays vanilla** (owner, 2027-01-01). This comes before every other wish:
+
+- With all enhancements off the game is the one of 1991, its faults included. Nothing new may change that.
+- Whatever the original did not do is an option of its own. With that option off, the original's behaviour is left untouched.
+- A bug of ours is fixed towards what the original does, read from its code, not towards what would be nicer.
 
 It reads the player's own game files. No game data goes into the repository.
 
