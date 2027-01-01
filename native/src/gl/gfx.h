@@ -21,6 +21,7 @@ typedef struct {
   bool full;          // at the screen's own pixels, else 320x200
   bool shadows, shallows, ground, clouds; // the soft ones; looks only
   double time;        // seconds, for the water
+  bool plain_water;   // no waves or glints; looks only
   // Rough test options, ours (gl/edges.h). smooth: the 3D view drawn twice as large and shrunk, at
   // full resolution only; the others in the looks only.
   bool smooth, corners, edge_lines;

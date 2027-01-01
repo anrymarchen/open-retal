@@ -21,7 +21,7 @@ static const Key KEYS[SET_COUNT] = {
   { "effects", DEVICE_ADLIB, DEVICE_MT32 }, { "advanced-sounds", 1, 1 }, VOLUME("all"), VOLUME("effects"), VOLUME("music"), VOLUME("replaced"),
   VOLUME("wind"), VOLUME("engine-outside"), VOLUME("engine"), VOLUME("warning"), VOLUME("explosion-far"), VOLUME("explosion-middle"), VOLUME("explosion"), VOLUME("beep"), VOLUME("view"), VOLUME("lock"), VOLUME("cannon"), VOLUME("decoy"), VOLUME("missile"), VOLUME("rolling"), VOLUME("damage"), VOLUME("crash"), VOLUME("eject"), VOLUME("landed"),
   { "unlock-missions", 0, 1 }, { "zulu-random", 0, 1 }, { "zulu-enemies", 22, 63 }, { "zulu-ammo", 1, 1 }, { "hints", 0, 1 }, { "phase", 0, PHASES - 1 }, { "finale", 0, 2 },
-  { "plane-damage", 1, 1 }, { "original.vanilla", 1, 1 }, { "zulu-ground", 0, 1 }, { "crash-black", 1, 1 },
+  { "plane-damage", 1, 1 }, { "original.vanilla", 1, 1 }, { "zulu-ground", 0, 1 }, { "crash-black", 1, 1 }, { "original.distance", 0, 1 }, { "enhanced.water", 1, 1 },
 };
 
 const struct SoundName SOUND_NAMES[SOUNDS] = {
@@ -31,7 +31,7 @@ bool settings_is_extra(int key) { return key == SET_GOD || key == SET_AMMO || ke
 
 int settings_original(int key) {
   switch (key) {
-    case SET_ORIGINAL_FULL: case SET_PLANE_SHADOWS: case SET_ORIGINAL_GEAR: return 0;
+    case SET_ORIGINAL_FULL: case SET_PLANE_SHADOWS: case SET_ORIGINAL_GEAR: case SET_ORIGINAL_FAR: return 0;
     case SET_MODEL: case SET_DAMAGE: case SET_SCATTER: case SET_HINTS: case SET_REPLACE_EFFECTS: case SET_ENGINE: case SET_TURN: return 0;
     case SET_ORIGINAL_CLUTTER: case SET_ORIGINAL_FLIGHT: case SET_BLACK: return 1;
     default: return -1;
@@ -48,8 +48,8 @@ void settings_defaults(Settings *s) { for (int i = 0; i < SET_COUNT; i++) s->val
 static void reset(Settings *s, int from, int count) { for (int i = from; i < from + count; i++) s->value[i] = KEYS[i].def; }
 
 void settings_reset_look(Settings *s, LookGroup look) {
-  if (look == LOOK_ORIGINAL) { reset(s, SET_ORIGINAL_FULL, 1); reset(s, SET_PLANE_SHADOWS, 3); reset(s, SET_VANILLA, 1); }
-  else if (look == LOOK_ENHANCED) reset(s, SET_ENHANCED, ADV_COUNT);
+  if (look == LOOK_ORIGINAL) { reset(s, SET_ORIGINAL_FULL, 1); reset(s, SET_PLANE_SHADOWS, 3); reset(s, SET_VANILLA, 1); reset(s, SET_ORIGINAL_FAR, 1); }
+  else if (look == LOOK_ENHANCED) { reset(s, SET_ENHANCED, ADV_COUNT); reset(s, SET_ENHANCED_WATER, 1); }
   else { reset(s, SET_PLUS, ADV_COUNT); reset(s, SET_SCENERY, 1); }
 }
 
@@ -98,11 +98,12 @@ int settings_picture(const Settings *s) {
 
 LookSettings settings_look(const Settings *s, int picture) {
   static const int turns[4] = { 40, 20, 12, 0 };
-  LookSettings out = { .cloud_shadows = -1, .turn = turns[s->value[SET_TURN]] };
+  LookSettings out = { .cloud_shadows = -1, .water = 1, .turn = turns[s->value[SET_TURN]] };
   if (!picture) {
     // Asked for this picture, whichever look the settings name: Tab changes only the picture.
 #define OWN(key) (s->value[SET_VANILLA] ? settings_original(key) : s->value[key])
     out.full = OWN(SET_ORIGINAL_FULL);
+    out.unlimited = OWN(SET_ORIGINAL_FAR);
     out.plane_shadows = OWN(SET_PLANE_SHADOWS);
     out.clutter = OWN(SET_ORIGINAL_CLUTTER);
     out.gear = OWN(SET_ORIGINAL_GEAR);
@@ -110,6 +111,7 @@ LookSettings settings_look(const Settings *s, int picture) {
     return out;
   }
   const int *a = &s->value[picture == 1 ? SET_ENHANCED : SET_PLUS];
+  if (picture == 1) out.water = s->value[SET_ENHANCED_WATER];
   out.full = a[ADV_FULL];
   out.unlimited = a[ADV_FAR];
   out.shadows = a[ADV_SHADOWS];

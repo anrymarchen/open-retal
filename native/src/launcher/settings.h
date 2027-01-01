@@ -29,6 +29,8 @@ typedef enum {
   SET_VANILLA,    // the original picture: with nothing of ours in the picture, the flight, the fight or the sound
   SET_GROUND,     // Zulu Alert at random places: the plane starts on the ground
   SET_BLACK,      // the picture goes black when the pilot dies in a crash
+  SET_ORIGINAL_FAR,    // the original picture: nothing is left out for being far away
+  SET_ENHANCED_WATER,  // Enhanced: waves and glints on the water, or one plain colour
   SET_COUNT
 } SettingKey;
 enum { DEVICE_ADLIB, DEVICE_MT32 };
@@ -62,7 +64,7 @@ bool settings_set(Settings *s, const char *name, const char *value);
 size_t settings_names(char *text, size_t room);
 
 // What a picture (an index of PICTURE_IDS) is drawn with. cloud_shadows: -1 as the look has it, or 0.
-typedef struct { int full, unlimited, shadows, shallows, ground, clouds, cloud_shadows, edges, plane_shadows, clutter, gear, turn; } LookSettings;
+typedef struct { int full, unlimited, shadows, shallows, ground, clouds, cloud_shadows, edges, plane_shadows, clutter, gear, turn, water; } LookSettings;
 int settings_picture(const Settings *s);
 LookSettings settings_look(const Settings *s, int picture);
 

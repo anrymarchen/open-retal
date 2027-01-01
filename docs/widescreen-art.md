@@ -27,7 +27,9 @@ y is counted from the top of a 2160 px high picture. The pieces stand on the low
 
 F5 and the outside views need nothing. The HUD, the three displays, the lamps and their places stay as they are.
 
-## Menus: 14 pictures, two pieces of 480 x 2160 each
+## Menus: two pieces of 480 x 2160 a picture, drawn by the owner (2027-01-01)
+
+Screens inside the TV frame need no art: see "The TV frame" below. That leaves 12 pictures, or 13 if enrolment has to be drawn.
 
 | Picture | What goes on at the sides |
 |---|---|
@@ -35,11 +37,18 @@ F5 and the outside views need nothing. The HUD, the three displays, the lamps an
 | Credits (also shown without the lettering) | The same scene |
 | Mountain | Rock on the left, the bunker on the right |
 | Command room | The dark room, desk and window |
-| Enrolment | Outside the monitor's frame: dark room or console |
+| Enrolment | To be tried with the TV frame's trick first: its frame is part of the painted picture |
 | Sky behind the menus (main menu, theatre, plane, arming, best pilots) | Clouds |
-| Mission control's monitor (missions, bases, war, log, outcome) | As with enrolment; one pair can serve both |
+| Mission control's monitor (missions, bases, war, log, outcome, promotion, Zulu Alert, quit) | Nothing to draw: the TV frame |
 | Base pictures: Arizona, Pacific, Middle East, Europe | The landscape goes on |
 | Endings in Europe: victory, draw, defeat | The scene goes on |
+
+### The TV frame (owner, 2027-01-01; to be built with 16:9)
+
+The frame is made wider by the program. Its left and right side move out to the edges of the screen; a small piece of the top and of the
+bottom bar is repeated until the gap is filled. The original keeps the frame as four pieces of its own (`frame` in menu.c), so the sides
+only have to be moved. The bars are a little uneven, thinner in the middle than near the corners, and dotted: the piece to repeat is taken
+where the bar is even, or a step would show. Text, maps and buttons stay in the middle. Without 16:9 nothing changes.
 
 The publisher's logo stands on black and needs nothing. Text and buttons stay in the middle.
 

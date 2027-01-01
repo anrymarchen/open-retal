@@ -35,7 +35,10 @@ the older lists below still say what each item means.
 - **Drag of gear and flaps**, part of the Advanced flight model; Classic stays the original's. Now: flaps have a little (15, the speed brake 153), the gear none,
   as in the original. Wanted: both slow the plane, also when stuck after flying too fast, with less acceleration and top speed, and shaking.
 - **Gun override**, an enhancement: a key takes the cannon and its sight, the same key goes back to the weapon before. Key to be chosen.
-- **16:9**: docs/widescreen-art.md.
+- **MT-32**: a folder for the player's own ROM files in every build, and a message under the launcher's list when they are missing (docs/sound.md).
+- **16:9**: docs/widescreen-art.md. The owner draws the sides of the menus; the program widens the TV frame by itself.
+- **Built, for 0.7.8**: "Maximum view distance" in the original picture's advanced settings (off, and never with 100% vanilla), and "Textured
+  water" in Enhanced's (on).
 
 ## Version 0.8 (the owner's list, 2026-12-31; planned, nothing built)
 

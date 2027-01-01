@@ -39,6 +39,16 @@ int main(void) {
   CHECK(t.value[SET_DAMAGE] == 1 && t.value[SET_MODEL] == 1); // on unless turned off (owner); 0.7.5 wrote "flight-model 0" for everybody
   settings_restore(&t, "flight-all-planes 0\nadvanced-flight 1\nplane-damage 0"); // 0.7.6 had the first: it says nothing any more
   CHECK(t.value[SET_MODEL] == 1 && !t.value[SET_DAMAGE]);
+  // Ours in the original picture, off unless asked for; the water of Enhanced, and of that alone.
+  settings_defaults(&t);
+  CHECK(!settings_look(&t, 0).unlimited && settings_look(&t, 1).water && settings_look(&t, 3).water);
+  t.value[SET_ORIGINAL_FAR] = 1, t.value[SET_ENHANCED_WATER] = 0;
+  CHECK(!settings_look(&t, 0).unlimited && !settings_look(&t, 1).water && settings_look(&t, 3).water);
+  t.value[SET_VANILLA] = 0;
+  CHECK(settings_look(&t, 0).unlimited);
+  settings_reset_look(&t, LOOK_ORIGINAL);
+  settings_reset_look(&t, LOOK_ENHANCED);
+  CHECK(!t.value[SET_ORIGINAL_FAR] && t.value[SET_ENHANCED_WATER]);
   // The original picture, vanilla: nothing of ours counts, and every choice is kept.
   settings_restore(&t, "look 0\nflight-model 0\nhints 1\nzulu-random 1\noriginal.resolution 1\noriginal.clutter 0\nvolume.all 50");
   CHECK(!settings_value(&t, SET_MODEL) && !settings_value(&t, SET_HINTS) && !settings_value(&t, SET_SCATTER));

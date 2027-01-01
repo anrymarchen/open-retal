@@ -102,6 +102,7 @@ typedef struct {
   int cloud_shadows;         // of the clouds: -1 as the picture has it, or 0 or 1
   int presses[PRESS_KINDS], trigger;
   int done_at;  // when the mission's goals were met, in ticks flown; 0 not yet (then it stays so)
+  bool plain_water;
   bool flown;      // it has left the ground
   bool no_landing; // the mission was ended in the air
   double ended_ms, enemy_shade; // since the flight ended; how much of the enemy shows, 1 is all
@@ -148,6 +149,7 @@ static void apply_look(Game_ *g) {
   g->cloud_shadows = g->asked_clouds_shadows >= 0 ? g->asked_clouds_shadows : s.cloud_shadows;
   g->edges = g->asked_edges || s.edges;
   g->plane_shadows = g->asked_plane_shadows || s.plane_shadows;
+  g->plain_water = !s.water;
   g->no_clutter = !s.clutter;
   g->classic_clutter = s.clutter == 1;
   g->classic_gear = !s.gear;
@@ -164,7 +166,7 @@ static bool cloud_shadows_of(const Game_ *g) {
 static GfxOptions options_of(const Game_ *g) {
   const Preset s = settings_of(g);
   return (GfxOptions){ .look = is_random(g) ? g->look : g->picture - 1, .full = s.full, .shadows = s.shadows,
-    .shallows = s.shallows, .ground = s.ground, .clouds = s.clouds, .time = g->clock,
+    .shallows = s.shallows, .ground = s.ground, .clouds = s.clouds, .time = g->clock, .plain_water = g->plain_water,
     .smooth = g->edges, .corners = g->edges, .edge_lines = g->edges, .cloud_shadows = cloud_shadows_of(g), .tinted_shadows = g->tinted_shadows };
 }
 
@@ -943,6 +945,7 @@ static void show_menu(Screen *screen, Game_ *g, bool print) {
     SWITCH("Picture", "100% vanilla: disable all enhancements", SET_VANILLA, false);
     LINE("Picture");
     SWITCH("Picture", "Full resolution\t`", SET_ORIGINAL_FULL, !card || alone);
+    SWITCH("Picture", "Maximum view distance", SET_ORIGINAL_FAR, alone);
     SWITCH("Picture", "Plane shadows", SET_PLANE_SHADOWS, alone);
     SWITCH("Picture", "Ground clutter", SET_ORIGINAL_CLUTTER, alone);
     SWITCH("Picture", "Animated landing gear", SET_ORIGINAL_GEAR, alone);
@@ -956,6 +959,7 @@ static void show_menu(Screen *screen, Game_ *g, bool print) {
       "Soft clouds", "Soft cloud shadows", "Edge treatment (experimental)" };
     const int from = now[SET_LOOK] == LOOK_ENHANCED ? SET_ENHANCED : SET_PLUS;
     for (int i = 0; i < ADV_CLUTTER; i++) SWITCH("Picture", names[i], from + i, !card);
+    if (from == SET_ENHANCED) SWITCH("Picture", "Textured water", SET_ENHANCED_WATER, !card);
     LINE("Picture");
     static const char *const clutter[3] = { "No ground clutter", "Classic ground clutter", "Fading ground clutter" };
     for (int i = 0; i < 3; i++) CHOICE("Picture", clutter[i], from + ADV_CLUTTER, i, !card);

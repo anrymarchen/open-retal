@@ -153,6 +153,10 @@ The owner rates the MT-32 music much better than AdLib and wants it supported la
 driver already has the MT-32 path (ports 330h, 331h), so the music comes from the player's files.
 What is missing is something to play it: a General MIDI synth uses the wrong instruments.
 
+- **The ROM files** (owner, 2027-01-01): every build has a folder `mt32` beside `game`, empty but for a note of what belongs in it: the
+  control ROM and the PCM ROM of an MT-32 or a CM-32L (`MT32_CONTROL.ROM` and `MT32_PCM.ROM`, or the `CM32L_` pair). With MT-32 chosen in
+  the launcher and a file missing, a message right under that list says which file is missing and in which folder to put it; the game then
+  plays as with Sound Blaster. None were found on the owner's drive D: by name.
 - Emulate it with Munt's `mt32emu` library (LGPL 2.1 or later; a new dependency, to be approved).
   It needs the MT-32's two ROMs, which are Roland's: the player supplies them, we never ship them.
 - Or send the MIDI to a real MT-32 or the player's own emulator. SDL3 has no MIDI output, so this

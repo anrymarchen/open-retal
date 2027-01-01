@@ -397,7 +397,9 @@ static void edges_pass(Gfx *g, const ClassicData *data, const Scene *scene, cons
 }
 
 static void render(Gfx *g, const ClassicData *data, const Scene *scene, const GfxOptions *o, int rows) {
+  Look still;
   const Look *look = o->look >= 0 ? &LOOKS[o->look] : NULL;
+  if (look && o->plain_water) { still = *look; still.water = 0; look = &still; }
   Scene state = *scene;
   // Outside the war zone an enhanced look shows the zone through its walls, all of it.
   const double shade = look ? wall_shade(state.eye.x, state.eye.z) : 0;
