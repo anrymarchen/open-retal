@@ -20,6 +20,9 @@ Put the three files in `game/`. The program may be called `X.EXE` or `RETAL.EXE`
 - `RETAL.00` entry 15, the sound driver. In March 1991 it plays the effects on the PC speaker and
   only the music on the AdLib, and its commands have other numbers. The port follows whichever
   `RETAL.00` is there, so with the 1991 file the effects are beeps, as in that release.
+- **The music is the same** (compared 2027-01-01: six songs, three minutes each, on AdLib and MT-32): every note, its start and its
+  instrument. Two traces: the AdLib bass has vibrato only in the later one (41h for 01h, 1159), and in song 2 the MT-32's lead fades a little
+  less at the end of the second part (18 notes, at most 4 steps of 127).
 - `RETAL.01` entry 14, the Middle East: 22 pieces of scenery more in the later one. The missions'
   units are the same.
 

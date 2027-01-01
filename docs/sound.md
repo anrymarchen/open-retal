@@ -166,6 +166,8 @@ The player's driver runs a second time, told that there is an MT-32, and plays t
 - **Song 2's second part** (31 s in; owner: "a little bit weird", 2027-01-01) is the original's own arrangement: every note equals the AdLib's, but the score
   (5A at 199D) has a branch for the MT-32 that leaves out the lead's echo, and its table gives other instruments (Chorale for the lead, Warm Bell, Oboe). No note
   is cut short or refused by the emulator, with the 32 voices of the real one.
+- **ROM versions** (song 2): 1.07 and the patched one of 1988 have the same instruments and sound the same. The CM-32L has other settings for
+  seven of the eight it uses and is about 1 dB louder.
 - Not built: sending the MIDI to a real MT-32.
 
 ## Nothing to distribute
