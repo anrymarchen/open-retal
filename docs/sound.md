@@ -109,7 +109,7 @@ does not change pitch.
 The launcher chooses: the original's or replacement files, for effects and music separately.
 
 The launcher's Sound tab (owner, 2026-12-29) chooses the device for effects and for music apart
-(MT-32 not built), turns replacement files on for both at once, and has volume sliders: all, effects,
+(below), turns replacement files on for both at once, and has volume sliders: all, effects,
 music, replacements and each effect, 0 to 200%. The chip mixes its voices itself, so music and effects
 are told apart by whether a song plays, and a single effect played by the driver cannot get louder
 than the driver's top volume. The volumes have not been checked by ear.
@@ -147,24 +147,23 @@ have the original's variable, it approximates; compare these by ear:
   1D are candidates;
 - engine views: the cockpit, or outside with the free camera (ours).
 
-## MT-32 music (wanted by the owner, 2026-12-29; not built)
+## MT-32 music (built 2027-01-01, for 0.7.8)
 
-The owner rates the MT-32 music much better than AdLib and wants it supported later. The player's
-driver already has the MT-32 path (ports 330h, 331h), so the music comes from the player's files.
-What is missing is something to play it: a General MIDI synth uses the wrong instruments.
+The player's driver runs a second time, told that there is an MT-32, and plays the songs as MIDI. The emulator Munt
+(`mt32emu` 2.8.4, LGPL 2.1 or later, built into the program) turns them into sound with the player's own ROM files. Only
+`native/src/sound/roland.c` knows Munt; without its source the game builds and plays as before.
 
-- **The ROM files** (owner, 2027-01-01): every build has a folder `mt32` beside `game`, empty but for a note of what belongs in it: the
-  control ROM and the PCM ROM of an MT-32 or a CM-32L (`MT32_CONTROL.ROM` and `MT32_PCM.ROM`, or the `CM32L_` pair). With MT-32 chosen in
-  the launcher and a file missing, a message right under that list says which file is missing and in which folder to put it; the game then
-  plays as with Sound Blaster. The files are known by their contents, not
-  their names, which vary. The owner has a full set of both models, kept outside the repository.
-- Emulate it with Munt's `mt32emu` library (LGPL 2.1 or later; a new dependency, to be approved).
-  It needs the MT-32's two ROMs, which are Roland's: the player supplies them, we never ship them.
-- Or send the MIDI to a real MT-32 or the player's own emulator. SDL3 has no MIDI output, so this
-  needs code for each system.
-- Without either, AdLib stays. Recordings in `override/music/` already work.
-
-The effects can stay on AdLib, with a second copy of the driver playing the music.
+- **What the original does with an MT-32:** the music goes there, the effects to the PC speaker. It has no MT-32 effects: none of
+  the 23 sends a MIDI byte. So the launcher offers Sound Blaster or MT-32 for music, Sound Blaster or PC speaker for
+  effects, chosen apart (owner, 2027-01-01). Both versions of the driver play the same.
+- **How the driver finds it:** port 331h, FFh, then 3Fh. It times the second answer with the speaker's counter and takes only a card that needs about
+  14 ms, so `driver.c` keeps such a clock.
+- **Its habit:** on every music tick it sends the drums' volume and opens a drum message, mostly with no drum in it. Munt's log about that is turned off.
+- **The ROM files** (owner, 2027-01-01): a folder `mt32` beside `game` in every build, empty but for a note. Needed are the control and the PCM
+  ROM of an MT-32 or a CM-32L; they are known by their contents, and the MT-32's pair is taken first. With one missing, a red message
+  under the launcher's list says which, and the Sound Blaster plays. The owner's set is kept outside the repository. We never ship them.
+- **Measured** (`test_roland`, `test_sound`): about as loud as the AdLib song by song, at most 3% of one processor core, nothing while no song plays.
+- Not built: sending the MIDI to a real MT-32.
 
 ## Nothing to distribute
 

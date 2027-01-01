@@ -32,6 +32,26 @@ int main(int argc, char **argv) {
   flight_load_tables(&tables, game.exe);
   const FlightControls none = { 0 }, up = { .up = true }, down = { .down = true };
 
+  // The original's joystick (56AF), by hand: 200h a frame of 2 ticks, 7/64 of it all the way; half-way there in the first frame.
+  {
+    FlightControls stick = { .joystick = true, .joy_roll = 1, .joy_pitch = 1 };
+    const FlightState start = flight_start(&tables, false, 2, -1);
+    FlightState a = flight_advance(&tables, &start, &stick, 2, 0);
+    CHECK_INT((int16_t)a.rollCmd, -28);
+    CHECK_INT((int16_t)a.pitchCmd, 28 * 32768 / 512);
+    for (int i = 0; i < 12; i++) a = flight_advance(&tables, &a, &stick, 2, 0);
+    CHECK_INT((int16_t)a.rollCmd >= -56 && (int16_t)a.rollCmd <= -55, 1); // the halves are rounded down
+    stick.joy_roll = stick.joy_pitch = 0.1; // the dead seventh: the arrows count
+    stick.left = true;
+    for (int i = 0; i < 40; i++) a = flight_advance(&tables, &a, &stick, 2, 0);
+    CHECK_INT((int16_t)a.pitchCmd, 0);
+    CHECK_INT((int16_t)a.rollCmd, 512 * 0x1300 >> 16);
+    FlightState keys = start, both = start; // in the middle it changes nothing
+    const FlightControls left = { .left = true }, with = { .left = true, .joystick = true };
+    for (int i = 0; i < 100; i++) keys = flight_advance(&tables, &keys, &left, 2, 0), both = flight_advance(&tables, &both, &with, 2, 0);
+    CHECK_INT(memcmp(&keys, &both, sizeof keys), 0);
+  }
+
   // Resting on the runway does not end the mission.
   FlightState s = run(flight_start(&tables, true, 2, -1), 1500, none);
   CHECK_INT(s.ending, 0);

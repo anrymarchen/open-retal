@@ -1,7 +1,8 @@
 // The Original sound player: the logic, the player's driver and SDL3's audio, with files from
-// override/ in place of single sounds. Every function takes NULL and then does nothing.
+// override/ in place of single sounds, and the music on an MT-32 if the player has its ROMs. Every function takes NULL and then does nothing.
 #ifndef ORT_SOUND_AUDIO_H
 #define ORT_SOUND_AUDIO_H
+#include <stdbool.h>
 #include <stddef.h>
 #include "events.h"
 
@@ -10,7 +11,10 @@ typedef struct Sound Sound;
 // `driver` is the unpacked RETAL.00 entry 15. Replacement files are read from `effects_from` and
 // `music_from`, the override folder or NULL for the original's sounds. NULL if there is no sound
 // device or the driver does not run: the game goes on without sound.
-Sound *sound_open(const unsigned char *driver, size_t size, const char *effects_from, const char *music_from);
+// speaker: the effects on the PC speaker. roms: the folder of an MT-32's ROMs to play the music on it, or NULL;
+// without the ROMs the music stays on the Sound Blaster.
+typedef struct { const char *effects_from, *music_from, *roms; bool speaker; } SoundChoices;
+Sound *sound_open(const unsigned char *driver, size_t size, const SoundChoices *choices);
 void sound_close(Sound *sound);
 
 // Factors on the original's loudness, 1 as it is. effect: one by one, by the driver's number.

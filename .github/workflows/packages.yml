@@ -28,9 +28,11 @@ jobs:
           cmake -S "$RUNNER_TEMP/sdl" -B "$RUNNER_TEMP/sdl-build" -DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sdl3"
           cmake --build "$RUNNER_TEMP/sdl-build" --parallel
           cmake --install "$RUNNER_TEMP/sdl-build"
+      - name: Munt, for the MT-32, built into the program
+        run: git clone --depth 1 --branch munt_2_8_4 https://github.com/munt/munt.git "$RUNNER_TEMP/munt"
       - name: Build and test
         run: |
-          cmake -S native -B build/release -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sdl3"
+          cmake -S native -B build/release -DCMAKE_BUILD_TYPE=Release -DMUNT="$RUNNER_TEMP/munt" -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sdl3"
           cmake --build build/release --parallel
           ctest --test-dir build/release --output-on-failure
       - name: Pack
@@ -40,7 +42,8 @@ jobs:
           cp build/release/openretal README.md LICENSE "$to/"
           mkdir -p "$to/docs" && cp -r docs/images "$to/docs/"
           cp "$RUNNER_TEMP/sdl/LICENSE.txt" "$to/LICENSE-SDL.txt"
-          cp -R game override "$to/"
+          cp "$RUNNER_TEMP/munt/mt32emu/COPYING.LESSER.txt" "$to/LICENSE-MUNT.txt"
+          cp -R game mt32 override "$to/"
           tar czf "$to.tar.gz" "$to"
       - uses: actions/upload-artifact@v4
         with:

@@ -9,9 +9,9 @@ the older lists below still say what each item means.
 
 | Version | What |
 |---|---|
-| **0.7.8, bugs first** | The four reports from a player and the owner's own (table below) |
-| **0.8, flying and fighting** | Accurate collisions; two kinds of midair collision; drag of gear and flaps, also when stuck; gun override; changeable keys; joystick |
-| **0.8.5, sound** | MT-32, PC speaker, the advanced sound engine with Doppler |
+| **0.7.8, bugs first** | The four reports from a player and the owner's own (table below); MT-32 music, PC speaker effects and joystick, brought forward by the owner, 2027-01-01 (built) |
+| **0.8, flying and fighting** | Accurate collisions; two kinds of midair collision; drag of gear and flaps, also when stuck; gun override; changeable keys, joystick buttons too |
+| **0.8.5, sound** | The advanced sound engine with Doppler |
 | **0.9, picture** | 16:9 (docs/widescreen-art.md), fly-by and target views, target display options, packages for macOS and Linux |
 | **1.0** | Network play; ground objects that break up. Afterburner and sprung landing where they fit |
 
@@ -35,9 +35,8 @@ the older lists below still say what each item means.
 - **Drag of gear and flaps**, part of the Advanced flight model; Classic stays the original's. Now: flaps have a little (15, the speed brake 153), the gear none,
   as in the original. Wanted: both slow the plane, also when stuck after flying too fast, with less acceleration and top speed, and shaking.
 - **Gun override**, an enhancement: a key takes the cannon and its sight, the same key goes back to the weapon before. Key to be chosen.
-- **MT-32**: a folder for the player's own ROM files in every build, and a message under the launcher's list when they are missing (docs/sound.md).
 - **16:9**: docs/widescreen-art.md. The owner draws the sides of the menus; the program widens the TV frame by itself.
-- **Built, for 0.7.8**: "Maximum view distance" in the original picture's advanced settings (off, and never with 100% vanilla), and "Textured
+- **Built, for 0.7.8**: MT-32 music with a folder for the player's ROM files, and PC speaker effects (docs/sound.md); joystick and gamepad (docs/sdl3-port.md); "Maximum view distance" in the original picture's advanced settings (off, and never with 100% vanilla), and "Textured
   water" in Enhanced's (on).
 
 ## Version 0.8 (the owner's list, 2026-12-31; planned, nothing built)

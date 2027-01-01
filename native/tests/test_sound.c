@@ -130,7 +130,7 @@ static void machine(void) {
   static unsigned char code[0x400];
   memcpy(code, TOY, sizeof TOY);
   memcpy(code + 0x40, NOTE, sizeof NOTE);
-  CHECK(driver_open(&d, code, sizeof code));
+  CHECK(driver_open(&d, code, sizeof code, ON_ADLIB));
   static int16_t out[4096];
   driver_render(&d, out, 4096);
   int loudest = 0;
@@ -160,6 +160,8 @@ static void wav(const char *dir, const char *kind, int which, const int16_t *s, 
   fclose(f);
 }
 
+static void count_notes(void *notes, uint8_t byte) { if ((byte & 0xF0) == 0x90) ++*(int *)notes; }
+
 // With the player's files: every song and effect of the real driver makes a sound.
 static void original(const char *dir, const char *wavs) {
   char exe[1024], first[1024], second[1024];
@@ -177,14 +179,14 @@ static void original(const char *dir, const char *wavs) {
   const int effects[] = { 1, 2, 3, 4, 0xB, 0xC, 0xD, 0xF, 0x10, 0x12, 0x13, 0x14, 0x15, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x11, 0x16, 0x17, 0x18, 0x19 };
   const int count = (int)(sizeof effects / sizeof effects[0]);
   // Silencing the music leaves a channel counting as playing, so both are stopped after it.
-  CHECK(driver_open(&d, code.data, code.size));
+  CHECK(driver_open(&d, code.data, code.size, ON_ADLIB));
   driver_effect(&d, 0, 3, 255);
   driver_silence(&d);
   printf("after silence, channel 0 counts as %d\n", driver_playing(&d, 0));
   driver_effect(&d, 0, 0, 255);
   CHECK(driver_playing(&d, 0) == 0);
   for (int n = 0; n < 6 + count; n++) {
-    CHECK(driver_open(&d, code.data, code.size));
+    CHECK(driver_open(&d, code.data, code.size, ON_ADLIB));
     const bool song = n < 6;
     const int which = song ? n : effects[n - 6];
     if (song) driver_song(&d, which);
@@ -201,6 +203,21 @@ static void original(const char *dir, const char *wavs) {
     CHECK(d.ok);
     CHECK(loudest > 100);
     if (wavs) wav(wavs, song ? "song" : "effect", which, out, length);
+  }
+  // With an MT-32 it plays every song there as MIDI, and every effect on the speaker.
+  for (int n = 0; n < 6 + count; n++) {
+    int notes = 0, loudest = 0;
+    CHECK(driver_open(&d, code.data, code.size, ON_MT32));
+    d.midi = count_notes;
+    d.midi_context = &notes;
+    if (n < 6) driver_song(&d, n);
+    else {
+      driver_effect(&d, effects[n - 6] == 2 || effects[n - 6] == 3 ? 0 : 1, effects[n - 6], 255);
+      if (effects[n - 6] == 2 || effects[n - 6] == 3) driver_period(&d, 4700);
+    }
+    driver_render(&d, out, OPL_RATE * 4);
+    for (int i = 0; i < OPL_RATE * 4; i++) if (abs(out[i]) > loudest) loudest = abs(out[i]);
+    CHECK(d.ok && (n < 6 ? notes > 20 && !loudest : !notes && loudest > 100));
   }
 }
 

@@ -3,6 +3,8 @@
 #include <string.h>
 
 #include "window.h"
+#include "sound/roland.h"
+#include "stick.h"
 
 #ifndef _WIN32
 bool launcher_show(Settings *s, const char *root, const char *shot) { (void)s; (void)root; (void)shot; return true; }
@@ -17,12 +19,12 @@ bool launcher_show(Settings *s, const char *root, const char *shot) { (void)s; (
 
 enum { PAGE_PICTURE, PAGE_FLIGHT, PAGE_CONTROLS, PAGE_SOUND, PAGE_EXTRAS, PAGE_COUNT };
 enum { ANY = 7, ORIG = 1 << LOOK_ORIGINAL, ENH = 1 << LOOK_ENHANCED, PLUS = 1 << LOOK_PLUS };
-typedef enum { C_RADIO, C_CHECK, C_COMBO, C_BUTTON, C_NOTE, C_TOGGLE } Kind;
+typedef enum { C_RADIO, C_CHECK, C_COMBO, C_BUTTON, C_NOTE, C_ROMS, C_STICK, C_TOGGLE } Kind; // C_ROMS: what the MT-32 is missing; C_STICK: the joystick found
 // options: of a list, separated by '|'; value: of a radio button.
 // when: shown only while that setting is not 0; 0 (the look) for always.
 typedef struct { Kind kind; int page, looks; bool advanced; const char *label; int key, value; const char *options; int when; } Item;
 
-enum { ID_TABS = 90, ID_FIRST = 100, ID_DEFAULTS = 200, ID_FOLDERS = 201, ID_GRAPHICS = 202, ID_SCENERY = 203, ID_LOUD_EFFECTS = 204, ID_LOUD_MUSIC = 205, ID_LOUD_REPLACED = 206 };
+enum { ID_TABS = 90, ID_FIRST = 100, ID_DEFAULTS = 200, ID_FOLDERS = 201, ID_GRAPHICS = 202, ID_SCENERY = 203, ID_LOUD_EFFECTS = 204, ID_LOUD_MUSIC = 205, ID_LOUD_REPLACED = 206, ID_ROMS = 207 };
 
 #define E(k) (SET_ENHANCED + (k))
 #define P(k) (SET_PLUS + (k))
@@ -69,7 +71,12 @@ static const Item ITEMS[] = {
   { C_CHECK, PAGE_FLIGHT, ANY, false, "Plane damage and debris", SET_DAMAGE, 0, NULL },
   { C_CHECK, PAGE_FLIGHT, ANY, false, "Black screen after a crash", SET_BLACK, 0, NULL },
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Mission hints (O)", SET_HINTS, 0, "Classic (none)|Enabled" },
-  { C_COMBO, PAGE_CONTROLS, ANY, false, "Device", SET_DEVICE, 0, "Keyboard|Joystick (not built yet)" },
+  { C_COMBO, PAGE_CONTROLS, ANY, false, "Device", SET_DEVICE, 0, "Keyboard|Keyboard and joystick" },
+  { C_STICK, PAGE_CONTROLS, ANY, false, "", 0, 0, NULL, SET_DEVICE },
+  { C_COMBO, PAGE_CONTROLS, ANY, false, "Throttle lever", SET_LEVER, 0, "None|Axis 3|Axis 4|Axis 5|Axis 6", SET_DEVICE },
+  { C_CHECK, PAGE_CONTROLS, ANY, false, "Push forward to climb", SET_INVERT, 0, NULL, SET_DEVICE },
+  { C_NOTE, PAGE_CONTROLS, ANY, false, "Joystick buttons: 1 fire, 2 find target, 3 next weapon, 4 chaff,\n5 flare, 6 gear, 7 flaps, 8 brakes, 9 autopilot, 10 radar range,\n11 level, 12 pause. Hat: views.\n"
+    "Gamepad: A fire, B next weapon, X find target, Y radar range,\nbumpers chaff and flare, triggers throttle, D-pad views, View gear,\nMenu pause, press the left stick brakes, the right one flaps.\n", 0, 0, NULL, SET_DEVICE },
   { C_NOTE, PAGE_CONTROLS, ANY, false, "Default keys:\n"
     "Arrows: roll and pitch (Ctrl: harder)\n+ and -: throttle        Z: full throttle\n"
     "G: gear        F: flaps        B: brakes\nA: autopilot        L: level\n"
@@ -77,10 +84,12 @@ static const Item ITEMS[] = {
     "C: chaff        V: flare\nEsc twice: eject        P: pause\nO: mission hint, when turned on", 0, 0, NULL },
   { C_NOTE, PAGE_CONTROLS, ANY, false, "Changing the keys is not built yet.", 0, 0, NULL },
   // value 1 of a button: in the right column of the row above.
-  { C_COMBO, PAGE_SOUND, ANY, false, "Sound effects", SET_EFFECTS_DEVICE, 0, "Sound Blaster|MT-32 (not built yet)" },
+  { C_COMBO, PAGE_SOUND, ANY, false, "Sound effects", SET_EFFECTS_DEVICE, 0, "Sound Blaster|PC speaker" },
   { C_BUTTON, PAGE_SOUND, ANY, false, "Adjust volumes", ID_LOUD_EFFECTS, 1, NULL },
-  { C_COMBO, PAGE_SOUND, ANY, false, "Music", SET_MUSIC, 0, "Sound Blaster|MT-32 (not built yet)" },
+  { C_COMBO, PAGE_SOUND, ANY, false, "Music", SET_MUSIC, 0, "Sound Blaster|MT-32" },
   { C_BUTTON, PAGE_SOUND, ANY, false, "Adjust volumes", ID_LOUD_MUSIC, 1, NULL },
+  { C_ROMS, PAGE_SOUND, ANY, false, "", 0, 0, NULL, SET_MUSIC },
+  { C_BUTTON, PAGE_SOUND, ANY, false, "Open mt32 folder", ID_ROMS, 0, NULL, SET_MUSIC },
   { C_CHECK, PAGE_SOUND, ANY, false, "Replacement sounds", SET_REPLACE_EFFECTS, 0, NULL },
   { C_NOTE, PAGE_SOUND, ANY, false, "Files in the folder replace the game's sounds.", 0, 0, NULL, SET_REPLACE_EFFECTS },
   { C_BUTTON, PAGE_SOUND, ANY, false, "Open folder", ID_FOLDERS, 0, NULL, SET_REPLACE_EFFECTS },
@@ -104,7 +113,9 @@ typedef struct {
   const char *root;
   HFONT font;
   HWND window, tabs, control[ITEM_COUNT], label[ITEM_COUNT], fly, quit, cover;
-  bool advanced, done, play;
+  bool advanced, done, play, stick_found;
+  char missing[300]; // what the MT-32 still needs, or empty
+  char stick[200];   // the joystick's name, or empty
   int dpi, cover_height;
 } Launcher;
 
@@ -122,7 +133,34 @@ static HWND make(Launcher *l, const wchar_t *kind, const char *text, DWORD style
 
 static bool shown(const Launcher *l, const Item *i, int page) {
   if (i->key == SET_FINALE && l->s->value[SET_PHASE] < 6) return false;
+  if ((i->kind == C_ROMS || i->key == ID_ROMS) && !l->missing[0]) return false;
   return i->page == page && (!i->when || settings_value(l->s, i->when)) && (i->looks & (1 << l->s->value[SET_LOOK])) && (!i->advanced || l->advanced);
+}
+
+// Looks in the mt32 folder, which the player may have filled meanwhile.
+static void look_for_roms(Launcher *l) {
+  char folder[1200];
+  wchar_t text[300];
+  l->missing[0] = 0;
+  snprintf(folder, sizeof folder, "%s/mt32", l->root);
+  if (l->s->value[SET_MUSIC] == DEVICE_MT32) roland_ready(folder, l->missing, sizeof l->missing);
+  wide(l->missing, text, 300);
+  for (int k = 0; k < ITEM_COUNT; k++) if (ITEMS[k].kind == C_ROMS) SetWindowTextW(l->control[k], text);
+}
+
+// It may be plugged in while the launcher is open.
+static void look_for_stick(Launcher *l, bool again) {
+  char name[160] = "", text[200];
+  if (!l->s->value[SET_DEVICE]) return;
+  const bool found = stick_find(name, sizeof name);
+  if (found) snprintf(text, sizeof text, "Found: %s", name);
+  else snprintf(text, sizeof text, "No joystick or gamepad found. Plug one in.");
+  if (!again && !strcmp(text, l->stick)) return;
+  snprintf(l->stick, sizeof l->stick, "%s", text);
+  l->stick_found = found;
+  wchar_t w[200];
+  wide(text, w, 200);
+  for (int k = 0; k < ITEM_COUNT; k++) if (ITEMS[k].kind == C_STICK) { SetWindowTextW(l->control[k], w); InvalidateRect(l->control[k], NULL, TRUE); }
 }
 
 // Controls as the settings are.
@@ -184,9 +222,9 @@ static bool arrange(Launcher *l, int top) {
       above = y;
       MoveWindow(l->control[k], left, y, px(l, 190), row, TRUE);
       y += px(l, 4);
-    } else if (i->kind == C_NOTE) {
+    } else if (i->kind == C_NOTE || i->kind == C_ROMS) {
       int lines = 1;
-      for (const char *c = i->label; *c; c++) lines += *c == '\n';
+      for (const char *c = i->kind == C_ROMS ? l->missing : i->label; *c; c++) lines += *c == '\n';
       MoveWindow(l->control[k], left, y, width - 2 * left, px(l, 18) * lines, TRUE);
       y += px(l, 18) * (lines - 1);
     } else MoveWindow(l->control[k], left, y, width - 2 * left, px(l, 22), TRUE);
@@ -214,18 +252,16 @@ static bool may_turn_on(const Launcher *l, int key) {
   return !settings_is_extra(key) || MessageBoxA(l->window, EXTRAS_WARNING, OPENRETAL, MB_OKCANCEL | MB_ICONWARNING) == IDOK;
 }
 
-// Our own override/ folders, made if missing, then shown.
-static void open_folders(const Launcher *l) {
-  static const char *const parts[] = { "override", "override/sound", "override/music" };
+// Folders of ours, made if missing; the first one is shown.
+static void open_folders(const Launcher *l, const char *const *parts, int count) {
   char path[1200];
   wchar_t w[1200];
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < count; i++) {
     snprintf(path, sizeof path, "%s/%s", l->root, parts[i]);
     wide(path, w, 1200);
     CreateDirectoryW(w, NULL);
   }
-  // One window: override/, which holds both.
-  snprintf(path, sizeof path, "%s/override", l->root);
+  snprintf(path, sizeof path, "%s/%s", l->root, parts[0]);
   wide(path, w, 1200);
   wchar_t full[1200];
   if (GetFullPathNameW(w, 1200, full, NULL)) ShellExecuteW(l->window, L"explore", full, NULL, NULL, SW_SHOWNORMAL);
@@ -333,7 +369,14 @@ static LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
   if (!l) return DefWindowProcW(window, message, wp, lp);
   if (message == WM_CLOSE) { l->done = true; return 0; }
   if (message == WM_NOTIFY && ((NMHDR *)lp)->idFrom == ID_TABS && ((NMHDR *)lp)->code == TCN_SELCHANGE) { layout(l); return 0; }
-  if (message == WM_CTLCOLORSTATIC) { SetBkMode((HDC)wp, TRANSPARENT); return (LRESULT)GetSysColorBrush(COLOR_BTNFACE); }
+  if (message == WM_ACTIVATE && LOWORD(wp) != WA_INACTIVE && l->s->value[SET_MUSIC] == DEVICE_MT32) { look_for_roms(l); layout(l); } // back from the folder
+  if (message == WM_TIMER) { look_for_stick(l, false); return 0; }
+  if (message == WM_CTLCOLORSTATIC) {
+    const int which = GetDlgCtrlID((HWND)lp) - ID_FIRST;
+    SetBkMode((HDC)wp, TRANSPARENT);
+    if (which >= 0 && which < ITEM_COUNT && (ITEMS[which].kind == C_ROMS || (ITEMS[which].kind == C_STICK && !l->stick_found))) SetTextColor((HDC)wp, RGB(178, 0, 0));
+    return (LRESULT)GetSysColorBrush(COLOR_BTNFACE);
+  }
   if (message != WM_COMMAND) return DefWindowProcW(window, message, wp, lp);
   const int id = LOWORD(wp);
   if (id == IDOK) { l->play = l->done = true; return 0; }
@@ -346,7 +389,9 @@ static LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
     const int chosen = (int)SendMessageW(l->control[k], CB_GETCURSEL, 0, 0);
     if (chosen >= 0 && (!chosen || l->s->value[i->key] == chosen || may_turn_on(l, i->key))) l->s->value[i->key] = chosen;
     else fill(l);
-    if (i->key == SET_ENGINE || i->key == SET_SCATTER || i->key == SET_PHASE || i->key == SET_MODEL) layout(l);
+    if (i->key == SET_MUSIC) look_for_roms(l);
+    if (i->key == SET_DEVICE) look_for_stick(l, true);
+    if (i->key == SET_DEVICE || i->key == SET_MUSIC || i->key == SET_ENGINE || i->key == SET_SCATTER || i->key == SET_PHASE || i->key == SET_MODEL) layout(l);
     return 0;
   }
   if (HIWORD(wp) != BN_CLICKED) return 0;
@@ -357,7 +402,8 @@ static LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
   }
   else if (i->kind == C_TOGGLE) l->advanced = !l->advanced;
   else if (i->key == ID_DEFAULTS) settings_reset_look(l->s, (LookGroup)l->s->value[SET_LOOK]);
-  else if (i->key == ID_FOLDERS) open_folders(l);
+  else if (i->key == ID_FOLDERS) open_folders(l, (const char *const[]){ "override", "override/sound", "override/music" }, 3);
+  else if (i->key == ID_ROMS) open_folders(l, (const char *const[]){ "mt32" }, 1);
   else if (i->key == ID_GRAPHICS) open_viewer(l, "index.html");
   else if (i->key == ID_SCENERY) open_viewer(l, "world.html");
   else if (i->key >= ID_LOUD_EFFECTS && i->key <= ID_LOUD_REPLACED) volumes(l, i->key, NULL);
@@ -427,7 +473,7 @@ bool launcher_show(Settings *s, const char *root, const char *shot) {
       case C_RADIO: l.control[k] = make(&l, L"BUTTON", i->label, BS_AUTORADIOBUTTON | WS_TABSTOP | (i->value ? 0 : WS_GROUP), id); break;
       case C_CHECK: l.control[k] = make(&l, L"BUTTON", i->label, BS_AUTOCHECKBOX | WS_TABSTOP | WS_GROUP, id); break;
       case C_BUTTON: case C_TOGGLE: l.control[k] = make(&l, L"BUTTON", i->label, BS_PUSHBUTTON | WS_TABSTOP | WS_GROUP, id); break;
-      case C_NOTE: l.control[k] = make(&l, L"STATIC", i->label, 0, id); break;
+      case C_NOTE: case C_ROMS: case C_STICK: l.control[k] = make(&l, L"STATIC", i->label, 0, id); break;
       case C_COMBO: {
         l.label[k] = make(&l, L"STATIC", i->label, 0, 0);
         l.control[k] = make(&l, L"COMBOBOX", "", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL | WS_GROUP, id);
@@ -449,6 +495,9 @@ bool launcher_show(Settings *s, const char *root, const char *shot) {
   NONCLIENTMETRICSW metrics = { .cbSize = sizeof metrics };
   HFONT font = l.font = SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof metrics, &metrics, 0) ? CreateFontIndirectW(&metrics.lfMessageFont) : NULL;
   for (HWND c = GetWindow(l.window, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) SendMessageW(c, WM_SETFONT, (WPARAM)font, TRUE);
+  look_for_roms(&l);
+  look_for_stick(&l, true);
+  SetTimer(l.window, 1, 1000, NULL);
   fill(&l);
   layout(&l);
   // In the middle of the screen.
@@ -484,6 +533,18 @@ bool launcher_show(Settings *s, const char *root, const char *shot) {
     snprintf(phases, sizeof phases, "%s-phase.png", shot);
     save_shot(l.window, phases);
     s->value[SET_UNLOCK] = unlock, s->value[SET_PHASE] = phase;
+    const int device = s->value[SET_DEVICE];
+    s->value[SET_DEVICE] = 1;
+    look_for_stick(&l, true);
+    SendMessageW(l.tabs, TCM_SETCURSEL, PAGE_CONTROLS, 0);
+    fill(&l);
+    layout(&l);
+    pump();
+    Sleep(300);
+    char sticks[1200];
+    snprintf(sticks, sizeof sticks, "%s-stick.png", shot);
+    save_shot(l.window, sticks);
+    s->value[SET_DEVICE] = device;
     const int model = s->value[SET_MODEL];
     s->value[SET_SCATTER] = s->value[SET_MODEL] = 1;
     SendMessageW(l.tabs, TCM_SETCURSEL, PAGE_FLIGHT, 0);
@@ -496,7 +557,9 @@ bool launcher_show(Settings *s, const char *root, const char *shot) {
     save_shot(l.window, random);
     s->value[SET_SCATTER] = scatter, s->value[SET_MODEL] = model;
     // The Sound tab with replacements on, and the volumes of the effects.
-    const int engine = s->value[SET_ENGINE], replace = s->value[SET_REPLACE_EFFECTS];
+    const int engine = s->value[SET_ENGINE], replace = s->value[SET_REPLACE_EFFECTS], music = s->value[SET_MUSIC];
+    s->value[SET_MUSIC] = DEVICE_MT32;
+    look_for_roms(&l);
     s->value[SET_ENGINE] = s->value[SET_REPLACE_EFFECTS] = 1;
     SendMessageW(l.tabs, TCM_SETCURSEL, PAGE_SOUND, 0);
     fill(&l);
@@ -509,6 +572,7 @@ bool launcher_show(Settings *s, const char *root, const char *shot) {
     snprintf(path, sizeof path, "%s-volumes.png", shot);
     volumes(&l, ID_LOUD_EFFECTS, path);
     s->value[SET_ENGINE] = engine;
+    s->value[SET_MUSIC] = music;
     s->value[SET_REPLACE_EFFECTS] = replace;
   } else {
     SetFocus(l.fly);

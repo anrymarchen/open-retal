@@ -20,6 +20,7 @@
 #include "launcher/window.h"
 #include "menu/front.h"
 #include "sound/audio.h"
+#include "stick.h"
 #include "views.h"
 #include "sound/watch.h"
 #include "menubar.h"
@@ -106,6 +107,7 @@ typedef struct {
   bool flown;      // it has left the ground
   bool no_landing; // the mission was ended in the air
   double ended_ms, enemy_shade; // since the flight ended; how much of the enemy shows, 1 is all
+  double lever, pushed; // the joystick's throttle where it was last, less than 0 for not known; what its triggers still owe
 } Game_;
 
 // The three of Enhanced+ are what "random" draws from (LOOKS).
@@ -404,14 +406,14 @@ static void eject(Game_ *g) {
   g->chute = g->plane_flying = true;
 }
 
-// What the player is doing, whatever it comes from: keys now, a joystick later. Roll (+ right)
-// and pitch (+ nose up, pulling) are amounts from -1 to 1; a key gives the whole amount.
-typedef struct { double roll, pitch; bool more, fire; } Actions; // more: Ctrl, the stronger command; fire: held
+// What the player is doing, whatever it comes from. Roll (+ right) and pitch (+ nose up, pulling) are amounts
+// from -1 to 1; a key gives the whole amount. more: Ctrl, the stronger command; fire: held; stick: the joystick.
+typedef struct { double roll, pitch; bool more, fire; StickState stick; } Actions;
 
 static Actions read_actions(void) {
   const bool *keys = SDL_GetKeyboardState(NULL);
   return (Actions){ keys[SDL_SCANCODE_RIGHT] - keys[SDL_SCANCODE_LEFT], keys[SDL_SCANCODE_DOWN] - keys[SDL_SCANCODE_UP],
-    keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_RCTRL], keys[SDL_SCANCODE_SPACE] };
+    keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_RCTRL], keys[SDL_SCANCODE_SPACE], stick_read() };
 }
 
 // The original's outcome screen.
@@ -470,10 +472,12 @@ static void simulate(Game_ *g, double ms, Actions act) {
       g->waiting -= step;
       continue;
     }
-    // The classic flight takes keys, held or not; the advanced one how far.
+    // The classic flight takes keys, held or not, and a joystick in its own way; the advanced one how far.
+    const double roll = stick_centred(act.stick.roll), pitch = stick_centred(act.stick.pitch);
     const FlightControls controls = {
       .left = act.roll < 0, .right = act.roll > 0, .up = act.pitch < 0, .down = act.pitch > 0, .shift = act.more,
-      .stick = true, .roll = act.roll, .pitch = act.pitch,
+      .stick = true, .roll = roll != 0 ? roll : act.roll, .pitch = pitch != 0 ? pitch : act.pitch,
+      .joystick = act.stick.there, .joy_roll = act.stick.roll, .joy_pitch = act.stick.pitch,
       .events = g->events, .event_count = g->event_count };
     g->before = g->now;
     if (set_of(g, SET_MODEL)) g->now = flight_advance_advanced(&tables, &g->now, &controls, ticks, settings_of(g).turn);
@@ -486,7 +490,8 @@ static void simulate(Game_ *g, double ms, Actions act) {
     for (int i = 0; i < PRESS_KINDS; i++) if ((pressed[i] = g->presses[i] > 0)) g->presses[i]--; // one of each a step
     bool fire = pressed[PRESS_FIRE];
     CombatControls weapons = { 0 };
-    if (act.fire && (g->trigger -= ticks) <= 0) fire = true;
+    // In the original a button held down fires once (9E82).
+    if ((act.fire || (act.stick.fire && !g->vanilla_flight)) && (g->trigger -= ticks) <= 0) fire = true;
     if (fire) g->trigger = pressed[PRESS_FIRE] ? FIRST_REPEAT : REPEAT;
     if (!g->now.ending) {
       weapons = (CombatControls){ fire, pressed[PRESS_NEXT], pressed[PRESS_CHAFF], pressed[PRESS_FLARE],
@@ -795,6 +800,21 @@ static void settings_use(Game_ *g, int key) {
 
 static void add_event(Game_ *g, EventKind kind, int amount) {
   if (g->event_count < (int)(sizeof g->events / sizeof g->events[0])) g->events[g->event_count++] = (FlightEvent){ kind, amount };
+}
+
+// The joystick's throttle: a lever sets the engine when it is moved, so that the keys work too; triggers push it.
+static void stick_throttle(Game_ *g, const StickState *s, double ms) {
+  enum { FULL = 500, PUSH_MS = 2000 };
+  if (s->power >= 0 && fabs(s->power - g->lever) > 0.01) {
+    const bool known = g->lever >= 0;
+    g->lever = s->power;
+    if (known && !g->in_menu && !g->paused && !g->now.ending) add_event(g, EVENT_THROTTLE, (int)lround(s->power * FULL) - g->now.throttle);
+  }
+  if (fabs(s->push) < 0.1 || g->in_menu || g->paused || g->now.ending) { g->pushed = 0; return; }
+  g->pushed += s->push * ms * FULL / PUSH_MS;
+  const int whole = (int)g->pushed;
+  if (whole) add_event(g, EVENT_THROTTLE, whole);
+  g->pushed -= whole;
 }
 
 static void toggle_menu(Game_ *g, SDL_Window *window) {
@@ -1124,6 +1144,8 @@ static bool run(Screen *screen, Game_ *g, const char *shot) {
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) return true;
       if (e.type == SDL_EVENT_KEY_DOWN) { key_down(g, screen, &e.key); changed = true; }
+      SDL_Scancode button;
+      if (stick_event(&e, g->in_menu || g->question, &button)) { key_down(g, screen, &(SDL_KeyboardEvent){ .scancode = button }); changed = true; }
       if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
         MenuKey key;
         bool taken = false;
@@ -1153,9 +1175,11 @@ static bool run(Screen *screen, Game_ *g, const char *shot) {
     last = now;
     const bool hidden = (SDL_GetWindowFlags(screen->window) & SDL_WINDOW_MINIMIZED) != 0;
     const bool ended = g->now.ending != 0;
+    const Actions act = read_actions();
+    stick_throttle(g, &act.stick, ms);
     if (!hidden && !g->paused && !g->in_menu && !g->question) {
       g->clock += ms / 1000;
-      simulate(g, ms, read_actions());
+      simulate(g, ms, act);
     }
     if (!g->in_menu) hear(g, &(CombatControls){ 0 }); // a key may have ended the flight
     if (g->in_menu && !hidden && !g->question) front_wait(ms);
@@ -1381,13 +1405,20 @@ int main(int argc, char **argv) {
   if (ok && (g.group < 0 || g.group > mission_groups(&data, g.theatre))) { fputs(HELP, stderr); ok = false; }
   if (ok) {
     load_art(&screen, &overrides);
+    g.lever = -1;
+    if (!shot && !script && g.settings.value[SET_DEVICE]) {
+      const int axis = g.settings.value[SET_LEVER];
+      stick_start(axis ? axis + 2 : 0, g.settings.value[SET_INVERT]); // the third is the first after the stick's two
+    }
     if (!shot && !script) { // checks run without a sound device
-      char folder[1100];
+      char folder[1100], roms[1100];
       snprintf(folder, sizeof folder, "%s/override", root);
       const Bytes driver = retal_resource(&game, 0, 15);
       g.vanilla_flight = vanilla(&g);
-      sound = sound_open(driver.data, driver.size, set_of(&g, SET_REPLACE_EFFECTS) ? folder : NULL,
-                         set_of(&g, SET_REPLACE_EFFECTS) ? folder : NULL);
+      const char *const own = set_of(&g, SET_REPLACE_EFFECTS) ? folder : NULL;
+      snprintf(roms, sizeof roms, "%s/mt32", root);
+      sound = sound_open(driver.data, driver.size, &(SoundChoices){ own, own, set_of(&g, SET_MUSIC) == DEVICE_MT32 ? roms : NULL,
+                         set_of(&g, SET_EFFECTS_DEVICE) == EFFECTS_SPEAKER });
       if (g.launched) {
         const int *set = g.settings.value;
         SoundVolumes volume = { (float)set[SET_VOLUME_ALL] / 100, (float)set[SET_VOLUME_EFFECTS] / 100,
@@ -1401,6 +1432,7 @@ int main(int argc, char **argv) {
     ok = script ? play(&screen, &g, script) || fail("script") : run(&screen, &g, shot);
   }
   sound_close(sound);
+  stick_stop();
   close_screen(&screen);
   combat_free(&combat);
   mission_close(&mission);

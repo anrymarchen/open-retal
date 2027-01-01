@@ -53,7 +53,7 @@ static FlightState replay_step(const FlightTables *t, const FlightState *p, int 
   const FlightInput got = flight_input(p, n->dt << 8, keys, shift & 4);
   const bool changed = got.roll_target != n->rollTarget || got.pitch_target != n->pitchTarget;
   const FlightFrame frame = { n->dt, changed ? n->keys : keys, (changed ? n->shift : shift) & 4, 0,
-    early ? events : NULL, early ? NULL : events, (void *)n };
+    early ? events : NULL, early ? NULL : events, (void *)n, false, 0, 0 };
   return flight_step(t, p, &frame);
 }
 

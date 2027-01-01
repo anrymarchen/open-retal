@@ -31,9 +31,12 @@ typedef enum {
   SET_BLACK,      // the picture goes black when the pilot dies in a crash
   SET_ORIGINAL_FAR,    // the original picture: nothing is left out for being far away
   SET_ENHANCED_WATER,  // Enhanced: waves and glints on the water, or one plain colour
+  SET_LEVER,           // the joystick's axis for the throttle: 0 none, 1 the third, 2 the fourth, where most have it, and so on
+  SET_INVERT,          // pushed forward it climbs
   SET_COUNT
 } SettingKey;
-enum { DEVICE_ADLIB, DEVICE_MT32 };
+enum { DEVICE_ADLIB, DEVICE_MT32 };        // of the music
+enum { EFFECTS_BLASTER, EFFECTS_SPEAKER }; // what the original plays them on, with an AdLib and with an MT-32
 
 // The original's effects that can be turned up and down one by one: the driver's number and a name.
 extern const struct SoundName { int effect; const char *label; } SOUND_NAMES[SOUNDS];

@@ -102,6 +102,14 @@ FlightInput flight_input(const FlightState *s, int dt88, int keys, int shift) {
   };
 }
 
+// The original's joystick (56AF): half-way to where the stick is, 7/64 of it a tick, which is more than an arrow gives;
+// nothing in the middle seventh.
+static int stick_command(int dt88, int now, int before) {
+  const int full = (dt88 >> 3) - (dt88 >> 6), least = dt88 >> 6;
+  const int out = div_((int64_t)(sar(now - before, 1) + before) * full, STICK_FULL);
+  return abs_(out) < least ? 0 : out;
+}
+
 int flight_g_target(int c, int cmd, int limit) {
   int a = s16(cmd) >> 1;
   a = max_(-0x2cff, min_(0x2cff, a));
@@ -151,6 +159,15 @@ FlightState flight_step(const FlightTables *tables, const FlightState *p, const 
   const FlightInput in = flight_input(p, dt88, frame->keys, frame->shift);
   s.rollTarget = in.roll_target; s.rollSlew = in.roll_slew; s.rollCmd = in.roll_cmd;
   s.pitchTarget = in.pitch_target; s.pitchSlew = in.pitch_slew; s.pitchCmd = in.pitch_cmd;
+  if (frame->joystick) { // in the middle the arrows count; else they wait as they were
+    const int roll = stick_command(dt88, frame->stick_roll, p->stick_roll), pitch = stick_command(dt88, frame->stick_pitch, p->stick_pitch);
+    s.stick_roll = frame->stick_roll; s.stick_pitch = frame->stick_pitch;
+    if (roll || pitch) {
+      const bool dead = p->state == 12 || (p->flags & 8);
+      s.rollTarget = p->rollTarget; s.rollSlew = p->rollSlew; s.pitchTarget = p->pitchTarget; s.pitchSlew = p->pitchSlew;
+      s.rollCmd = u16(dead ? 0 : roll); s.pitchCmd = u16(dead ? 0 : div_((int64_t)pitch * 32768, dt88));
+    }
+  }
   if (frame->before) frame->before(&s, frame->context);
 
   // overspeed damage to flaps (low byte) and gear (high byte)
@@ -363,7 +380,8 @@ FlightState flight_advance(const FlightTables *tables, const FlightState *state,
   if (state->ending) return *state;
   const int dt = max_(1, min_(25, ticks));
   const int keys = (controls->left ? KEY_LEFT : 0) | (controls->right ? KEY_RIGHT : 0) | (controls->up ? KEY_UP : 0) | (controls->down ? KEY_DOWN : 0);
-  const FlightFrame frame = { dt, keys, controls->shift ? 4 : 0, turn_rate, apply_events, NULL, (void *)controls };
+  const FlightFrame frame = { .dt = dt, .keys = keys, .shift = controls->shift ? 4 : 0, .turn_rate = turn_rate, .before = apply_events, .context = (void *)controls,
+    .joystick = controls->joystick, .stick_roll = (int)lround(-controls->joy_roll * STICK_FULL), .stick_pitch = (int)lround(controls->joy_pitch * STICK_FULL) };
   FlightState s = flight_step(tables, state, &frame);
   s.tick = state->tick + dt;
   const int often = s.plane == PLANE_F29 ? 5 : 6;

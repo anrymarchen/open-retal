@@ -32,7 +32,7 @@ Bits are given as masks (hex values), not as bit numbers.
 - [x] S: stealth and its lamp: the left display shows the game's noise pictures, aircraft attack from nearer.
 - [x] H: HUD on and off (the glass frame stays; not compared with the original).
 - [x] P twice: blank screen (boss key); a third P goes on.
-- [ ] M: mouse steering (A04A); J and K: joystick and keyboard. Joystick is planned for v0.8.
+- [ ] M: mouse steering (A04A); J and K: joystick and keyboard. A joystick works; it is chosen in the launcher.
 - [ ] Keys in the table but not in the manual, meaning not looked at: D, I, X, full stop, some Ctrl keys.
 
 ## Lamps and warnings

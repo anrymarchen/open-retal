@@ -26,7 +26,7 @@ static bool there(const char *path) {
 static int loudest(Bytes code, int song, int effect) {
   static Driver d;
   static int16_t out[OPL_RATE * 2];
-  if (!driver_open(&d, code.data, code.size)) return -1;
+  if (!driver_open(&d, code.data, code.size, ON_ADLIB)) return -1;
   if (song >= 0) driver_song(&d, song); else driver_effect(&d, 1, effect, 255);
   driver_render(&d, out, OPL_RATE * 2);
   int most = 0;

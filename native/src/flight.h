@@ -36,12 +36,14 @@ typedef struct {
 #define FIELD(name) int32_t name;
   FLIGHT_FIELDS(FIELD)
 #undef FIELD
+  int stick_roll, stick_pitch; // where the joystick was the frame before, in the original's steps
   int plane; // PLANE_F22 or PLANE_F29, not in the JavaScript; the enemy's only in the advanced model
   FlightAir air;
 } FlightState;
 enum { PLANE_F22, PLANE_F29, PLANE_MIG, PLANE_BOMBER, PLANES }; // the player's two in the order of the menu, then the enemy's
 
 enum { KEY_RIGHT = 4, KEY_LEFT = 16, KEY_UP = 128, KEY_DOWN = 32768 }; // arrows; down pulls up
+enum { STICK_FULL = 0x1800 }; // the original's count from the middle to the end of the way
 enum { FUEL_START = 8340, FUEL_FULL = 8192 };
 
 // Key events: a number of throttle units to add (EVENT_THROTTLE), or a switch.
@@ -59,6 +61,8 @@ typedef struct {
   int turn_rate; // 0: as the original, bank turns once a frame; else that many reference frames a second
   FlightHook before, after; // key events on either side of the step
   void *context;
+  bool joystick;
+  int stick_roll, stick_pitch; // -STICK_FULL to STICK_FULL: left is +, pulled back is +
 } FlightFrame;
 // One frame of the flight step. p: the state after the previous frame (not changed).
 FlightState flight_step(const FlightTables *tables, const FlightState *p, const FlightFrame *frame);
@@ -73,7 +77,8 @@ void flight_apply(FlightState *s, FlightEvent event);
 FlightState flight_start(const FlightTables *tables, bool runway, int theatre, int base); // base -1: the theatre's own; the plane is the F-22 until set
 // The original's flight takes the arrows: held or not. The advanced one can take a stick instead (stick is set): how far
 // it is moved, -1 to 1, roll to the right and pitch pulled back (nose up); 1 is what a held arrow gives.
-typedef struct { bool left, right, up, down, shift; const FlightEvent *events; int event_count; bool stick; double roll, pitch; } FlightControls;
+typedef struct { bool left, right, up, down, shift; const FlightEvent *events; int event_count; bool stick; double roll, pitch;
+  bool joystick; double joy_roll, joy_pitch; } FlightControls; // joystick: for the original's flight, which has a way of its own for one
 // One frame of `ticks` hundredths of a second (at most 25, as the original).
 FlightState flight_advance(const FlightTables *tables, const FlightState *state, const FlightControls *controls, int ticks, int turn_rate);
 

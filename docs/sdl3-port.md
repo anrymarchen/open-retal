@@ -116,7 +116,7 @@ changes the picture, such as the moving landing gear, goes to Picture's Advanced
 Extras (unlock all missions, god mode, unlimited ammo, and buttons that open the JavaScript viewers in the browser: graphics and
 aircraft model, scenery and objects; not ported, they need `node tools/trial/build.js` once). Kept in `settings.txt` beside `menu.txt` (`ORT_SETTINGS` for checks); `--launcher-shot
 PREFIX` saves a picture of each tab. What is not built is named so in the window:
-joystick, changing keys, MT-32, the advanced sound engine. The sound choices
+changing keys, the advanced sound engine. The sound choices
 are kept but nothing plays yet.
 
 Not ported yet: sound, joystick.
@@ -197,15 +197,18 @@ within the same limits (none worse than the worst above).
 Not covered: the free camera, and
 stopping the water and cloud movement for people who ask their system for less motion.
 
-## Joystick, v0.8 (proposal, needs the owner's approval)
+## Joystick (built 2027-01-01, for 0.7.8; not yet flown by the owner)
 
-- Stick: roll and pitch, with an adjustable dead zone and a response curve. Throttle axis: engine power.
-- Buttons for fire, next weapon, flaps, gear, brakes, chaff, flare; hat for the views.
-- Gamepads: left stick flies, triggers change the throttle.
-- Every axis and button can be changed in the launcher, and is remembered per device. Plugging in while flying works.
-- Force feedback where the stick has it; can be switched off.
-- Open: how the original reads an analogue stick is not decoded (docs/flight.md). The original
-  flight mode should follow it; the smooth mode can use the full range of the stick.
+`native/src/stick.c`: one device, a joystick before a gamepad, which may be plugged in at any time. A button is the key it stands for, so that
+changeable keys (0.8) will cover both. Launcher, Controls: the device found, the axis of the throttle lever (4 by default), push forward to climb.
+
+- **Classic flight model:** the original's own arithmetic (docs/flight.md, "Joystick"): all the way is half as strong again as an arrow, the middle
+  seventh is dead and there the arrows count.
+- **Advanced:** the same dead part, then in proportion up to what an arrow gives.
+- **Buttons:** 1 fire and 2 find target are the original's; the others and the hat (views) are ours, as the launcher lists them. In
+  menus 1 goes on and 2 goes back. In the original a button held fires once; so it does with 100% vanilla, otherwise it goes on firing.
+- **Throttle:** the lever sets the engine when it is moved, so the keys work too. A gamepad's triggers push it up and down.
+- **Not built:** choosing buttons and axes, kept per device; a response curve; force feedback; two devices at once (stick and separate throttle).
 
 ## Tools
 

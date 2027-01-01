@@ -32,7 +32,9 @@ remastered look with everything on.
   enhancements are off.
 - **Two looks, one key.** It starts in sharp full resolution with lit clouds, shadows and sunsets. Press **Tab** in
   flight to reach the chunky 320x200 original.
-- **The real soundtrack.** The original music and sound effects are played from your own files.
+- **The real soundtrack.** The original music and sound effects are played from your own files. Have the ROM files of a Roland MT-32? Put them in the `mt32` folder, choose
+  MT-32 in the launcher, and hear the music as the best sound card of 1991 played it.
+- **Joystick or gamepad.** Choose it in the launcher, under Controls. Plug it in whenever you like.
 - **Nice to have.** Mission hints, random Zulu Alert enemies, any phase of the war on demand, god mode. The cheats earn
   no score. Obviously.
 - **Your files stay yours.** The game files are only read, never changed.
@@ -157,11 +159,12 @@ Security.
 
 ## Not there yet
 
-Joystick (planned for 0.8), two players, and external fuel tanks, which add nothing yet. The full list: [docs/missing-features.md](docs/missing-features.md).
+Two players and external fuel tanks, which add nothing yet. The full list: [docs/missing-features.md](docs/missing-features.md).
 
 ## Build it
 
-You need CMake, a C compiler and SDL3.
+You need CMake, a C compiler and SDL3. For the MT-32 music also a C++ compiler and the source of
+[Munt](https://github.com/munt/munt) 2.8.4: add `-DMUNT=` and its folder to the first line. Without it the game plays Sound Blaster.
 
 ```
 cmake -S native -B build/native -DCMAKE_BUILD_TYPE=Release
@@ -174,6 +177,7 @@ You can replace pictures and sounds with your own: [docs/override.md](docs/overr
 ## Licence
 
 Our code and documentation are under the GNU GPL, version 3 or later: see [LICENSE](LICENSE). There is no warranty.
+The packages also hold SDL (zlib licence) and, built into the program, the MT-32 emulator Munt (GNU LGPL 2.1 or later).
 
 The original game, its program, pictures, music and other data belong to their owners. None of it is included or covered
 here. This is a fan project, not connected with or approved by the makers or owners of the original game.

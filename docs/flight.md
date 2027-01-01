@@ -101,6 +101,14 @@ Key events (G F B A Z and the throttle keys) land just before or just after step
   (about half the value, independent of `dt`).
 - Both commands are 0 while stalled.
 
+### Joystick (56AF, read from the code 2027-01-01)
+
+- Two axes, each a count from the middle, 1800h at the end of the way; the original measures the middle and the ends itself (2CCB).
+- Average with the count of the frame before. Command = `average * (dt88/8 - dt88/64) / 1800h`: at full, 1C00h in the terms above, between an
+  arrow and Ctrl for roll, more than Ctrl for pitch. Under `dt88/64` it is 0.
+- If either axis gives something, both commands are the stick's. If not, the arrows count.
+- Buttons (9E82, table EB1A): 1 and 3 are Space, 2 and 4 are T; only going down counts. The other two axes do nothing in flight.
+
 ### Damage, autopilot, fuel
 
 - Flaps down: strained from 260 kt (speed 820h), broken from 365 (B68h). Gear: 242 and 325.
@@ -227,7 +235,7 @@ pitch -12, pitch +7 while slow; no crash at bank 3 or pitch -8; "damaged" for br
 - Folding bank into heading in a vertical stalled dive.
 - Engine-out flag (FC97 bit 3: no fuel burn, throttle runs down). Another bit (20h) makes any
   ground contact a crash.
-- Joystick and mouse input paths (not decoded).
+- The joystick (above), and the mouse input path (not decoded).
 
 ## Unknown
 
@@ -343,7 +351,7 @@ Height lost against wings level, units a second, after 2 s of the bank (F-22, 21
 **Input.** Besides the arrows it takes a stick, `FlightControls.roll` and `pitch` from -1 to 1. The response is in proportion: half
 the stick, half the rate, for the pull in a turn too; all the way is the same as an arrow held, to the bit. A dead zone or a curve belongs to
 the joystick code, not here. On the ground, still the original's step, a stick counts as an arrow from half way on. The classic model
-knows only arrows.
+has the original's own way for a joystick and knows only arrows else.
 
 **State.** `FlightState.air` holds what whole numbers cannot: roll rate, pull, how far the nose is above and beside the way of the
 plane, and the fractions of the three angles. All zeros mean settled, so whoever sets the plane down somewhere (start, god mode, the ground) clears it.

@@ -3,6 +3,8 @@
 # The player's own game files and replacements: only the readmes are kept.
 /game/*
 !/game/README.txt
+/mt32/*
+!/mt32/README.txt
 /override/**
 !/override/*/
 !/override/README.txt

@@ -372,6 +372,7 @@ FlightState flight_advance_advanced(const FlightTables *tables, const FlightStat
   if (state->ending) return *state;
   FlightState s = *state;
   FlightControls c = *controls;
+  c.joystick = false; // it comes as the stick
   int left = ticks < 1 ? 1 : ticks > 25 ? 25 : ticks;
   const double right = c.stick ? limit(c.roll, 1) : c.right - c.left, back = c.stick ? limit(c.pitch, 1) : c.down - c.up;
   if (c.stick) { // the wheels know only arrows: from half way on one is held
