@@ -46,9 +46,9 @@ int main(void) {
   digit(8); // two players is not offered
   CHECK(S.screen == SCREEN_MAIN);
   digit(3); digit(2);
-  CHECK(digit(6).plane == 1);
+  CHECK(!digit(6).fly && S.screen == SCREEN_ALERT && other().plane == 1);
   digit(3); digit(1);
-  const Fly quick = digit(6);
+  const Fly quick = (digit(6), other());
   CHECK(!quick.plane);
   CHECK(quick.fly && !quick.runway && !quick.mission && S.screen == SCREEN_MAIN);
 
@@ -198,6 +198,29 @@ int main(void) {
     digit(1);
     CHECK(S.screen == SCREEN_MISSIONS);
   }
+  // What the alert says can be left again; any other key flies.
+  menu_initial(&M, &S);
+  S.screen = SCREEN_MAIN;
+  digit(6);
+  CHECK(!menu_press(&M, &S, (MenuKey){ .kind = MK_ESCAPE }).fly && S.screen == SCREEN_MAIN);
+  // A day that asks for more missions than the rank shows: the pilot goes up, as far as he must. A mission done is not flown again.
+  M.campaign.theatres[1] = (Theatre_){ { { 3, 6, 2 }, { 6, 7, 128 } }, 2 };
+  for (int id = 3; id < 7; id++) { M.campaign.missions[id].exists = true; M.campaign.missions[id].level = id == 3 ? 0 : id - 2; }
+  S.theatre = 1, S.rank = 0, S.screen = SCREEN_CONTROL;
+  digit(1);
+  CHECK(S.screen == SCREEN_PROMOTED && S.rank == 1 && menu_song(S.screen, 3) == 4 && menu_song(SCREEN_MISSIONS, 4) == 3);
+  other();
+  CHECK(S.screen == SCREEN_PROMOTED && S.rank == 2);
+  other();
+  CHECK(S.screen == SCREEN_MISSIONS && S.rank == 2);
+  S.progress.done[0] = 3, S.progress.done_count = 1;
+  digit(1);
+  CHECK(S.screen == SCREEN_MISSIONS && !S.mission);
+  digit(2);
+  CHECK(S.screen == SCREEN_CONTROL && S.mission == 4);
+  S.unlocked = true, S.phase = 0, S.screen = SCREEN_MISSIONS;
+  digit(1);
+  CHECK(S.mission == 3);
   // The next day is offered once enough is done; the war update shows it.
   M.campaign.theatres[2] = (Theatre_){ { { 6, 8, 2 }, { 8, 9, 128 }, { 9, 12, 128 } }, 3 };
   for (int i = 6; i < 12; i++) M.campaign.missions[i].exists = true;

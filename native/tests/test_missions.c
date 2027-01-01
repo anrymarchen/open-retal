@@ -89,6 +89,85 @@ static void train(int id) {
 }
 
 static void destroy(int id);
+static FlightTables flight;
+
+// A player's reports, 2027-01-01. Test range 9 asks for a runway: MRASM breaks it, and no other weapon does.
+static void runway(void) {
+  const MissionText *text = &menu.missions[52];
+  for (int w = WEAPON_MAVERICK; w <= WEAPON_CANNON; w++) {
+    mission_open(&mission, &data, 0, 52 - menu.campaign.theatres[0].stages[0].from + 1, &game.img, NULL);
+    combat_arm(&combat, &state, &tables, &mission, 0, NULL);
+    int at = -1;
+    for (int i = 0; i < combat.object_count; i++) {
+      const Thing o = combat_object(&combat, &state, i);
+      for (int k = 0; k < text->goal_count; k++) if (o.code == 0x2a && text->goals[k].kind == GOAL_AT && o.x == text->goals[k].x && o.z == text->goals[k].z) at = i;
+    }
+    CHECK(at >= 0);
+    if (at < 0) return;
+    const Thing o = combat_object(&combat, &state, at);
+    int shots = 0;
+    for (int k = 0; k < 2000 && !met(text); k++) {
+      const int z = (o.z - 3000) & 0xffff;
+      const FlightState from = { .theatre = 0, .x = o.x, .z = z, .xExt = o.x & 0x8000 ? 255 : 0, .zExt = z & 0x8000 ? 255 : 0, .alt = 300, .pitch = 65536 - 1040, .speed = 3200 };
+      state.weapon = w;
+      state.stores[w] = 9;
+      const bool fire = k % 50 == 30;
+      shots += fire;
+      combat_advance(&combat, &state, &from, &(CombatControls){ .fire = fire, .search = k % 50 == 10 }, 5);
+      state.damage = 0;
+    }
+    if (met(text)) printf("test range 9: weapon %d breaks the runway after %d shots\n", w, shots);
+    CHECK(met(text) == (w == WEAPON_MRASM));
+    combat_free(&combat);
+    mission_close(&mission);
+  }
+}
+
+// Any storage tanks of the theatre count, but the hint names only the enemy's: "Plunge", "Crossfire" and "Flame".
+// The sectors are those the original asks for from its manual (307Ah: mission, sector).
+static void own_tanks(void) {
+  static const struct { int theatre, id; const char *sector; } ASKED[] = { { 1, 57, "2E" }, { 2, 79, "1F" }, { 3, 34, NULL } };
+  for (size_t k = 0; k < sizeof ASKED / sizeof ASKED[0]; k++) {
+    const int t = ASKED[k].theatre;
+    const MissionText *text = &menu.missions[ASKED[k].id];
+    mission_open(&mission, &data, t, ASKED[k].id - menu.campaign.theatres[t].stages[0].from + 1, &game.img, menu.battles[t][FRONT_START]);
+    combat_arm(&combat, &state, &tables, &mission, 0, NULL);
+    Bases bases = { .count = menu.base_count[t] };
+    char home[3], hint[120];
+    for (int r = 0; r < bases.count; r++) {
+      bases.at[r].x = (int16_t)flight.runways[t][r].x;
+      bases.at[r].z = (int16_t)flight.runways[t][r].z;
+      bases.at[r].enemy = menu.campaign.enemy_bases[t] >> r & 1;
+    }
+    for (int r = 0; r < bases.count; r++) if (!bases.at[r].enemy) {
+      picture_sector_name(bases.at[r].x, bases.at[r].z, home);
+      CHECK(mission_hint(&combat, &state, text->goals, text->goal_count, &bases, bases.at[r].x, bases.at[r].z, hint, sizeof hint));
+      printf("%s from %s: %s\n", text->name, home, hint);
+      CHECK(!strstr(hint, home) && (!ASKED[k].sector || strstr(hint, ASKED[k].sector)));
+    }
+    combat_free(&combat);
+    mission_close(&mission);
+  }
+}
+
+// Every pilot can go through every war from its first day to its last, whatever rank he begins with.
+static void wars(void) {
+  for (int t = 0; t < THEATRE_COUNT; t++) for (int first = 0; first < RANKS; first++) {
+    const Theatre_ *th = &menu.campaign.theatres[t];
+    Progress p = { .service = SERVICE_START, .luck = LUCK_START };
+    int rank = first, ids[OFFERED_MAX];
+    for (int turns = 0; turns < 200 && p.stage[t] < th->stage_count - 1; turns++) {
+      while (campaign_promotes(&menu.campaign, t, &p, rank)) rank++;
+      if (campaign_may_go_on(&menu.campaign, t, &p, rank)) { campaign_go_on(&menu.campaign, t, &p, rank); continue; }
+      const int n = campaign_offered(&menu.campaign, t, &p, rank, ids);
+      for (int i = 0; i < n; i++) if (!campaign_done(&p, ids[i])) { p.done[p.done_count++] = ids[i]; break; }
+    }
+    while (campaign_promotes(&menu.campaign, t, &p, rank)) rank++;
+    CHECK_INT(p.stage[t], th->stage_count - 1);
+    CHECK(rank < RANKS && campaign_offered(&menu.campaign, t, &p, rank, ids) > 0);
+    if (!first) printf("theatre %d: a pilot of the lowest rank ends as rank %d\n", t, rank);
+  }
+}
 
 // A tank battle is where the war update says it is: wherever the front stands, the tanks of a mission
 // that has its places from the battle are in the sector named (a few over its edge), and every mission
@@ -199,7 +278,6 @@ static void stand(const ClassicData *data, const VisibleLook *look, double *shad
 
 // The enemy's planes flown by the advanced model: in every group, none ever inside another and none near the ground, though
 // many a mission has them begin on it, or several on one spot; hit, each still comes down.
-static FlightTables flight;
 // Planes that break: how a plane shot down over (x, z) ends. Everything it leaves, once all has come to rest.
 typedef struct { int scars, wet, lying, flying, wings, early; } Left;
 static Left shot_down(double x, double z, bool breaks) {
@@ -447,6 +525,9 @@ int main(int argc, char **argv) {
   menu_load(&menu, &game, (Bytes){ 0 });
   combat_load_tables(&tables, game.exe);
   flight_load_tables(&flight, game.exe);
+  runway();
+  own_tanks();
+  wars();
 
   // The quick mission: the original's places, or others with none near the plane.
   for (int scatter = 0; scatter < 200; scatter++) {
@@ -506,7 +587,7 @@ int main(int argc, char **argv) {
       combat_arm(&combat, &state, &tables, &mission, 0, NULL);
       char hint[200];
       const MissionText *text = &menu.missions[id];
-      CHECK(mission_hint(&combat, &state, text->goals, text->goal_count, 0, -2533, hint, sizeof hint));
+      CHECK(mission_hint(&combat, &state, text->goals, text->goal_count, &(Bases){ 0 }, 0, -2533, hint, sizeof hint));
       CHECK(strstr(hint, "SECTOR") && !strstr(hint, "OBJECT") && strlen(hint) <= 78);
       if (getenv("HINTS")) printf("%d %s: %s\n", id, text->name, hint);
       // Right over a target of the first goal, on the ground or flying, it is the nearest: the hint
@@ -517,7 +598,7 @@ int main(int argc, char **argv) {
       for (int i = 0; i < count; i++) {
         if (tally[i].code != first_goal->code || (first_goal->kind == GOAL_AT && (tally[i].x != first_goal->x || tally[i].z != first_goal->z))) continue;
         const Thing o = combat_object(&combat, &state, i);
-        CHECK(mission_hint(&combat, &state, text->goals, text->goal_count, (int16_t)o.x, (int16_t)o.z, hint, sizeof hint));
+        CHECK(mission_hint(&combat, &state, text->goals, text->goal_count, &(Bases){ 0 }, (int16_t)o.x, (int16_t)o.z, hint, sizeof hint));
         char shown[3];
         picture_sector_name((int16_t)o.x, (int16_t)o.z, shown);
         const char *said = strstr(hint, "SECTOR ");

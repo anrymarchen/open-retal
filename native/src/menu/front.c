@@ -149,4 +149,5 @@ void front_unlock(bool on, int phase, int finale) {
 }
 // F78E: not Arizona's first.
 bool front_enemy_base(int theatre, int base) { return base >= 0 && (theatre || base) && data.campaign.enemy_bases[theatre] >> base & 1; }
+int front_base_count(int theatre) { return data.base_count[theatre]; }
 const MissionText *front_mission(int id) { return &data.missions[id]; }

@@ -296,7 +296,7 @@ typedef enum { GOAL_ALL, GOAL_COUNT, GOAL_AT } GoalKind;
 typedef struct { GoalKind kind; int code, count, x, z; } Goal;
 bool campaign_goals_met(const Goal *goals, int goal_count, const Tally *objects, int object_count);
 
-enum { MISSIONS = 98, STAGES = 20, AWARDS = 6, OFFERED_MAX = 10 };
+enum { MISSIONS = 98, STAGES = 20, AWARDS = 6, OFFERED_MAX = 10, RANKS = 5 };
 typedef struct { int from, to, need; } Stage;
 typedef struct { Stage stages[STAGES]; int stage_count; } Theatre_;
 typedef struct {
@@ -338,6 +338,9 @@ typedef struct { int line; bool killed, spared, warned, court, closed; } Verdict
 int campaign_offered(const Campaign *c, int theatre, const Progress *p, int rank, int out[OFFERED_MAX]);
 // Whether enough of the stage's missions are done for the war's next day; and going on to it.
 bool campaign_may_go_on(const Campaign *c, int theatre, const Progress *p, int rank);
+bool campaign_done(const Progress *p, int id);
+// Whether a pilot who opens the list of missions goes up a rank first: otherwise the war could not go on for him.
+bool campaign_promotes(const Campaign *c, int theatre, const Progress *p, int rank);
 void campaign_go_on(const Campaign *c, int theatre, Progress *p, int rank);
 enum { FRONTS = 15, FRONT_START = 7 };
 int campaign_front(const Progress *p, int theatre); // 0 to FRONTS - 1, EDE8h

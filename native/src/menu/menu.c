@@ -5,7 +5,8 @@
 
 #include "menu.h"
 
-enum { BLACK = 0, BOLD = 15, OUTLINE = 0, ENROL_GREEN = 9, ENROL_RED = 6, CONTROL_GREEN = 14, CONTROL_RED = 13 };
+enum { BLACK = 0, BOLD = 15, OUTLINE = 0, ENROL_GREEN = 9, ENROL_RED = 6, CONTROL_GREEN = 14, CONTROL_RED = 13,
+  CONTROL_DONE = 256 + 6 }; // the darker green, and black for its own darker tone: pixels keep the low byte
 
 // ---- the arming screen's loads ---------------------------------------------------------------
 static Load empty_load(void) {
@@ -165,6 +166,17 @@ static int war_news(const MenuData *menu, const MenuState *s) {
 static bool enemy_base(const MenuData *menu, int theatre, int base) { return menu->campaign.enemy_bases[theatre] >> base & 1; }
 
 // The war update comes first when there is news (75A1); Arizona has no war.
+// 882B: to the list of missions, past a promotion for each rank that the day asks for.
+static void to_missions(const MenuData *menu, MenuState *s) {
+  const Theatre_ *t = &menu->campaign.theatres[s->theatre];
+  const int day = s->progress.stage[s->theatre];
+  const bool finale = t->stage_count > 1 && day == t->stage_count - 1 && t->stages[day].to - t->stages[day].from == FINALES; // the war picks that one
+  s->screen = SCREEN_MISSIONS;
+  if (s->unlocked || finale || !campaign_promotes(&menu->campaign, s->theatre, &s->progress, s->rank)) return;
+  s->rank++;
+  s->screen = SCREEN_PROMOTED;
+}
+
 static void to_control(MenuState *s) {
   s->screen = s->news_due && s->theatre ? SCREEN_WAR : SCREEN_CONTROL;
   s->news_due = false;
@@ -246,9 +258,14 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
       if (n == 3) TO(SCREEN_PLANE);
       if (n == 4) TO(SCREEN_ARM);
       if (n == 5) TO(SCREEN_TOP);
-      if (n == 6) return (Fly){ .fly = true, .theatre = s->theatre, .base = s->base, .plane = s->plane };
+      if (n == 6) TO(SCREEN_ALERT);
       if (n == 7) { to_control(s); return fly; }
       return fly;
+    case SCREEN_ALERT: // E817
+      s->screen = SCREEN_MAIN;
+      if (back) return fly;
+      return (Fly){ .fly = true, .theatre = s->theatre, .base = s->base, .plane = s->plane };
+    case SCREEN_PROMOTED: to_missions(menu, s); return fly;
     case SCREEN_THEATRE:
       if (n >= 1 && n <= 4) {
         if (s->theatre != n - 1) s->base = first_base(n - 1);
@@ -267,7 +284,7 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
     case SCREEN_TOP: TO(SCREEN_MAIN);
     case SCREEN_CONTROL:
       if (n == 1 && s->unlocked && s->phase == PHASE_OVER && war_ends(menu, s)) { s->ending = s->finale; s->ending_flown = false; TO(SCREEN_ENDING); }
-      if (n == 1) TO(SCREEN_MISSIONS);
+      if (n == 1) { to_missions(menu, s); return fly; }
       if (n == 4) TO(SCREEN_LOG);
       if (n == 2) { s->news_due = true; to_control(s); return fly; }
       if (n == 3) { s->base_marked = s->base_shown = s->base; TO(SCREEN_BASES); }
@@ -294,7 +311,8 @@ Fly menu_press(const MenuData *menu, MenuState *s, MenuKey key) {
       const int chosen = n == 0 ? 10 : n;
       int ids[OFFERED_MAX];
       const int count = listed(menu, s, ids);
-      if (chosen > 0 && chosen <= count) { s->mission = ids[chosen - 1]; TO(SCREEN_CONTROL); }
+      if (chosen > 0 && chosen <= count && (s->unlocked || !campaign_done(&s->progress, ids[chosen - 1]))) { // 8932: none a second time
+        s->mission = ids[chosen - 1]; TO(SCREEN_CONTROL); }
       if (back) TO(SCREEN_CONTROL);
       return fly;
     }
@@ -355,7 +373,8 @@ int menu_song(MenuScreen screen, int playing) {
     case SCREEN_MAIN: return playing < 2 ? 2 : playing;
     case SCREEN_DEBRIEF: return -1;
     case SCREEN_ENDING: case SCREEN_ENDING_HALF: case SCREEN_ENDING_TOLD: return 5;
-    default: return playing < 0 ? 3 : playing;
+    case SCREEN_PROMOTED: return 4; // 879A, and 880B after it
+    default: return playing < 0 || playing == 4 ? 3 : playing;
   }
 }
 
@@ -413,6 +432,7 @@ static int darker(int colour) {
   switch (colour) {
     case CONTROL_RED: return 5;
     case CONTROL_GREEN: return 6;
+    case CONTROL_DONE: return 0;
     case ENROL_RED: return 1;
     case ENROL_GREEN: return 2;
     default: return 8; // of the white under a base's picture
@@ -484,7 +504,7 @@ static const MenuPicture *picture_of(const MenuData *m, const MenuState *s) {
     case SCREEN_ENROL: case SCREEN_CONFIRM: case SCREEN_FILE_OK: return &m->pictures[PICT_ENROL];
     case SCREEN_BRIEFING: return &m->pictures[PICT_BASE + s->theatre];
     case SCREEN_CONTROL: case SCREEN_MISSIONS: case SCREEN_LOG: case SCREEN_DEBRIEF: case SCREEN_QUIT:
-    case SCREEN_BASES: case SCREEN_WAR: return NULL;
+    case SCREEN_BASES: case SCREEN_WAR: case SCREEN_PROMOTED: case SCREEN_ALERT: return NULL;
     default: return &m->pictures[PICT_SKY];
   }
 }
@@ -768,8 +788,10 @@ void menu_draw(const MenuData *menu, const MenuState *s, uint8_t pixels[SCREEN_P
       const int count = listed(menu, s, ids);
       for (int i = 0; i < count; i++) {
         snprintf(t, sizeof t, "%s %d:", w->mission, i + 1);
-        thin(&k, t, 88, 58 + 10 * i, k.ink);
-        thin_item(&k, menu->missions[ids[i]].name, 160, 58 + 10 * i, (i + 1) % 10);
+        const bool done = !s->unlocked && campaign_done(&s->progress, ids[i]);
+        thin(&k, t, 88, 58 + 10 * i, done ? CONTROL_DONE : k.ink);
+        if (done) thin(&k, menu->missions[ids[i]].name, 160, 58 + 10 * i, CONTROL_DONE);
+        else thin_item(&k, menu->missions[ids[i]].name, 160, 58 + 10 * i, (i + 1) % 10);
       }
       if (!s->unlocked && campaign_may_go_on(&menu->campaign, s->theatre, &s->progress, s->rank)) {
         const int y = 58 + 10 * count;
@@ -781,6 +803,24 @@ void menu_draw(const MenuData *menu, const MenuState *s, uint8_t pixels[SCREEN_P
     }
     case SCREEN_BASES: bases(&k, s); break;
     case SCREEN_WAR: war_update(&k, s); anywhere(&k); break;
+    case SCREEN_PROMOTED: // 8793
+      screen_frame(&k);
+      thin(&k, w->promoted[0], 78, 72, CONTROL_RED);
+      thin(&k, w->promoted[1], 102, 84, CONTROL_RED);
+      thin(&k, w->promoted[2], 118, 128, k.ink);
+      thin(&k, w->promoted[3], 84, 120, k.ink);
+      thin(&k, w->ranks[s->rank > 0 ? s->rank - 1 : 0], 192, 120, k.ink);
+      thin(&k, w->ranks[s->rank], 192, 128, k.ink);
+      pilot(&k, s);
+      anywhere(&k);
+      break;
+    case SCREEN_ALERT: // E817
+      screen_frame(&k);
+      thin(&k, w->alert_title, 122, 36, CONTROL_RED);
+      lines_at(&k, w->alert, 16, 66, 12, k.ink);
+      pilot(&k, s);
+      anywhere(&k);
+      break;
     case SCREEN_LOG: pilot_log(&k, s); anywhere(&k); break;
     case SCREEN_DEBRIEF: debrief(&k, s); anywhere(&k); break;
   }

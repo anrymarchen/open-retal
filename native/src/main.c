@@ -223,7 +223,13 @@ static void show_hint(Game_ *g) {
   if (!set_of(g, SET_HINTS) || !g->fly.mission || !g->menus) return;
   const MissionText *text = front_mission(g->fly.mission);
   const Pose p = flight_pose(&g->now);
-  if (mission_hint(&combat, &fight, text->goals, text->goal_count, p.x, p.z, g->hint, sizeof g->hint)) g->hint_until = g->ticks_flown + HINT_TICKS;
+  Bases bases = { .count = front_base_count(g->theatre) };
+  for (int r = 0; r < bases.count; r++) {
+    bases.at[r].x = (int16_t)tables.runways[g->theatre][r].x;
+    bases.at[r].z = (int16_t)tables.runways[g->theatre][r].z;
+    bases.at[r].enemy = front_enemy_base(g->theatre, r);
+  }
+  if (mission_hint(&combat, &fight, text->goals, text->goal_count, &bases, p.x, p.z, g->hint, sizeof g->hint)) g->hint_until = g->ticks_flown + HINT_TICKS;
 }
 
 static bool zulu_ammo(const Game_ *g) { return mission.scatter && !g->group && g->settings.value[SET_ZULU_AMMO]; }

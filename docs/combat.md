@@ -165,7 +165,8 @@ previous one against the object's half sizes (shape words +16 X, +18 Y, +1A Z). 
 `a = object - now` (signed 16 bit): if `a >= 0` the axis overlaps when `a - H < 0` or
 `object - H - previous < 0`; else when `a + H >= 0` or `object + H - previous >= 0`.
 Missiles shrink H by `H >> 5`; cannon rounds do not. Objects with zero height cannot be hit, except
-type code 2Ah, or by MRASM (type 3EFh). Queued objects (+32 bit 40h) are skipped. A hit consumes
+type code 2Ah (runways), and those only by MRASM (type 3EFh): both are needed (986D-9881). A missile may be below the ground for one step,
+and only then crosses a flat object; it is set on the ground in the next (3CC1). Queued objects (+32 bit 40h) are skipped. A hit consumes
 the projectile, also on an indestructible object.
 ## Damage
 Shape words: +1C code, +1E points, +20 hit points, +22 wreck (bit 15 set: replaced by shape

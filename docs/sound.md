@@ -71,7 +71,7 @@ Not identified, and not played by us: 16 and 17 (CF45, a mission event), 18 and
 | 1 | after the logo (E4), until the main menu; enrolling after a pilot's file was closed (F6C2) |
 | 2 | the main menu after the opening, a quick mission or a new pilot's enrolment (D79A) |
 | 3 | mission control after a mission (F6CF); a new phase of the war (7597), after song 4 (880E, 8824) |
-| 4 | a promotion (879A); the port has no such screen |
+| 4 | a promotion (879A) |
 | 5 | the end of Europe's war (93EE) |
 
 A song goes on until another starts. A flight has none, and the outcome screen has a short tune, an effect

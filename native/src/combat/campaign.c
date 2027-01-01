@@ -37,13 +37,18 @@ bool campaign_goals_met(const Goal *goals, int goal_count, const Tally *objects,
   return true;
 }
 
+static bool is_done(const Progress *p, int id) {
+  for (int i = 0; i < p->done_count; i++) if (p->done[i] == id) return true;
+  return false;
+}
+
 int campaign_offered(const Campaign *c, int theatre, const Progress *p, int rank, int out[OFFERED_MAX]) {
   const Theatre_ *t = &c->theatres[theatre];
   if (!t->stage_count) return 0;
   const Stage *at = &t->stages[p->stage[theatre] < t->stage_count ? p->stage[theatre] : t->stage_count - 1];
   int n = 0;
   for (int id = at->from; id < at->to && id < MISSIONS && n < OFFERED_MAX; id++) {
-    if (c->missions[id].exists && c->missions[id].level <= rank) out[n++] = id;
+    if (c->missions[id].exists && (c->missions[id].level <= rank || is_done(p, id))) out[n++] = id;
   }
   return n;
 }
@@ -55,12 +60,28 @@ static bool counted(const Campaign *c, int theatre, const Progress *p, int rank,
   if (p->stage[theatre] + 1 >= t->stage_count) return false;
   const Stage *at = &t->stages[p->stage[theatre]];
   for (int id = at->from; id < at->to && id < MISSIONS; id++) {
-    bool known = false;
-    for (int i = 0; i < p->done_count; i++) known = known || p->done[i] == id;
+    const bool known = is_done(p, id);
     *done += known;
     *listed += known || (c->missions[id].exists && c->missions[id].level <= rank);
   }
   return *listed && *done >= at->need;
+}
+
+bool campaign_done(const Progress *p, int id) { return is_done(p, id); }
+
+// 8841: the rank shows too few missions for the day, or all it shows are done and there are more.
+bool campaign_promotes(const Campaign *c, int theatre, const Progress *p, int rank) {
+  const Theatre_ *t = &c->theatres[theatre];
+  if (rank >= RANKS - 1 || p->stage[theatre] >= t->stage_count) return false;
+  const Stage *at = &t->stages[p->stage[theatre]];
+  int all = 0, listed = 0, done = 0;
+  for (int id = at->from; id < at->to && id < MISSIONS; id++) {
+    const bool known = is_done(p, id);
+    all += c->missions[id].exists;
+    done += known;
+    listed += known || (c->missions[id].exists && c->missions[id].level <= rank);
+  }
+  return (done == listed && listed < all) || (at->need < 128 && at->need > listed); // 128: no day after this one
 }
 
 bool campaign_may_go_on(const Campaign *c, int theatre, const Progress *p, int rank) {
@@ -136,9 +157,7 @@ Verdict campaign_record(const Campaign *c, Progress *p, const FlightResult *r, i
   // As the original (F4D8), however the flight ended.
   if (!r->success || v.closed || v.killed || !r->id) return v;
   p->completed++;
-  bool known = false;
-  for (int i = 0; i < p->done_count; i++) known = known || p->done[i] == r->id;
-  if (!known && p->done_count < MISSIONS) p->done[p->done_count++] = r->id;
+  if (!is_done(p, r->id) && p->done_count < MISSIONS) p->done[p->done_count++] = r->id;
   return v;
 }
 

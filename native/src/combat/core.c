@@ -383,7 +383,7 @@ static int struck(const Combat *c, const CombatState *s, int32_t x, int32_t y, i
     if (o.gone && !o.falling) continue;
     if (abs(s16(o.x - cur[0])) > HIT_REACH || abs(s16(o.z - cur[2])) > HIT_REACH) continue;
     const int *size = c->shapes[o.shape]->size;
-    if (size[1] == 0 && o.code != 0x2a && weapon != WEAPON_MRASM) continue;
+    if (size[1] == 0 && (o.code != 0x2a || weapon != WEAPON_MRASM)) continue; // 986D: of flat things only runways, and only by MRASM
     const int h[3] = { weapon == WEAPON_CANNON ? size[0] : size[0] - (size[0] >> 5),
       weapon == WEAPON_CANNON ? size[1] : size[1] - (size[1] >> 5), weapon == WEAPON_CANNON ? size[2] : size[2] - (size[2] >> 5) };
     const int at[3] = { o.x, o.y, o.z };
@@ -469,6 +469,14 @@ static void move(const Combat *c, CombatState *s, int dt, const Plane3 *player) 
   for (int i = 0; i < s->missile_count; i++) {
     Missile n = s->missiles[i];
     if (n.grounded || s->clock - n.expiry > 0) continue;
+    // 3CC1: it comes down one step after it has gone below the ground, so that its way can cross a runway, which is flat.
+    if (n.m.y >= 65536) {
+      n.m.y = 0;
+      n.grounded = true;
+      impact(c, s, n.m.x, n.m.y, n.m.z, n.weapon, BLAST_HIT);
+      s->missiles[kept++] = n;
+      continue;
+    }
     Aim target = { 0 };
     bool has = false;
     const Decoy *lure = NULL;
@@ -490,11 +498,6 @@ static void move(const Combat *c, CombatState *s, int dt, const Plane3 *player) 
     const bool homing = combat_missile_step(c->t, &n.m, n.start, n.target >= 0, dt, s->clock, has ? &target : NULL, 4);
     if (!homing) n.target = -1;
     if (lure) { n.aim[0] = lure->x; n.aim[1] = lure->y; n.aim[2] = lure->z; }
-    if (n.m.y >= 0) {
-      n.m.y = 0;
-      n.grounded = true;
-      impact(c, s, n.m.x, n.m.y, n.m.z, n.weapon, BLAST_HIT);
-    }
     s->missiles[kept++] = n;
   }
   s->missile_count = kept;
@@ -542,7 +545,7 @@ static void collide(const Combat *c, CombatState *s, const FlightState *f, int (
     if (o.gone && !(breaks && o.falling)) continue;
     if (breaks && s->clock < breaks->rammed) continue;
     const int *size = c->shapes[o.shape]->size;
-    if (size[1] == 0 && o.code != 0x2a) continue;
+    if (size[1] == 0) continue;
     const int at[3] = { o.x, o.y, o.z };
     if (i >= c->object_count) {
       const int *before = was[i - c->object_count];

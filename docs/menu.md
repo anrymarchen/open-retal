@@ -20,7 +20,7 @@ words and arming tables from the player's files).
 - After "Accept" comes the base picture with its caption (the base and its theatre) in the thin white font
   at row 193, from column 2, Europe's from column 8. No other briefing screen was seen.
 - Not done in the port: a
-  greyed mission in the Middle East list (rule unknown).
+  greyed mission in the Middle East list (a mission done: missions.md).
 
 ## Opening and leaving (read from code, 2026-12-30)
 

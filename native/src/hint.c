@@ -1,4 +1,5 @@
 // The mission hint: ours, a choice in the launcher. What is left to destroy and where, in one line.
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -34,19 +35,38 @@ static void place_of(const Combat *c, const CombatState *s, int i, double *x, do
   }
 }
 
-bool mission_hint(const Combat *c, const CombatState *s, const Goal *goals, int goal_count, double x, double z, char *out, size_t room) {
+// Object i is scenery on the player's own side: nearer to a base of his than to any of the enemy's.
+// The game marks no sides; what a mission brings along itself is always the enemy's.
+static bool is_ours(const Combat *c, const CombatState *s, const Bases *bases, int i) {
+  const int scenery = c->m->units_from >= 0 ? c->m->units_from : c->object_count;
+  if (i >= scenery) return false;
+  double x, z, best = INFINITY;
+  bool ours = false;
+  place_of(c, s, i, &x, &z);
+  for (int b = 0; b < bases->count; b++) {
+    const double d = hypot(x - bases->at[b].x, z - bases->at[b].z);
+    if (d < best) best = d, ours = !bases->at[b].enemy;
+  }
+  return ours;
+}
+
+bool mission_hint(const Combat *c, const CombatState *s, const Goal *goals, int goal_count, const Bases *bases, double x, double z, char *out, size_t room) {
   static Tally tally[MAX_OBJECTS + MAX_AIRCRAFT];
   const int count = combat_tally(c, s, tally, MAX_OBJECTS + MAX_AIRCRAFT);
   Part parts[8];
   int n = 0;
   for (int k = 0; k < goal_count; k++) {
     const Goal *g = &goals[k];
-    int left = 0, destroyed = 0, near = -1;
+    int left = 0, destroyed = 0, near = -1, theirs = 0;
     double best = 0;
+    // "Any two storage tanks" counts the player's own as well: they are named only when there are not enough others.
+    for (int i = 0; i < count && g->kind == GOAL_COUNT; i++) theirs += tally[i].code == g->code && (tally[i].destroyed || !is_ours(c, s, bases, i));
+    const bool enough = g->kind == GOAL_COUNT && theirs >= g->count;
     for (int i = 0; i < count; i++) {
       const Tally *o = &tally[i];
       if (o->code != g->code || (g->kind == GOAL_AT && (o->x != g->x || o->z != g->z))) continue;
       if (o->destroyed) { destroyed++; continue; }
+      if (enough && is_ours(c, s, bases, i)) continue;
       double ox, oz;
       place_of(c, s, i, &ox, &oz);
       const double d = (ox - x) * (ox - x) + (oz - z) * (oz - z);

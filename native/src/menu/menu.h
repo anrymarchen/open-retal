@@ -24,7 +24,7 @@ typedef struct {
   char title[MENU_TEXT], main[9][MENU_TEXT], theatre_title[MENU_TEXT], theatres[4][MENU_TEXT],
     plane_title[MENU_TEXT], planes[2][MENU_TEXT], weapons[MENU_STORES][MENU_TEXT], arm_help[3][MENU_TEXT],
     top_title[MENU_TEXT], ranks[5][MENU_TEXT], fates[5][MENU_TEXT], control[MENU_TEXT], control_items[5][MENU_TEXT],
-    accept[MENU_TEXT], choose_mission[MENU_TEXT], mission[MENU_TEXT], enrol_ask[MENU_TEXT], yes_no[MENU_TEXT],
+    accept[MENU_TEXT], choose_mission[MENU_TEXT], promoted[4][MENU_TEXT], alert_title[MENU_TEXT], alert[400], mission[MENU_TEXT], enrol_ask[MENU_TEXT], yes_no[MENU_TEXT],
     file_ok[2][MENU_TEXT],
     select_base[MENU_TEXT], selected[MENU_TEXT], next_day[MENU_TEXT], war_title[MENU_TEXT], battle[MENU_TEXT],
     group[MENU_TEXT], log[7][MENU_TEXT], outcome_title[MENU_TEXT], score[MENU_TEXT], kills[MENU_TEXT], awards[MENU_TEXT],
@@ -79,6 +79,7 @@ typedef enum {
   SCREEN_ARM, SCREEN_TOP, SCREEN_CONTROL, SCREEN_MISSIONS, SCREEN_BRIEFING, SCREEN_LOG, SCREEN_DEBRIEF, SCREEN_FILE_OK,
   SCREEN_LOGO, SCREEN_CREDITS, SCREEN_PILOT, SCREEN_QUIT, // the publisher's logo; the credits, and their picture without them; before leaving
   SCREEN_BASES, SCREEN_WAR,
+  SCREEN_PROMOTED, SCREEN_ALERT, // a higher rank, before the list of missions; what Zulu Alert is about
   SCREEN_ENDING, SCREEN_ENDING_HALF, SCREEN_ENDING_TOLD // the end of a war: its picture, then one part of its words, then both
 } MenuScreen;
 

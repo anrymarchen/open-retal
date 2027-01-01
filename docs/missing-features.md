@@ -55,7 +55,7 @@ Bits are given as masks (hex values), not as bit numbers.
 - [ ] Aircraft in missions fly our patrol, not their own routes (bombers, attacks on a place).
 - [x] The two planes differ in model, shadow, drag, brake and speed hold (EEECh).
 - [ ] External fuel tanks add nothing. What the original does is not checked.
-- [ ] Promotion may exist (87F8h raises the rank); medals follow the manual, the Purple Heart by a guess.
+- [x] Promotion (8793), since 0.7.8. Medals follow the manual, the Purple Heart by a guess.
 - [ ] Not checked: that every mission can be won from start to landing.
 
 ## There and working by the code

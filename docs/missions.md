@@ -59,8 +59,11 @@ compared with the running original: same start, same convoy of five, same road a
 
 `src/menu/campaign.js`: offered missions, goals, progress (saved in localStorage with the menu's
 state). The C version follows the code below instead of the guides. Medals: one for each war update got
-through, named at 70C0h-710Ch (guides); the Purple Heart for being killed. The rank stays the one chosen
-at enrolment (guess).
+through, named at 70C0h-710Ch (guides); the Purple Heart for being killed. A pilot who opens the list of
+missions goes up a rank when it shows fewer than the day needs, or when all it shows are done and there are more (8841, 94BE): one rank
+at a time, as often as needed, never past the highest. A mission done stays listed whatever its level, in the darker green, and cannot be
+chosen again (88AE, 8932). The original also keeps the sector each mission concerns (307Ah: pairs of mission and sector), to ask for it
+from the manual; the hint's targets agree with it where several things of the same kind would do ("Plunge" 2E, "Crossfire" 1F).
 
 The C version's war update and base choice are in docs/menu.md. Saved progress has lines for the front and the
 report; a file without them starts level.

@@ -59,6 +59,13 @@ static void words(Bytes img, Words *w) {
   MANY(control_items, LEAD_NONE, 0xe71f, 0xe72b, 0xe741, 0xe750, 0xe764);
   ONE(accept, 0xe783, LEAD_NONE);
   ONE(choose_mission, 0x8881, LEAD_NONE);
+  // 87A4: one string with places in it: two lines, then the new rank and the one before.
+  const size_t promoted = retal_at(img, 0x87a9);
+  static const uint8_t PROMOTED[4][2] = { { 0, 22 }, { 25, 41 }, { 47, 56 }, { 59, 73 } };
+  for (int i = 0; i < 4; i++) text_read_part(img, promoted + PROMOTED[i][0], promoted + PROMOTED[i][1], w->promoted[i], sizeof w->promoted[i]);
+  const size_t alert = retal_at(img, 0xe822); // E81A: the title, its places, then the page
+  text_read_part(img, alert, alert + 10, w->alert_title, sizeof w->alert_title);
+  text_read_page(img, alert + 18, w->alert, sizeof w->alert);
   ONE(mission, 0x8957, LEAD_NONE);
   ONE(enrol_ask, 0xe3ef, LEAD_SECOND);
   ONE(yes_no, 0xe3fd, LEAD_BRACKET);

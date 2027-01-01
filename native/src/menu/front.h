@@ -24,5 +24,6 @@ const MenuState *front_state(void);
 void front_unlock(bool on, int phase, int finale);
 const MissionText *front_mission(int id);
 bool front_enemy_base(int theatre, int base); // base -1: none
+int front_base_count(int theatre);
 
 #endif
