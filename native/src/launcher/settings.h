@@ -33,6 +33,9 @@ typedef enum {
   SET_ENHANCED_WATER,  // Enhanced: waves and glints on the water, or one plain colour
   SET_LEVER,           // the joystick's axis for the throttle: 0 none, 1 the third, 2 the fourth, where most have it, and so on
   SET_INVERT,          // pushed forward it climbs
+  SET_RESPONSE,        // StickResponse
+  SET_HAT,             // the hat's view: 0 stays, 1 only while the hat is held
+  SET_VIEW_SOUND,      // the click when the view changes
   SET_COUNT
 } SettingKey;
 enum { DEVICE_ADLIB, DEVICE_MT32 };        // of the music

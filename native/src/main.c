@@ -214,7 +214,7 @@ static void hear(const Game_ *g, const CombatControls *controls) {
 static void play_music(const Game_ *g) {
   static int loudness;
   const MenuScreen screen = front_state()->screen;
-  const int want = g->in_menu ? menu_song(screen, song) : -1, level = SDL_max(menu_loudness(screen), want == 1 || want < 0 ? loudness : 0);
+  const int want = g->in_menu ? menu_song(screen, song) : -1, level = SDL_max(menu_loudness(screen), loudness);
   if (want >= 0 && level != loudness) sound_loudness(sound, level);
   if (want >= 0) loudness = want == 0 ? 0 : level; // it only rises, once the logo is gone
   if (want == song) return;
@@ -598,11 +598,12 @@ static Scene scene_of(const Game_ *g) {
 #define RADIANS (3.14159265358979323846 / 180)
 
 static void click(void) { sound_event(sound, &(SoundEvent){ .kind = SOUND_VIEW }); }
+static void view_click(const Game_ *g) { if (set_of(g, SET_VIEW_SOUND)) click(); } // the original's other switches keep theirs
 
 // On: behind the plane and a little above it, looking the way it flies.
 static void camera_toggle(Game_ *g) {
   g->camera.on = !g->camera.on;
-  click();
+  view_click(g);
   if (!g->camera.on) return;
   const double h = flight_pose(&g->now).heading;
   g->camera.heading = h;
@@ -864,7 +865,7 @@ static void key_down(Game_ *g, Screen *screen, const SDL_KeyboardEvent *event) {
   if (code >= SDL_SCANCODE_F1 && code <= SDL_SCANCODE_F9) {
     g->camera.on = false;
     g->views.kind = (ViewKind)((int)code - (int)SDL_SCANCODE_F1);
-    click();
+    view_click(g);
     return;
   }
   if (code == SDL_SCANCODE_PAGEUP || code == SDL_SCANCODE_PAGEDOWN) { views_zoom(&g->views, code == SDL_SCANCODE_PAGEUP ? -1 : 1); return; }
@@ -1408,7 +1409,8 @@ int main(int argc, char **argv) {
     g.lever = -1;
     if (!shot && !script && g.settings.value[SET_DEVICE]) {
       const int axis = g.settings.value[SET_LEVER];
-      stick_start(axis ? axis + 2 : 0, g.settings.value[SET_INVERT]); // the third is the first after the stick's two
+      stick_start((StickOptions){ .lever = axis ? axis + 2 : 0, // the third is the first after the stick's two
+        .inverted = g.settings.value[SET_INVERT], .glance = g.settings.value[SET_HAT], .response = (StickResponse)g.settings.value[SET_RESPONSE] });
     }
     if (!shot && !script) { // checks run without a sound device
       char folder[1100], roms[1100];

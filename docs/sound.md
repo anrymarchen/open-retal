@@ -69,10 +69,10 @@ Not identified, and not played by us: 16 and 17 (CF45, a mission event), 18 and
 |---|---|
 | 0 | at start-up (C5) |
 | 1 | after the logo (E4), until the main menu; enrolling after a pilot's file was closed (F6C2) |
-| 2 | the main menu after the opening, a quick mission or a new pilot's enrolment (D79A) |
-| 3 | mission control after a mission (F6CF); a new phase of the war (7597), after song 4 (880E, 8824) |
+| 2 | the main menu after the opening, a quick mission, a new pilot's enrolment, or mission control (D79A). Its other pages, and back (D7BE), change nothing |
+| 3 | mission control: from the main menu (7594, its key 7), after a mission (F6CF), after songs 4 and 5 (880B, 8821) |
 | 4 | a promotion (879A) |
-| 5 | the end of Europe's war (93EE) |
+| 5 | the end of Europe's war (93EE); after a flight it goes on through the debriefing |
 
 A song goes on until another starts. A flight has none, and the outcome screen has a short tune, an effect
 (F91A): 1C after a crash, 1D when nuked, 1E for the rest.
@@ -163,6 +163,9 @@ The player's driver runs a second time, told that there is an MT-32, and plays t
   ROM of an MT-32 or a CM-32L; they are known by their contents, and the MT-32's pair is taken first. With one missing, a red message
   under the launcher's list says which, and the Sound Blaster plays. The owner's set is kept outside the repository. We never ship them.
 - **Measured** (`test_roland`, `test_sound`): about as loud as the AdLib song by song, at most 3% of one processor core, nothing while no song plays.
+- **Song 2's second part** (31 s in; owner: "a little bit weird", 2027-01-01) is the original's own arrangement: every note equals the AdLib's, but the score
+  (5A at 199D) has a branch for the MT-32 that leaves out the lead's echo, and its table gives other instruments (Chorale for the lead, Warm Bell, Oboe). No note
+  is cut short or refused by the emulator, with the 32 voices of the real one.
 - Not built: sending the MIDI to a real MT-32.
 
 ## Nothing to distribute

@@ -364,17 +364,18 @@ void menu_timeout(const MenuData *menu, MenuState *s) {
   }
 }
 
-// C5 to 200, D79A, F6C2, F6CF: a song goes on until another starts. A flight ends in silence.
+// C5 to 200, D79A, 7594, F6C2, F6CF: a song goes on until another starts. A flight ends in silence.
 int menu_song(MenuScreen screen, int playing) {
   switch (screen) {
     case SCREEN_LOGO: return 0;
     case SCREEN_TITLE: case SCREEN_CREDITS: case SCREEN_PILOT: case SCREEN_MOUNTAIN: case SCREEN_COMMAND: return 1;
-    case SCREEN_ENROL: case SCREEN_CONFIRM: case SCREEN_FILE_OK: return playing < 0 ? 1 : playing;
-    case SCREEN_MAIN: return playing < 2 ? 2 : playing;
-    case SCREEN_DEBRIEF: return -1;
+    case SCREEN_ENROL: case SCREEN_CONFIRM: case SCREEN_FILE_OK: return playing < 0 || playing == 5 ? 1 : playing;
+    case SCREEN_MAIN: return 2; // from mission control too
+    case SCREEN_THEATRE: case SCREEN_PLANE: case SCREEN_ARM: case SCREEN_TOP: case SCREEN_ALERT: case SCREEN_QUIT: return playing < 0 ? 2 : playing;
+    case SCREEN_DEBRIEF: return playing; // the end of a war is told before it
     case SCREEN_ENDING: case SCREEN_ENDING_HALF: case SCREEN_ENDING_TOLD: return 5;
     case SCREEN_PROMOTED: return 4; // 879A, and 880B after it
-    default: return playing < 0 || playing == 4 ? 3 : playing;
+    default: return 3; // mission control and what it leads to
   }
 }
 

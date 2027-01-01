@@ -197,7 +197,7 @@ within the same limits (none worse than the worst above).
 Not covered: the free camera, and
 stopping the water and cloud movement for people who ask their system for less motion.
 
-## Joystick (built 2027-01-01, for 0.7.8; not yet flown by the owner)
+## Joystick (built 2027-01-01, for 0.7.8; flown by the owner)
 
 `native/src/stick.c`: one device, a joystick before a gamepad, which may be plugged in at any time. A button is the key it stands for, so that
 changeable keys (0.8) will cover both. Launcher, Controls: the device found, the axis of the throttle lever (4 by default), push forward to climb.
@@ -208,7 +208,10 @@ changeable keys (0.8) will cover both. Launcher, Controls: the device found, the
 - **Buttons:** 1 fire and 2 find target are the original's; the others and the hat (views) are ours, as the launcher lists them. In
   menus 1 goes on and 2 goes back. In the original a button held fires once; so it does with 100% vanilla, otherwise it goes on firing.
 - **Throttle:** the lever sets the engine when it is moved, so the keys work too. A gamepad's triggers push it up and down.
-- **Not built:** choosing buttons and axes, kept per device; a response curve; force feedback; two devices at once (stick and separate throttle).
+- **Sensitivity** (owner, 2027-01-01): five steps that bend the answer between the dead zone and all the way; both ends stay. Normal changes nothing, so
+  Classic keeps the original's arithmetic.
+- **View hat** (owner, 2027-01-01): changes the view, or looks there only while held, then the front view comes back. A gamepad's cross does the same.
+- **Not built:** choosing buttons and axes, kept per device; force feedback; two devices at once (stick and separate throttle).
 
 ## Tools
 

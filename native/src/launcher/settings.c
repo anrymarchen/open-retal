@@ -23,6 +23,7 @@ static const Key KEYS[SET_COUNT] = {
   { "unlock-missions", 0, 1 }, { "zulu-random", 0, 1 }, { "zulu-enemies", 22, 63 }, { "zulu-ammo", 1, 1 }, { "hints", 0, 1 }, { "phase", 0, PHASES - 1 }, { "finale", 0, 2 },
   { "plane-damage", 1, 1 }, { "original.vanilla", 1, 1 }, { "zulu-ground", 0, 1 }, { "crash-black", 1, 1 }, { "original.distance", 0, 1 }, { "enhanced.water", 1, 1 },
   { "joystick.throttle", 2, 4 }, { "joystick.inverted", 0, 1 },
+  { "joystick.sensitivity", 2, 4 }, { "joystick.hat", 0, 1 }, { "view-sound", 1, 1 },
 };
 
 const struct SoundName SOUND_NAMES[SOUNDS] = {
@@ -34,7 +35,7 @@ int settings_original(int key) {
   switch (key) {
     case SET_ORIGINAL_FULL: case SET_PLANE_SHADOWS: case SET_ORIGINAL_GEAR: case SET_ORIGINAL_FAR: return 0;
     case SET_MODEL: case SET_DAMAGE: case SET_SCATTER: case SET_HINTS: case SET_REPLACE_EFFECTS: case SET_ENGINE: case SET_TURN: return 0;
-    case SET_ORIGINAL_CLUTTER: case SET_ORIGINAL_FLIGHT: case SET_BLACK: return 1;
+    case SET_ORIGINAL_CLUTTER: case SET_ORIGINAL_FLIGHT: case SET_BLACK: case SET_VIEW_SOUND: return 1;
     default: return -1;
   }
 }

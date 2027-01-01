@@ -7,12 +7,22 @@
 // to whoever flies. power: the throttle lever, 0 to 1, or less than 0 for none. push: a gamepad's triggers, -1 to 1.
 typedef struct { bool there; double roll, pitch, power, push; bool fire; } StickState;
 
-void stick_start(int lever, bool inverted); // lever: the axis of the throttle, counted from 1, or 0 for none
+// How strongly it answers near the middle. All the way is all the way with each, and RESPONSE_NORMAL changes nothing.
+typedef enum { RESPONSE_VERY_LOW, RESPONSE_LOW, RESPONSE_NORMAL, RESPONSE_HIGH, RESPONSE_VERY_HIGH, RESPONSES } StickResponse;
+typedef struct {
+  int lever;     // the axis of the throttle, counted from 1, or 0 for none
+  bool inverted; // pushed forward it climbs
+  bool glance;   // the hat's view lasts while the hat is held, then the front view comes back
+  StickResponse response;
+} StickOptions;
+
+void stick_start(StickOptions options);
 void stick_stop(void);
-// Every event goes here. True if a button went down: *key is what the keyboard has for it.
+// Every event goes here. True if a button went down, or a hat that glances was let go: *key is what the keyboard has for it.
 bool stick_event(const SDL_Event *event, bool in_menu, SDL_Scancode *key);
 StickState stick_read(void);
 bool stick_find(char *name, size_t room); // the device that would be used
 double stick_centred(double amount);      // with a dead zone, and the rest stretched to the full way
+double stick_answer(double amount, StickResponse response); // the dead zone stays as wide as it is
 
 #endif

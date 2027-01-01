@@ -74,6 +74,8 @@ static const Item ITEMS[] = {
   { C_COMBO, PAGE_CONTROLS, ANY, false, "Device", SET_DEVICE, 0, "Keyboard|Keyboard and joystick" },
   { C_STICK, PAGE_CONTROLS, ANY, false, "", 0, 0, NULL, SET_DEVICE },
   { C_COMBO, PAGE_CONTROLS, ANY, false, "Throttle lever", SET_LEVER, 0, "None|Axis 3|Axis 4|Axis 5|Axis 6", SET_DEVICE },
+  { C_COMBO, PAGE_CONTROLS, ANY, false, "Sensitivity", SET_RESPONSE, 0, "Very low|Low|Normal|High|Very high", SET_DEVICE },
+  { C_COMBO, PAGE_CONTROLS, ANY, false, "View hat", SET_HAT, 0, "Changes the view|Looks while held", SET_DEVICE },
   { C_CHECK, PAGE_CONTROLS, ANY, false, "Push forward to climb", SET_INVERT, 0, NULL, SET_DEVICE },
   { C_NOTE, PAGE_CONTROLS, ANY, false, "Joystick buttons: 1 fire, 2 find target, 3 next weapon, 4 chaff,\n5 flare, 6 gear, 7 flaps, 8 brakes, 9 autopilot, 10 radar range,\n11 level, 12 pause. Hat: views.\n"
     "Gamepad: A fire, B next weapon, X find target, Y radar range,\nbumpers chaff and flare, triggers throttle, D-pad views, View gear,\nMenu pause, press the left stick brakes, the right one flaps.\n", 0, 0, NULL, SET_DEVICE },
@@ -86,6 +88,7 @@ static const Item ITEMS[] = {
   // value 1 of a button: in the right column of the row above.
   { C_COMBO, PAGE_SOUND, ANY, false, "Sound effects", SET_EFFECTS_DEVICE, 0, "Sound Blaster|PC speaker" },
   { C_BUTTON, PAGE_SOUND, ANY, false, "Adjust volumes", ID_LOUD_EFFECTS, 1, NULL },
+  { C_CHECK, PAGE_SOUND, ANY, false, "Click when the view changes", SET_VIEW_SOUND, 0, NULL },
   { C_COMBO, PAGE_SOUND, ANY, false, "Music", SET_MUSIC, 0, "Sound Blaster|MT-32" },
   { C_BUTTON, PAGE_SOUND, ANY, false, "Adjust volumes", ID_LOUD_MUSIC, 1, NULL },
   { C_ROMS, PAGE_SOUND, ANY, false, "", 0, 0, NULL, SET_MUSIC },

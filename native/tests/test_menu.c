@@ -154,8 +154,12 @@ int main(void) {
   CHECK(menu_loudness(SCREEN_TITLE) < menu_loudness(SCREEN_MOUNTAIN) && menu_loudness(SCREEN_MOUNTAIN) < menu_loudness(SCREEN_COMMAND)
     && menu_loudness(SCREEN_COMMAND) < menu_loudness(SCREEN_ENROL) && menu_loudness(SCREEN_ENROL) < menu_loudness(SCREEN_MAIN));
   // A song goes on until another starts.
-  CHECK(menu_song(SCREEN_MAIN, 1) == 2 && menu_song(SCREEN_CONTROL, 2) == 2 && menu_song(SCREEN_DEBRIEF, -1) == -1);
-  CHECK(menu_song(SCREEN_CONTROL, -1) == 3 && menu_song(SCREEN_MAIN, 3) == 3 && menu_song(SCREEN_MAIN, -1) == 2);
+  CHECK(menu_song(SCREEN_MAIN, 1) == 2 && menu_song(SCREEN_PLANE, 2) == 2 && menu_song(SCREEN_ENROL, 2) == 2 && menu_song(SCREEN_DEBRIEF, -1) == -1);
+  // Mission control has its own, going in and coming out.
+  CHECK(menu_song(SCREEN_CONTROL, 2) == 3 && menu_song(SCREEN_WAR, 2) == 3 && menu_song(SCREEN_MISSIONS, 3) == 3 && menu_song(SCREEN_CONTROL, -1) == 3);
+  CHECK(menu_song(SCREEN_MAIN, 3) == 2 && menu_song(SCREEN_MAIN, -1) == 2);
+  // After a war's end, and for the next pilot.
+  CHECK(menu_song(SCREEN_DEBRIEF, 5) == 5 && menu_song(SCREEN_CONTROL, 5) == 3 && menu_song(SCREEN_ENROL, 5) == 1 && menu_song(SCREEN_ENROL, -1) == 1);
   // Leaving is asked on a screen of its own.
   S.screen = SCREEN_MAIN;
   menu_press(&M, &S, (MenuKey){ .kind = MK_ESCAPE });
