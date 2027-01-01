@@ -41,7 +41,7 @@ remastered look with everything on.
 
 ## Fly in one minute
 
-1. Get the package for your system, or build it (below), and unpack it: 0.7.7 for Windows, 0.7.4 for macOS and Linux.
+1. Get the package for your system, or build it (below), and unpack it: 0.7.8 for Windows, 0.7.4 for macOS and Linux.
 2. Copy `X.EXE`, `RETAL.00` and `RETAL.01` from your own DOS copy of F-29 Retaliator into the `game` folder.
 3. Start `openretal`.
 
@@ -50,7 +50,7 @@ remastered look with everything on.
 | | |
 |---|---|
 | Windows | Played and tested. Has the launcher with all the settings. |
-| macOS, Linux | Experimental: nobody has flown them yet. The next packages come with 0.8; until then, 0.7.4 or your own build. No launcher, but the game starts with the same settings; see [From the terminal](#from-the-terminal). |
+| macOS, Linux | Experimental: nobody has flown them yet. The next packages come later; until then, 0.7.4 or your own build. No launcher, but the game starts with the same settings; see [From the terminal](#from-the-terminal). |
 
 The new flight model and damage came with 0.7.6. On macOS and Linux, build it yourself to get them now.
 
@@ -173,6 +173,16 @@ cmake --build build/native
 
 Curious how a 1989 flight sim works inside? The findings are in [docs/](docs). An older JavaScript version is in `src/`.
 You can replace pictures and sounds with your own: [docs/override.md](docs/override.md).
+
+## Acknowledgements
+
+- **[damiankadziela81](https://github.com/damiankadziela81)** played the missions side by side with the original and sent the project's first bug reports:
+  [the runway in training mission 9](https://github.com/anrymarchen/open-retal/issues/1), [completed missions](https://github.com/anrymarchen/open-retal/issues/2),
+  [a wrong mission hint](https://github.com/anrymarchen/open-retal/issues/3) and [a war that got stuck](https://github.com/anrymarchen/open-retal/issues/4). All four are fixed in 0.7.8.
+- **[Munt](https://github.com/munt/munt)** emulates the Roland MT-32 and CM-32L.
+- **[SDL](https://www.libsdl.org)** handles the window, graphics, sound and joysticks on every system.
+
+Found a bug? [Open an issue](https://github.com/anrymarchen/open-retal/issues). Say which mission it was and what the original does; a screenshot helps a lot.
 
 ## Licence
 

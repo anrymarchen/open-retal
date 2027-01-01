@@ -1,21 +1,21 @@
 # OpenRetal: roadmap
 
-Status: the faithful port and the enhanced looks are playable from start to end; 0.7.7 is released for Windows. Next: see "Next releases". Last updated 2027-01-01.
+Status: the faithful port and the enhanced looks are playable from start to end; 0.7.8 is released for Windows. Next: see "Next releases". Last updated 2027-01-02.
 
-## Next releases (proposal, 2027-01-01; only 0.7.8 is built)
+## Next releases (proposal, 2027-01-01; 0.7.8 is out)
 
 Damage came earlier than planned because with the new flight model one could not see whether a hit plane was going down. So the order is new;
 the older lists below still say what each item means.
 
 | Version | What |
 |---|---|
-| **0.7.8, bugs first** | The four reports from a player and the owner's own (table below); MT-32 music, PC speaker effects and joystick, brought forward by the owner, 2027-01-01 (built) |
+| **0.7.8, bugs first** | The four reports from a player and the owner's own (table below); MT-32 music, PC speaker effects and joystick, brought forward by the owner, 2027-01-01 (released) |
 | **0.8, flying and fighting** | Accurate collisions; two kinds of midair collision; drag of gear and flaps, also when stuck; gun override; changeable keys, joystick buttons too |
 | **0.8.5, sound** | The advanced sound engine with Doppler |
 | **0.9, picture** | 16:9 (docs/widescreen-art.md), fly-by and target views, target display options, packages for macOS and Linux |
 | **1.0** | Network play; ground objects that break up. Afterburner and sprung landing where they fit |
 
-### Bugs for 0.7.8 (built 2027-01-01, each checked against the original's code; not released)
+### Bugs for 0.7.8 (built 2027-01-01, each checked against the original's code; released 2027-01-02)
 
 | Report | What the original does | Now |
 |---|---|---|
