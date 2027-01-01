@@ -1,6 +1,21 @@
 #include "roland.h"
 #include <SDL3/SDL.h>
 
+void roland_advise(const RolandFiles *f, RolandModel model, char *missing, size_t room) {
+  static const char *const NAME[ROLAND_MODELS] = { "MT-32", "CM-32L" }, *const FILES[ROLAND_MODELS] = { "MT32", "CM32L" };
+  const RolandModel other = model == ROLAND_MT32 ? ROLAND_CM32L : ROLAND_MT32;
+  const bool control = f->control[model], pcm = f->pcm[model], others = f->control[other] || f->pcm[other];
+  const char *const own = FILES[model];
+  missing[0] = 0;
+  if (control && pcm) return;
+  if (control || pcm) SDL_snprintf(missing, room, "One file is missing: %s_%s.ROM.%s%s%s\nPut it in the mt32 folder. Until then Sound Blaster plays.",
+    own, control ? "PCM" : "CONTROL", others ? "\nAnother file there is for the " : "", others ? NAME[other] : "", others ? ", which does not fit." : "");
+  else if (others) SDL_snprintf(missing, room, "The files in the mt32 folder are for the %s, not the %s.\n%s%s%sdd these two files:\n%s_CONTROL.ROM and %s_PCM.ROM.\nUntil then Sound Blaster plays.",
+    NAME[other], NAME[model], f->control[other] && f->pcm[other] ? "Choose " : "", f->control[other] && f->pcm[other] ? NAME[other] : "",
+    f->control[other] && f->pcm[other] ? " above, or a" : "A", own, own);
+  else SDL_snprintf(missing, room, "Two files are missing: %s_CONTROL.ROM and %s_PCM.ROM.\nPut them in the mt32 folder. Until then Sound Blaster plays.", own, own);
+}
+
 #ifdef ORT_MT32
 #include <stdarg.h>
 #include <mt32emu/mt32emu.h>
@@ -13,7 +28,7 @@ struct Roland {
 };
 
 typedef struct { void *data; size_t size; int worth; } Rom;
-typedef struct { Rom control[2], pcm[2]; } Roms; // [0] the MT-32's, [1] the CM-32L's
+typedef struct { Rom control[ROLAND_MODELS], pcm[ROLAND_MODELS]; } Roms;
 
 static void keep(Rom *to, void *data, size_t size, int worth) {
   if (worth <= to->worth) { SDL_free(data); return; }
@@ -21,7 +36,7 @@ static void keep(Rom *to, void *data, size_t size, int worth) {
   *to = (Rom){ data, size, worth };
 }
 
-static void drop(Roms *r) { for (int i = 0; i < 2; i++) { SDL_free(r->control[i].data); SDL_free(r->pcm[i].data); } }
+static void drop(Roms *r) { for (int i = 0; i < ROLAND_MODELS; i++) { SDL_free(r->control[i].data); SDL_free(r->pcm[i].data); } }
 
 // Known by what is in them, not by name.
 static Roms find(const char *folder) {
@@ -39,49 +54,37 @@ static Roms find(const char *folder) {
     mt32emu_rom_info rom = { 0 };
     if (!data || mt32emu_identify_rom_data(&rom, data, size, NULL) != MT32EMU_RC_OK) { SDL_free(data); continue; }
     const char *control = rom.control_rom_id, *pcm = rom.pcm_rom_id;
-    if (control) keep(&out.control[SDL_strstr(control, "mt32") ? 0 : 1], data, size, SDL_strstr(control, "1_07") || SDL_strstr(control, "1_02") ? 2 : 1); // the last of their kind
-    else if (pcm && size == LARGEST) keep(&out.pcm[1], data, size, 1);
-    else if (pcm && size == LARGEST / 2) keep(&out.pcm[0], data, size, 1);
+    if (control) keep(&out.control[SDL_strstr(control, "mt32") ? ROLAND_MT32 : ROLAND_CM32L], data, size, SDL_strstr(control, "1_07") || SDL_strstr(control, "1_02") ? 2 : 1); // the last of their kind
+    else if (pcm && size == LARGEST) keep(&out.pcm[ROLAND_CM32L], data, size, 1);
+    else if (pcm && size == LARGEST / 2) keep(&out.pcm[ROLAND_MT32], data, size, 1);
     else SDL_free(data);
   }
   SDL_free(names);
   return out;
 }
 
-// The MT-32's pair first: the game's music was written for it. -1 for none.
-static int pair_of(const Roms *r) {
-  for (int i = 0; i < 2; i++) if (r->control[i].data && r->pcm[i].data) return i;
-  return -1;
-}
-
-bool roland_ready(const char *folder, char *missing, size_t room) {
+bool roland_ready(const char *folder, RolandModel model, char *missing, size_t room) {
   Roms r = find(folder);
-  const int pair = pair_of(&r);
-  if (pair < 0) {
-    const bool newer = (r.control[1].data || r.pcm[1].data) && !r.control[0].data && !r.pcm[0].data;
-    const char *const model = newer ? "CM32L" : "MT32";
-    const bool control = r.control[newer].data != NULL, pcm = r.pcm[newer].data != NULL;
-    if (control || pcm) SDL_snprintf(missing, room, "One file is missing: %s_%s.ROM.\nPut it in the mt32 folder. Until then Sound Blaster plays.", model, control ? "PCM" : "CONTROL");
-    else SDL_snprintf(missing, room, "Two files are missing: MT32_CONTROL.ROM and MT32_PCM.ROM.\nPut them in the mt32 folder. Until then Sound Blaster plays.");
-  }
+  RolandFiles files;
+  for (int i = 0; i < ROLAND_MODELS; i++) files.control[i] = r.control[i].data, files.pcm[i] = r.pcm[i].data;
   drop(&r);
-  return pair >= 0;
+  roland_advise(&files, model, missing, room);
+  return files.control[model] && files.pcm[model];
 }
 
 // Munt's notes are not for the player: the driver opens a drum message every tick, mostly with no drum in it.
 static mt32emu_report_handler_version MT32EMU_C_CALL quiet_version(mt32emu_report_handler_i i) { (void)i; return MT32EMU_REPORT_HANDLER_VERSION_0; }
 static void MT32EMU_C_CALL quiet_note(void *context, const char *format, va_list list) { (void)context, (void)format, (void)list; }
 
-Roland *roland_open(const char *folder, int rate) {
+Roland *roland_open(const char *folder, RolandModel model, int rate) {
   Roms r = find(folder);
-  const int pair = pair_of(&r);
-  Roland *roland = pair < 0 ? NULL : SDL_calloc(1, sizeof *roland);
+  Roland *roland = r.control[model].data && r.pcm[model].data ? SDL_calloc(1, sizeof *roland) : NULL;
   if (roland) {
     static const mt32emu_report_handler_i_v0 HANDLER = { .getVersionID = quiet_version, .printDebug = quiet_note };
     const mt32emu_report_handler_i quiet = { .v0 = &HANDLER };
     roland->synth = mt32emu_create_context(quiet, NULL);
-    mt32emu_add_rom_data(roland->synth, r.control[pair].data, r.control[pair].size, NULL);
-    mt32emu_add_rom_data(roland->synth, r.pcm[pair].data, r.pcm[pair].size, NULL);
+    mt32emu_add_rom_data(roland->synth, r.control[model].data, r.control[model].size, NULL);
+    mt32emu_add_rom_data(roland->synth, r.pcm[model].data, r.pcm[model].size, NULL);
     mt32emu_set_stereo_output_samplerate(roland->synth, rate);
     if (mt32emu_open_synth(roland->synth) != MT32EMU_RC_OK) {
       SDL_Log("The MT-32 could not be started.");
@@ -119,12 +122,12 @@ void roland_render(Roland *roland, float *stereo, int frames) {
 }
 
 #else // built without Munt
-bool roland_ready(const char *folder, char *missing, size_t room) {
-  (void)folder;
+bool roland_ready(const char *folder, RolandModel model, char *missing, size_t room) {
+  (void)folder, (void)model;
   SDL_snprintf(missing, room, "This copy of the game was built without MT-32.\nSound Blaster plays instead.");
   return false;
 }
-Roland *roland_open(const char *folder, int rate) { (void)folder, (void)rate; return NULL; }
+Roland *roland_open(const char *folder, RolandModel model, int rate) { (void)folder, (void)model, (void)rate; return NULL; }
 void roland_close(Roland *roland) { (void)roland; }
 void roland_byte(void *roland, uint8_t midi) { (void)roland, (void)midi; }
 void roland_render(Roland *roland, float *stereo, int frames) { (void)roland, (void)stereo, (void)frames; }

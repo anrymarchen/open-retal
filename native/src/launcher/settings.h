@@ -35,10 +35,10 @@ typedef enum {
   SET_INVERT,          // pushed forward it climbs
   SET_RESPONSE,        // StickResponse
   SET_HAT,             // the hat's view: 0 stays, 1 only while the hat is held
-  SET_VIEW_SOUND,      // the click when the view changes
+  SET_VIEW_SOUND,      // when the view changes: 0 the original's, 1 none
   SET_COUNT
 } SettingKey;
-enum { DEVICE_ADLIB, DEVICE_MT32 };        // of the music
+enum { DEVICE_ADLIB, DEVICE_MT32, DEVICE_CM32L }; // of the music
 enum { EFFECTS_BLASTER, EFFECTS_SPEAKER }; // what the original plays them on, with an AdLib and with an MT-32
 
 // The original's effects that can be turned up and down one by one: the driver's number and a name.

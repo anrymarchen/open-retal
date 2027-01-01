@@ -6,14 +6,16 @@
 #include <stddef.h>
 #include "events.h"
 
+#include "roland.h"
+
 typedef struct Sound Sound;
 
 // `driver` is the unpacked RETAL.00 entry 15. Replacement files are read from `effects_from` and
 // `music_from`, the override folder or NULL for the original's sounds. NULL if there is no sound
 // device or the driver does not run: the game goes on without sound.
-// speaker: the effects on the PC speaker. roms: the folder of an MT-32's ROMs to play the music on it, or NULL;
+// speaker: the effects on the PC speaker. roms: the folder of Roland's ROMs to play the music on that model, or NULL;
 // without the ROMs the music stays on the Sound Blaster.
-typedef struct { const char *effects_from, *music_from, *roms; bool speaker; } SoundChoices;
+typedef struct { const char *effects_from, *music_from, *roms; RolandModel roland; bool speaker; } SoundChoices;
 Sound *sound_open(const unsigned char *driver, size_t size, const SoundChoices *choices);
 void sound_close(Sound *sound);
 

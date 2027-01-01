@@ -141,7 +141,7 @@ void sound_close(Sound *s) {
 
 // The music's own device, where it is not the effects'. The MT-32 only if its ROMs are there and the driver takes to it.
 static void open_band(Sound *s, const unsigned char *code, size_t size, const SoundChoices *choices) {
-  s->roland = choices->roms ? roland_open(choices->roms, OPL_RATE) : NULL;
+  s->roland = choices->roms ? roland_open(choices->roms, choices->roland, OPL_RATE) : NULL;
   if (s->roland && driver_open(&s->band, code, size, ON_MT32)) {
     s->band.midi = roland_byte;
     s->band.midi_context = s->roland;

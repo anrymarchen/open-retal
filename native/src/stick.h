@@ -21,7 +21,14 @@ void stick_stop(void);
 // Every event goes here. True if a button went down, or a hat that glances was let go: *key is what the keyboard has for it.
 bool stick_event(const SDL_Event *event, bool in_menu, SDL_Scancode *key);
 StickState stick_read(void);
-bool stick_find(char *name, size_t room); // the device that would be used
+
+// For the launcher: the device that would be used, opened so that its axes can be watched.
+enum { STICK_AXES_MAX = 8 };
+typedef struct { bool there, pad, hat; int axes; char name[160]; } StickAbout; // pad: a gamepad; hat: or a gamepad's cross
+StickAbout stick_look(void);
+double stick_axis(int axis); // counted from 0, -1 to 1, as it is now
+void stick_forget(void);     // when the launcher closes
+
 double stick_centred(double amount);      // with a dead zone, and the rest stretched to the full way
 double stick_answer(double amount, StickResponse response); // the dead zone stays as wide as it is
 

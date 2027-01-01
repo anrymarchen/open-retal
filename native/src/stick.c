@@ -97,7 +97,7 @@ static double amount(Sint16 value) { return value < 0 ? value / 32768.0 : value 
 
 StickState stick_read(void) {
   StickState s = { .power = -1 };
-  if (!used.stick) return s;
+  if (!used.on || !used.stick) return s;
   s.there = true;
   if (used.pad) {
     s.roll = amount(SDL_GetGamepadAxis(used.pad, SDL_GAMEPAD_AXIS_LEFTX));
@@ -116,11 +116,35 @@ StickState stick_read(void) {
   return s;
 }
 
-bool stick_find(char *name, size_t room) {
-  const SDL_JoystickID id = SDL_InitSubSystem(SDL_INIT_GAMEPAD) ? (SDL_UpdateJoysticks(), choose()) : 0;
-  const char *found = id ? SDL_GetJoystickNameForID(id) : NULL;
-  SDL_snprintf(name, room, "%s", found ? found : id ? "a joystick" : "");
-  return id != 0; // the subsystem stays on: the launcher asks again and again
+// What was pressed in the launcher is not for the game.
+static void drop_events(void) { SDL_FlushEvents(SDL_EVENT_JOYSTICK_AXIS_MOTION, SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED); }
+
+StickAbout stick_look(void) {
+  StickAbout a;
+  SDL_zero(a); // compared as a whole
+  if (!SDL_WasInit(SDL_INIT_GAMEPAD) && !SDL_InitSubSystem(SDL_INIT_GAMEPAD)) return a;
+  SDL_UpdateJoysticks();
+  drop_events();
+  if (choose()) take(); else let_go();
+  if (!used.stick) return a;
+  const char *name = SDL_GetJoystickName(used.stick);
+  a.there = true;
+  a.pad = used.pad != NULL;
+  a.hat = a.pad ? SDL_GamepadHasButton(used.pad, SDL_GAMEPAD_BUTTON_DPAD_UP) : SDL_GetNumJoystickHats(used.stick) > 0;
+  a.axes = SDL_clamp(SDL_GetNumJoystickAxes(used.stick), 0, STICK_AXES_MAX);
+  SDL_strlcpy(a.name, name ? name : "a joystick", sizeof a.name);
+  return a;
+}
+
+double stick_axis(int axis) {
+  if (!used.stick) return 0;
+  SDL_UpdateJoysticks();
+  return amount(SDL_GetJoystickAxis(used.stick, axis));
+}
+
+void stick_forget(void) {
+  let_go();
+  if (SDL_WasInit(SDL_INIT_GAMEPAD)) drop_events();
 }
 
 double stick_centred(double a) {

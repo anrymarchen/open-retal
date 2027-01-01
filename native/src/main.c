@@ -598,7 +598,7 @@ static Scene scene_of(const Game_ *g) {
 #define RADIANS (3.14159265358979323846 / 180)
 
 static void click(void) { sound_event(sound, &(SoundEvent){ .kind = SOUND_VIEW }); }
-static void view_click(const Game_ *g) { if (set_of(g, SET_VIEW_SOUND)) click(); } // the original's other switches keep theirs
+static void view_click(const Game_ *g) { if (!set_of(g, SET_VIEW_SOUND)) click(); } // the original's other switches keep theirs
 
 // On: behind the plane and a little above it, looking the way it flies.
 static void camera_toggle(Game_ *g) {
@@ -1419,8 +1419,8 @@ int main(int argc, char **argv) {
       g.vanilla_flight = vanilla(&g);
       const char *const own = set_of(&g, SET_REPLACE_EFFECTS) ? folder : NULL;
       snprintf(roms, sizeof roms, "%s/mt32", root);
-      sound = sound_open(driver.data, driver.size, &(SoundChoices){ own, own, set_of(&g, SET_MUSIC) == DEVICE_MT32 ? roms : NULL,
-                         set_of(&g, SET_EFFECTS_DEVICE) == EFFECTS_SPEAKER });
+      sound = sound_open(driver.data, driver.size, &(SoundChoices){ own, own, set_of(&g, SET_MUSIC) ? roms : NULL,
+                         set_of(&g, SET_MUSIC) == DEVICE_CM32L ? ROLAND_CM32L : ROLAND_MT32, set_of(&g, SET_EFFECTS_DEVICE) == EFFECTS_SPEAKER });
       if (g.launched) {
         const int *set = g.settings.value;
         SoundVolumes volume = { (float)set[SET_VOLUME_ALL] / 100, (float)set[SET_VOLUME_EFFECTS] / 100,

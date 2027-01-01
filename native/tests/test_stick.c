@@ -56,11 +56,21 @@ int main(void) {
   SDL_SetJoystickVirtualHat(j, 0, SDL_HAT_CENTERED);
   CHECK(last_key(false) == SDL_SCANCODE_UNKNOWN); // the view stays
 
+  // What the launcher offers goes by what the device has.
+  StickAbout about = stick_look();
+  CHECK(about.there && !about.pad && about.hat && about.axes == 4);
+  CHECK(stick_axis(3) == -1 && stick_axis(2) == 0);
+
   // Pulled out, and a gamepad instead.
   SDL_CloseJoystick(j);
   SDL_DetachVirtualJoystick(id);
   last_key(false);
-  CHECK(!stick_read().there);
+  CHECK(!stick_read().there && !stick_look().there);
+  const SDL_JoystickID bare = plug(SDL_JOYSTICK_TYPE_FLIGHT_STICK, 2, 2, 0);
+  about = stick_look();
+  CHECK(about.there && !about.hat && about.axes == 2);
+  SDL_DetachVirtualJoystick(bare);
+  last_key(false);
   const SDL_JoystickID pad = plug(SDL_JOYSTICK_TYPE_GAMEPAD, SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT, 0);
   last_key(false);
   j = SDL_OpenJoystick(pad);
@@ -71,6 +81,8 @@ int main(void) {
   CHECK(last_key(false) == SDL_SCANCODE_RETURN);
   s = stick_read();
   CHECK(s.push > 0.9 && s.power < 0);
+  about = stick_look();
+  CHECK(about.pad && about.hat);
 
   CHECK(stick_centred(0.1) == 0 && stick_centred(-1) == -1 && stick_centred(1) == 1 && fabs(stick_centred(4 / 7.0) - 0.5) < 1e-9);
   stick_stop();

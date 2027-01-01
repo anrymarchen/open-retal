@@ -14,9 +14,19 @@ enum { SECONDS = 30, TICK = OPL_RATE / DRIVER_TICKS, LENGTH = OPL_RATE * SECONDS
 
 static void without(void) {
   char missing[300] = "";
-  CHECK(!roland_ready("no such folder", missing, sizeof missing));
+  CHECK(!roland_ready("no such folder", ROLAND_MT32, missing, sizeof missing));
   CHECK(missing[0]);
-  CHECK(!roland_open("no such folder", OPL_RATE));
+  CHECK(!roland_open("no such folder", ROLAND_MT32, OPL_RATE));
+  // Files of the other model are named as such.
+  const RolandFiles newer = { .control = { false, true }, .pcm = { false, true } }, mixed = { .control = { true, false }, .pcm = { false, true } };
+  roland_advise(&newer, ROLAND_CM32L, missing, sizeof missing);
+  CHECK(!missing[0]);
+  roland_advise(&newer, ROLAND_MT32, missing, sizeof missing);
+  CHECK(SDL_strstr(missing, "for the CM-32L, not the MT-32") && SDL_strstr(missing, "Choose CM-32L") && SDL_strstr(missing, "MT32_CONTROL.ROM and MT32_PCM.ROM"));
+  roland_advise(&mixed, ROLAND_MT32, missing, sizeof missing);
+  CHECK(SDL_strstr(missing, "MT32_PCM.ROM") && SDL_strstr(missing, "for the CM-32L"));
+  roland_advise(&mixed, ROLAND_CM32L, missing, sizeof missing);
+  CHECK(SDL_strstr(missing, "CM32L_CONTROL.ROM") && SDL_strstr(missing, "for the MT-32"));
   roland_close(NULL);
 }
 
@@ -32,7 +42,10 @@ static void with(const char *data, const char *roms, const char *wavs) {
   SDL_snprintf(first, sizeof first, "%s/RETAL.00", data);
   SDL_snprintf(second, sizeof second, "%s/RETAL.01", data);
   if (!SDL_GetPathInfo(first, NULL)) { printf("no game files: the music is not checked\n"); return; }
-  if (!roland_ready(roms, missing, sizeof missing)) { printf("no ROMs: the music is not checked. %s\n", missing); return; }
+  Roland *second_model = roland_ready(roms, ROLAND_CM32L, missing, sizeof missing) ? roland_open(roms, ROLAND_CM32L, OPL_RATE) : NULL;
+  CHECK(missing[0] || second_model);
+  roland_close(second_model);
+  if (!roland_ready(roms, ROLAND_MT32, missing, sizeof missing)) { printf("no ROMs: the music is not checked. %s\n", missing); return; }
   Game game;
   retal_open(&game, exe, first, second);
   const Bytes code = retal_resource(&game, 0, 15);
@@ -40,7 +53,7 @@ static void with(const char *data, const char *roms, const char *wavs) {
   static float out[LENGTH * 2], beside[LENGTH];
   static int16_t samples[LENGTH];
   const Uint64 opening = SDL_GetTicksNS();
-  Roland *roland = roland_open(roms, OPL_RATE);
+  Roland *roland = roland_open(roms, ROLAND_MT32, OPL_RATE);
   printf("opened in %.0f ms\n", (double)(SDL_GetTicksNS() - opening) / 1e6);
   CHECK(roland);
   if (!roland) return;

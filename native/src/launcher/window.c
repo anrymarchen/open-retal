@@ -19,10 +19,11 @@ bool launcher_show(Settings *s, const char *root, const char *shot) { (void)s; (
 
 enum { PAGE_PICTURE, PAGE_FLIGHT, PAGE_CONTROLS, PAGE_SOUND, PAGE_EXTRAS, PAGE_COUNT };
 enum { ANY = 7, ORIG = 1 << LOOK_ORIGINAL, ENH = 1 << LOOK_ENHANCED, PLUS = 1 << LOOK_PLUS };
-typedef enum { C_RADIO, C_CHECK, C_COMBO, C_BUTTON, C_NOTE, C_ROMS, C_STICK, C_TOGGLE } Kind; // C_ROMS: what the MT-32 is missing; C_STICK: the joystick found
+typedef enum { C_RADIO, C_CHECK, C_COMBO, C_BUTTON, C_NOTE, C_ROMS, C_STICK, C_AXES, C_TOGGLE } Kind; // C_ROMS: what the MT-32 is missing; C_STICK: the joystick found; C_AXES: how its axes stand
+typedef enum { N_NOTHING, N_DEVICE, N_JOYSTICK, N_PAD, N_HAT, N_LEVER } Needs; // what the device plugged in must have
 // options: of a list, separated by '|'; value: of a radio button.
 // when: shown only while that setting is not 0; 0 (the look) for always.
-typedef struct { Kind kind; int page, looks; bool advanced; const char *label; int key, value; const char *options; int when; } Item;
+typedef struct { Kind kind; int page, looks; bool advanced; const char *label; int key, value; const char *options; int when; Needs needs; } Item;
 
 enum { ID_TABS = 90, ID_FIRST = 100, ID_DEFAULTS = 200, ID_FOLDERS = 201, ID_GRAPHICS = 202, ID_SCENERY = 203, ID_LOUD_EFFECTS = 204, ID_LOUD_MUSIC = 205, ID_LOUD_REPLACED = 206, ID_ROMS = 207 };
 
@@ -73,12 +74,13 @@ static const Item ITEMS[] = {
   { C_COMBO, PAGE_FLIGHT, ANY, false, "Mission hints (O)", SET_HINTS, 0, "Classic (none)|Enabled" },
   { C_COMBO, PAGE_CONTROLS, ANY, false, "Device", SET_DEVICE, 0, "Keyboard|Keyboard and joystick" },
   { C_STICK, PAGE_CONTROLS, ANY, false, "", 0, 0, NULL, SET_DEVICE },
-  { C_COMBO, PAGE_CONTROLS, ANY, false, "Throttle lever", SET_LEVER, 0, "None|Axis 3|Axis 4|Axis 5|Axis 6", SET_DEVICE },
-  { C_COMBO, PAGE_CONTROLS, ANY, false, "Sensitivity", SET_RESPONSE, 0, "Very low|Low|Normal|High|Very high", SET_DEVICE },
-  { C_COMBO, PAGE_CONTROLS, ANY, false, "View hat", SET_HAT, 0, "Changes the view|Looks while held", SET_DEVICE },
-  { C_CHECK, PAGE_CONTROLS, ANY, false, "Push forward to climb", SET_INVERT, 0, NULL, SET_DEVICE },
-  { C_NOTE, PAGE_CONTROLS, ANY, false, "Joystick buttons: 1 fire, 2 find target, 3 next weapon, 4 chaff,\n5 flare, 6 gear, 7 flaps, 8 brakes, 9 autopilot, 10 radar range,\n11 level, 12 pause. Hat: views.\n"
-    "Gamepad: A fire, B next weapon, X find target, Y radar range,\nbumpers chaff and flare, triggers throttle, D-pad views, View gear,\nMenu pause, press the left stick brakes, the right one flaps.\n", 0, 0, NULL, SET_DEVICE },
+  { C_AXES, PAGE_CONTROLS, ANY, false, "", 0, 0, NULL, SET_DEVICE, N_JOYSTICK },
+  { C_COMBO, PAGE_CONTROLS, ANY, false, "Throttle lever", SET_LEVER, 0, "None|Axis 3|Axis 4|Axis 5|Axis 6|Axis 7|Axis 8", SET_DEVICE, N_LEVER },
+  { C_COMBO, PAGE_CONTROLS, ANY, false, "Sensitivity", SET_RESPONSE, 0, "Very low|Low|Normal|High|Very high", SET_DEVICE, N_DEVICE },
+  { C_COMBO, PAGE_CONTROLS, ANY, false, "View hat", SET_HAT, 0, "Changes the view|Looks while held", SET_DEVICE, N_HAT },
+  { C_CHECK, PAGE_CONTROLS, ANY, false, "Push forward to climb", SET_INVERT, 0, NULL, SET_DEVICE, N_DEVICE },
+  { C_NOTE, PAGE_CONTROLS, ANY, false, "Joystick buttons: 1 fire, 2 find target, 3 next weapon, 4 chaff,\n5 flare, 6 gear, 7 flaps, 8 brakes, 9 autopilot, 10 radar range,\n11 level, 12 pause.", 0, 0, NULL, SET_DEVICE, N_JOYSTICK },
+  { C_NOTE, PAGE_CONTROLS, ANY, false, "Gamepad: A fire, B next weapon, X find target, Y radar range,\nbumpers chaff and flare, triggers throttle, D-pad views, View gear,\nMenu pause, press the left stick brakes, the right one flaps.", 0, 0, NULL, SET_DEVICE, N_PAD },
   { C_NOTE, PAGE_CONTROLS, ANY, false, "Default keys:\n"
     "Arrows: roll and pitch (Ctrl: harder)\n+ and -: throttle        Z: full throttle\n"
     "G: gear        F: flaps        B: brakes\nA: autopilot        L: level\n"
@@ -88,8 +90,8 @@ static const Item ITEMS[] = {
   // value 1 of a button: in the right column of the row above.
   { C_COMBO, PAGE_SOUND, ANY, false, "Sound effects", SET_EFFECTS_DEVICE, 0, "Sound Blaster|PC speaker" },
   { C_BUTTON, PAGE_SOUND, ANY, false, "Adjust volumes", ID_LOUD_EFFECTS, 1, NULL },
-  { C_CHECK, PAGE_SOUND, ANY, false, "Click when the view changes", SET_VIEW_SOUND, 0, NULL },
-  { C_COMBO, PAGE_SOUND, ANY, false, "Music", SET_MUSIC, 0, "Sound Blaster|MT-32" },
+  { C_COMBO, PAGE_SOUND, ANY, false, "View change sound", SET_VIEW_SOUND, 0, "Classic (Beep)|Muted" },
+  { C_COMBO, PAGE_SOUND, ANY, false, "Music", SET_MUSIC, 0, "Sound Blaster|MT-32|CM-32L" },
   { C_BUTTON, PAGE_SOUND, ANY, false, "Adjust volumes", ID_LOUD_MUSIC, 1, NULL },
   { C_ROMS, PAGE_SOUND, ANY, false, "", 0, 0, NULL, SET_MUSIC },
   { C_BUTTON, PAGE_SOUND, ANY, false, "Open mt32 folder", ID_ROMS, 0, NULL, SET_MUSIC },
@@ -116,9 +118,10 @@ typedef struct {
   const char *root;
   HFONT font;
   HWND window, tabs, control[ITEM_COUNT], label[ITEM_COUNT], fly, quit, cover;
-  bool advanced, done, play, stick_found;
+  bool advanced, done, play;
   char missing[300]; // what the MT-32 still needs, or empty
-  char stick[200];   // the joystick's name, or empty
+  StickAbout stick;
+  double axis[STICK_AXES_MAX]; // as drawn
   int dpi, cover_height;
 } Launcher;
 
@@ -137,6 +140,9 @@ static HWND make(Launcher *l, const wchar_t *kind, const char *text, DWORD style
 static bool shown(const Launcher *l, const Item *i, int page) {
   if (i->key == SET_FINALE && l->s->value[SET_PHASE] < 6) return false;
   if ((i->kind == C_ROMS || i->key == ID_ROMS) && !l->missing[0]) return false;
+  const StickAbout *d = &l->stick;
+  const bool fits[] = { true, d->there, d->there && !d->pad, d->pad, d->hat, d->there && !d->pad && d->axes > 2 };
+  if (!fits[i->needs]) return false;
   return i->page == page && (!i->when || settings_value(l->s, i->when)) && (i->looks & (1 << l->s->value[SET_LOOK])) && (!i->advanced || l->advanced);
 }
 
@@ -146,24 +152,83 @@ static void look_for_roms(Launcher *l) {
   wchar_t text[300];
   l->missing[0] = 0;
   snprintf(folder, sizeof folder, "%s/mt32", l->root);
-  if (l->s->value[SET_MUSIC] == DEVICE_MT32) roland_ready(folder, l->missing, sizeof l->missing);
+  if (l->s->value[SET_MUSIC]) roland_ready(folder, l->s->value[SET_MUSIC] == DEVICE_CM32L ? ROLAND_CM32L : ROLAND_MT32, l->missing, sizeof l->missing);
   wide(l->missing, text, 300);
   for (int k = 0; k < ITEM_COUNT; k++) if (ITEMS[k].kind == C_ROMS) SetWindowTextW(l->control[k], text);
 }
 
-// It may be plugged in while the launcher is open.
-static void look_for_stick(Launcher *l, bool again) {
-  char name[160] = "", text[200];
-  if (!l->s->value[SET_DEVICE]) return;
-  const bool found = stick_find(name, sizeof name);
-  if (found) snprintf(text, sizeof text, "Found: %s", name);
+// It may be plugged in while the launcher is open. True if it is another one than before.
+static bool look_for_stick(Launcher *l, bool again) {
+  char text[200];
+  if (!l->s->value[SET_DEVICE]) return false;
+  const StickAbout now = stick_look();
+  if (!again && !memcmp(&now, &l->stick, sizeof now)) return false;
+  l->stick = now;
+  if (now.there) snprintf(text, sizeof text, "Found: %s", now.name);
   else snprintf(text, sizeof text, "No joystick or gamepad found. Plug one in.");
-  if (!again && !strcmp(text, l->stick)) return;
-  snprintf(l->stick, sizeof l->stick, "%s", text);
-  l->stick_found = found;
   wchar_t w[200];
   wide(text, w, 200);
   for (int k = 0; k < ITEM_COUNT; k++) if (ITEMS[k].kind == C_STICK) { SetWindowTextW(l->control[k], w); InvalidateRect(l->control[k], NULL, TRUE); }
+  return true;
+}
+
+enum { TIMER_LOOK = 1, TIMER_AXES, AXIS_ROW = 20 };
+
+static void watch_axes(Launcher *l) {
+  if (!l->s->value[SET_DEVICE] || SendMessageW(l->tabs, TCM_GETCURSEL, 0, 0) != PAGE_CONTROLS) return;
+  bool moved = false;
+  for (int i = 0; i < l->stick.axes; i++) {
+    const double now = stick_axis(i);
+    moved = moved || SDL_fabs(now - l->axis[i]) > 0.004;
+    l->axis[i] = now;
+  }
+  if (moved) for (int k = 0; k < ITEM_COUNT; k++) if (ITEMS[k].kind == C_AXES) InvalidateRect(l->control[k], NULL, FALSE);
+}
+
+// A line for each axis: its number, what it does, and where it stands. Drawn aside first, against flicker.
+static void draw_axes(const Launcher *l, const DRAWITEMSTRUCT *d) {
+  const int w = d->rcItem.right, h = d->rcItem.bottom, row = px(l, AXIS_ROW), from = px(l, 120), to = w - px(l, 2), mark = px(l, 3);
+  HDC dc = CreateCompatibleDC(d->hDC);
+  HBITMAP picture = CreateCompatibleBitmap(d->hDC, w, h);
+  const HGDIOBJ old = SelectObject(dc, picture), font = SelectObject(dc, l->font);
+  const RECT all = { 0, 0, w, h };
+  FillRect(dc, &all, GetSysColorBrush(COLOR_BTNFACE));
+  SetBkMode(dc, TRANSPARENT);
+  SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
+  for (int i = 0; i < l->stick.axes; i++) {
+    const char *const does = i == 0 ? ": roll" : i == 1 ? ": pitch" : i == l->s->value[SET_LEVER] + 1 ? ": throttle" : "";
+    char text[40];
+    wchar_t wide_text[40];
+    snprintf(text, sizeof text, "Axis %d%s", i + 1, does);
+    wide(text, wide_text, 40);
+    RECT label = { 0, i * row, from, (i + 1) * row }, bar = { from, i * row + px(l, 5), to, (i + 1) * row - px(l, 5) };
+    DrawTextW(dc, wide_text, -1, &label, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+    FillRect(dc, &bar, GetSysColorBrush(COLOR_WINDOW));
+    FrameRect(dc, &bar, GetSysColorBrush(COLOR_BTNSHADOW));
+    const int middle = (from + to) / 2, at = middle + (int)SDL_lround(l->axis[i] * ((to - from) / 2 - mark));
+    const RECT centre = { middle, bar.top, middle + 1, bar.bottom }, knob = { at - mark, bar.top - px(l, 2), at + mark, bar.bottom + px(l, 2) };
+    FillRect(dc, &centre, GetSysColorBrush(COLOR_BTNSHADOW));
+    FillRect(dc, &knob, GetSysColorBrush(COLOR_HIGHLIGHT));
+  }
+  BitBlt(d->hDC, 0, 0, w, h, dc, 0, 0, SRCCOPY);
+  SelectObject(dc, font);
+  SelectObject(dc, old);
+  DeleteObject(picture);
+  DeleteDC(dc);
+}
+
+// The choices of a list, at most so many.
+static void list(HWND combo, const char *options, int most) {
+  SendMessageW(combo, CB_RESETCONTENT, 0, 0);
+  for (const char *from = options; from && most-- > 0; ) {
+    const char *bar = strchr(from, '|');
+    char one[64];
+    snprintf(one, sizeof one, "%.*s", (int)(bar ? bar - from : (ptrdiff_t)strlen(from)), from);
+    wchar_t w[64];
+    wide(one, w, 64);
+    SendMessageW(combo, CB_ADDSTRING, 0, (LPARAM)w);
+    from = bar ? bar + 1 : NULL;
+  }
 }
 
 // Controls as the settings are.
@@ -172,7 +237,11 @@ static void fill(Launcher *l) {
     const Item *i = &ITEMS[k];
     if (i->kind == C_RADIO) SendMessageW(l->control[k], BM_SETCHECK, l->s->value[i->key] == i->value, 0);
     else if (i->kind == C_CHECK) SendMessageW(l->control[k], BM_SETCHECK, settings_value(l->s, i->key) != 0, 0);
-    else if (i->kind == C_COMBO) SendMessageW(l->control[k], CB_SETCURSEL, (WPARAM)settings_value(l->s, i->key), 0);
+    else if (i->kind == C_COMBO) {
+      const int value = settings_value(l->s, i->key);
+      if (i->key == SET_LEVER) list(l->control[k], i->options, l->stick.axes - 1); // as many as it has
+      SendMessageW(l->control[k], CB_SETCURSEL, (WPARAM)(i->key == SET_LEVER && value >= l->stick.axes - 1 ? 0 : value), 0);
+    }
     if (i->kind == C_CHECK || i->kind == C_COMBO) // grey: ignored now
       EnableWindow(l->control[k], !(l->s->value[SET_LOOK] == LOOK_ORIGINAL && l->s->value[SET_VANILLA] && settings_original(i->key) >= 0));
     else if (i->kind == C_TOGGLE) SetWindowTextW(l->control[k], l->advanced ? L"Advanced settings \x25B4" : L"Advanced settings \x25BE");
@@ -230,6 +299,9 @@ static bool arrange(Launcher *l, int top) {
       for (const char *c = i->kind == C_ROMS ? l->missing : i->label; *c; c++) lines += *c == '\n';
       MoveWindow(l->control[k], left, y, width - 2 * left, px(l, 18) * lines, TRUE);
       y += px(l, 18) * (lines - 1);
+    } else if (i->kind == C_AXES) {
+      MoveWindow(l->control[k], left, y, width - 2 * left, px(l, AXIS_ROW) * l->stick.axes, TRUE);
+      y += px(l, AXIS_ROW) * l->stick.axes - px(l, 14);
     } else MoveWindow(l->control[k], left, y, width - 2 * left, px(l, 22), TRUE);
     y += i->kind == C_COMBO || i->kind == C_BUTTON || i->kind == C_TOGGLE ? px(l, 32) : px(l, 24);
   }
@@ -372,12 +444,17 @@ static LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
   if (!l) return DefWindowProcW(window, message, wp, lp);
   if (message == WM_CLOSE) { l->done = true; return 0; }
   if (message == WM_NOTIFY && ((NMHDR *)lp)->idFrom == ID_TABS && ((NMHDR *)lp)->code == TCN_SELCHANGE) { layout(l); return 0; }
-  if (message == WM_ACTIVATE && LOWORD(wp) != WA_INACTIVE && l->s->value[SET_MUSIC] == DEVICE_MT32) { look_for_roms(l); layout(l); } // back from the folder
-  if (message == WM_TIMER) { look_for_stick(l, false); return 0; }
+  if (message == WM_ACTIVATE && LOWORD(wp) != WA_INACTIVE && l->s->value[SET_MUSIC]) { look_for_roms(l); layout(l); } // back from the folder
+  if (message == WM_TIMER) {
+    if (wp == TIMER_AXES) watch_axes(l);
+    else if (look_for_stick(l, false)) { fill(l); layout(l); }
+    return 0;
+  }
+  if (message == WM_DRAWITEM) { draw_axes(l, (const DRAWITEMSTRUCT *)lp); return TRUE; }
   if (message == WM_CTLCOLORSTATIC) {
     const int which = GetDlgCtrlID((HWND)lp) - ID_FIRST;
     SetBkMode((HDC)wp, TRANSPARENT);
-    if (which >= 0 && which < ITEM_COUNT && (ITEMS[which].kind == C_ROMS || (ITEMS[which].kind == C_STICK && !l->stick_found))) SetTextColor((HDC)wp, RGB(178, 0, 0));
+    if (which >= 0 && which < ITEM_COUNT && (ITEMS[which].kind == C_ROMS || (ITEMS[which].kind == C_STICK && !l->stick.there))) SetTextColor((HDC)wp, RGB(178, 0, 0));
     return (LRESULT)GetSysColorBrush(COLOR_BTNFACE);
   }
   if (message != WM_COMMAND) return DefWindowProcW(window, message, wp, lp);
@@ -393,7 +470,8 @@ static LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
     if (chosen >= 0 && (!chosen || l->s->value[i->key] == chosen || may_turn_on(l, i->key))) l->s->value[i->key] = chosen;
     else fill(l);
     if (i->key == SET_MUSIC) look_for_roms(l);
-    if (i->key == SET_DEVICE) look_for_stick(l, true);
+    if (i->key == SET_DEVICE) { look_for_stick(l, true); fill(l); }
+    if (i->key == SET_LEVER) for (int a = 0; a < ITEM_COUNT; a++) if (ITEMS[a].kind == C_AXES) InvalidateRect(l->control[a], NULL, FALSE);
     if (i->key == SET_DEVICE || i->key == SET_MUSIC || i->key == SET_ENGINE || i->key == SET_SCATTER || i->key == SET_PHASE || i->key == SET_MODEL) layout(l);
     return 0;
   }
@@ -477,18 +555,11 @@ bool launcher_show(Settings *s, const char *root, const char *shot) {
       case C_CHECK: l.control[k] = make(&l, L"BUTTON", i->label, BS_AUTOCHECKBOX | WS_TABSTOP | WS_GROUP, id); break;
       case C_BUTTON: case C_TOGGLE: l.control[k] = make(&l, L"BUTTON", i->label, BS_PUSHBUTTON | WS_TABSTOP | WS_GROUP, id); break;
       case C_NOTE: case C_ROMS: case C_STICK: l.control[k] = make(&l, L"STATIC", i->label, 0, id); break;
+      case C_AXES: l.control[k] = make(&l, L"STATIC", "", SS_OWNERDRAW, id); break;
       case C_COMBO: {
         l.label[k] = make(&l, L"STATIC", i->label, 0, 0);
         l.control[k] = make(&l, L"COMBOBOX", "", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL | WS_GROUP, id);
-        for (const char *from = i->options; from; ) {
-          const char *bar = strchr(from, '|');
-          char one[64];
-          snprintf(one, sizeof one, "%.*s", (int)(bar ? bar - from : (ptrdiff_t)strlen(from)), from);
-          wchar_t w[64];
-          wide(one, w, 64);
-          SendMessageW(l.control[k], CB_ADDSTRING, 0, (LPARAM)w);
-          from = bar ? bar + 1 : NULL;
-        }
+        list(l.control[k], i->options, 99);
         break;
       }
     }
@@ -500,7 +571,8 @@ bool launcher_show(Settings *s, const char *root, const char *shot) {
   for (HWND c = GetWindow(l.window, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) SendMessageW(c, WM_SETFONT, (WPARAM)font, TRUE);
   look_for_roms(&l);
   look_for_stick(&l, true);
-  SetTimer(l.window, 1, 1000, NULL);
+  SetTimer(l.window, TIMER_LOOK, 1000, NULL);
+  SetTimer(l.window, TIMER_AXES, 50, NULL);
   fill(&l);
   layout(&l);
   // In the middle of the screen.
@@ -583,6 +655,7 @@ bool launcher_show(Settings *s, const char *root, const char *shot) {
     while (!l.done && GetMessageW(&m, NULL, 0, 0) > 0)
       if (!IsDialogMessageW(l.window, &m)) { TranslateMessage(&m); DispatchMessageW(&m); }
   }
+  stick_forget();
   SetWindowLongPtrW(l.window, GWLP_USERDATA, 0);
   DestroyWindow(l.window);
   pump();

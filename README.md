@@ -32,8 +32,8 @@ remastered look with everything on.
   enhancements are off.
 - **Two looks, one key.** It starts in sharp full resolution with lit clouds, shadows and sunsets. Press **Tab** in
   flight to reach the chunky 320x200 original.
-- **The real soundtrack.** The original music and sound effects are played from your own files. Have the ROM files of a Roland MT-32? Put them in the `mt32` folder, choose
-  MT-32 in the launcher, and hear the music as the best sound card of 1991 played it.
+- **The real soundtrack.** The original music and sound effects are played from your own files. Have the ROM files of a Roland MT-32 or CM-32L? Put them in the `mt32` folder, choose
+  yours in the launcher, and hear the music as the best sound card of 1991 played it.
 - **Joystick or gamepad.** Choose it in the launcher, under Controls. Plug it in whenever you like.
 - **Nice to have.** Mission hints, random Zulu Alert enemies, any phase of the war on demand, god mode. The cheats earn
   no score. Obviously.

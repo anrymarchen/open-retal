@@ -53,6 +53,7 @@ int main(void) {
   settings_restore(&t, "look 0\nflight-model 0\nhints 1\nzulu-random 1\noriginal.resolution 1\noriginal.clutter 0\nvolume.all 50");
   CHECK(!settings_value(&t, SET_MODEL) && !settings_value(&t, SET_HINTS) && !settings_value(&t, SET_SCATTER));
   CHECK(settings_value(&t, SET_ORIGINAL_FLIGHT) == 1 && settings_value(&t, SET_VOLUME_ALL) == 50 && t.value[SET_MODEL] == 1);
+  CHECK(t.value[SET_VIEW_SOUND] == 1 && settings_value(&t, SET_VIEW_SOUND) == 0); // muted, but never in the 1991 game
   CHECK(!settings_look(&t, 0).full && settings_look(&t, 0).clutter == 1 && settings_look(&t, 1).full);
   t.value[SET_VANILLA] = 0;
   CHECK(settings_value(&t, SET_MODEL) == 1 && settings_look(&t, 0).full && !settings_look(&t, 0).clutter);
@@ -60,7 +61,7 @@ int main(void) {
   CHECK(settings_value(&t, SET_MODEL) == 1); // the other pictures are not touched by it
   settings_defaults(&t);
   CHECK(t.value[SET_VANILLA] && !t.value[SET_GROUND] && t.value[SET_BLACK]);
-  settings_restore(&t, "volume.engine 40\nvolume.all 500\nmusic 2");
+  settings_restore(&t, "volume.engine 40\nvolume.all 500\nmusic 3");
   CHECK(t.value[SET_VOLUME_SOUND + 2] == 40 && t.value[SET_VOLUME_ALL] == 100 && t.value[SET_MUSIC] == DEVICE_ADLIB);
   CHECK(t.value[SET_LAST_SOUND] == 100);
   // From the command line, where the extras may be set too.

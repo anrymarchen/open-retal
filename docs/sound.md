@@ -160,8 +160,8 @@ The player's driver runs a second time, told that there is an MT-32, and plays t
   14 ms, so `driver.c` keeps such a clock.
 - **Its habit:** on every music tick it sends the drums' volume and opens a drum message, mostly with no drum in it. Munt's log about that is turned off.
 - **The ROM files** (owner, 2027-01-01): a folder `mt32` beside `game` in every build, empty but for a note. Needed are the control and the PCM
-  ROM of an MT-32 or a CM-32L; they are known by their contents, and the MT-32's pair is taken first. With one missing, a red message
-  under the launcher's list says which, and the Sound Blaster plays. The owner's set is kept outside the repository. We never ship them.
+  ROM of an MT-32 or a CM-32L; they are known by their contents, and the launcher has a choice for each model (owner, 2027-01-02). With one missing, or files of the other model, a red message
+  under the launcher's list says so, and the Sound Blaster plays. The owner's set is kept outside the repository. We never ship them.
 - **Measured** (`test_roland`, `test_sound`): about as loud as the AdLib song by song, at most 3% of one processor core, nothing while no song plays.
 - **Song 2's second part** (31 s in; owner: "a little bit weird", 2027-01-01) is the original's own arrangement: every note equals the AdLib's, but the score
   (5A at 199D) has a branch for the MT-32 that leaves out the lead's echo, and its table gives other instruments (Chorale for the lead, Warm Bell, Oboe). No note

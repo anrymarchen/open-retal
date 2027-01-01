@@ -210,7 +210,10 @@ changeable keys (0.8) will cover both. Launcher, Controls: the device found, the
 - **Throttle:** the lever sets the engine when it is moved, so the keys work too. A gamepad's triggers push it up and down.
 - **Sensitivity** (owner, 2027-01-01): five steps that bend the answer between the dead zone and all the way; both ends stay. Normal changes nothing, so
   Classic keeps the original's arithmetic.
-- **View hat** (owner, 2027-01-01): changes the view, or looks there only while held, then the front view comes back. A gamepad's cross does the same.
+- **View hat** (owner, 2027-01-01): changes the view, or looks there only while held, then the front view comes back. A gamepad's cross does the same. Held is the default (2027-01-02).
+- **The launcher shows what the device has** (owner, 2027-01-02): the throttle lever only with a third axis, the view hat only with a hat, and how each axis
+  stands, live, so that the lever can be found by moving it.
+- **View change sound** (owner, 2027-01-02): Classic or Muted, and muted unless chosen; with 100% vanilla always Classic.
 - **Not built:** choosing buttons and axes, kept per device; force feedback; two devices at once (stick and separate throttle).
 
 ## Tools

@@ -16,14 +16,14 @@ typedef struct { const char *name; int def, max; } Key;
 static const Key KEYS[SET_COUNT] = {
   { "look", LOOK_PLUS, LOOK_GROUPS - 1 }, { "scenery", 0, 3 }, { "fullscreen", 0, 1 }, { "original.resolution", 0, 1 },
   { "original.plane-shadows", 0, 1 }, { "original.clutter", 1, 1 }, { "original.gear", 0, 1 }, ADVANCED("enhanced.", 0, 0), ADVANCED("plus.", 1, 1),
-  { "original-flight", 0, 1 }, { "turn", 0, 3 }, { "music", DEVICE_ADLIB, DEVICE_MT32 }, { "engine", 0, 1 },
+  { "original-flight", 0, 1 }, { "turn", 0, 3 }, { "music", DEVICE_ADLIB, DEVICE_CM32L }, { "engine", 0, 1 },
   { "replacement-sounds", 0, 1 }, { "god", 0, 1 }, { "ammo", 0, 1 }, { "advanced-flight", 1, 1 }, { "device", 0, 1 },
   { "effects", EFFECTS_BLASTER, EFFECTS_SPEAKER }, { "advanced-sounds", 1, 1 }, VOLUME("all"), VOLUME("effects"), VOLUME("music"), VOLUME("replaced"),
   VOLUME("wind"), VOLUME("engine-outside"), VOLUME("engine"), VOLUME("warning"), VOLUME("explosion-far"), VOLUME("explosion-middle"), VOLUME("explosion"), VOLUME("beep"), VOLUME("view"), VOLUME("lock"), VOLUME("cannon"), VOLUME("decoy"), VOLUME("missile"), VOLUME("rolling"), VOLUME("damage"), VOLUME("crash"), VOLUME("eject"), VOLUME("landed"),
   { "unlock-missions", 0, 1 }, { "zulu-random", 0, 1 }, { "zulu-enemies", 22, 63 }, { "zulu-ammo", 1, 1 }, { "hints", 0, 1 }, { "phase", 0, PHASES - 1 }, { "finale", 0, 2 },
   { "plane-damage", 1, 1 }, { "original.vanilla", 1, 1 }, { "zulu-ground", 0, 1 }, { "crash-black", 1, 1 }, { "original.distance", 0, 1 }, { "enhanced.water", 1, 1 },
-  { "joystick.throttle", 2, 4 }, { "joystick.inverted", 0, 1 },
-  { "joystick.sensitivity", 2, 4 }, { "joystick.hat", 0, 1 }, { "view-sound", 1, 1 },
+  { "joystick.throttle", 2, 6 }, { "joystick.inverted", 0, 1 },
+  { "joystick.sensitivity", 2, 4 }, { "joystick.hat-held", 1, 1 }, { "view-change-sound", 1, 1 },
 };
 
 const struct SoundName SOUND_NAMES[SOUNDS] = {
@@ -34,8 +34,8 @@ bool settings_is_extra(int key) { return key == SET_GOD || key == SET_AMMO || ke
 int settings_original(int key) {
   switch (key) {
     case SET_ORIGINAL_FULL: case SET_PLANE_SHADOWS: case SET_ORIGINAL_GEAR: case SET_ORIGINAL_FAR: return 0;
-    case SET_MODEL: case SET_DAMAGE: case SET_SCATTER: case SET_HINTS: case SET_REPLACE_EFFECTS: case SET_ENGINE: case SET_TURN: return 0;
-    case SET_ORIGINAL_CLUTTER: case SET_ORIGINAL_FLIGHT: case SET_BLACK: case SET_VIEW_SOUND: return 1;
+    case SET_MODEL: case SET_DAMAGE: case SET_SCATTER: case SET_HINTS: case SET_REPLACE_EFFECTS: case SET_ENGINE: case SET_TURN: case SET_VIEW_SOUND: return 0;
+    case SET_ORIGINAL_CLUTTER: case SET_ORIGINAL_FLIGHT: case SET_BLACK: return 1;
     default: return -1;
   }
 }
